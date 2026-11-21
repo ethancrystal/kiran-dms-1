@@ -436,7 +436,7 @@ test("invoice composer, signed warehouse delivery and cross-salon isolation", as
     .getByRole("button", { name: /Save|Compose|Prepare/ })
     .first()
     .click();
-  await expect(office.getByText(note)).toBeVisible();
+  await expect(office.getByTestId("doc-notes")).toContainText(note);
 
   // The composer prepares display text only (P1-31, D-49): office_save_invoice_draft appends the
   // order's invoice_draft_version and refuses a draft order, so the draft table is the database

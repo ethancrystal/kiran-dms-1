@@ -45,3 +45,11 @@ Continuation 2026-11-22 02:45 PKT
 - Plan note: this repair executes Phase 1 of the branch-remediation plan; the C0a work order limits this pull request to the spec file, this entry and the board row, so the plan document itself travels on the docs carrier (pull request 138), not here.
 
 **Next / needs:** CI green on the head proves C0a; then MJ's merge approval in chat for this pull request (ACTIVITY section 10).
+
+Continuation 2026-11-22 03:06 PKT
+
+**What / why:** Run 44953333774 on a0532c6: seven of eight jobs green and the enum repair held — the composer save succeeded — but journey 3 still failed at its first render assertion: Playwright strict mode resolved getByText to two elements, the notes textarea itself and the sheet's doc-notes paragraph. The assertion now scopes to the sheet's own test id (getByTestId("doc-notes") with toContainText), which is the element the journey means.
+
+**Evidence:** run 44953333774 job log: "strict mode violation: getByText('[Test] note 72db62') resolved to 2 elements" listing the textarea and the doc-notes paragraph; the one-line scoping fix; biome exit 0 (the same pre-existing CODE_LENGTH warning), pnpm -C apps/web typecheck exit 0. Not run: pnpm db:test (no migration changed); the stack suite runs in CI only.
+
+**Next / needs:** CI green on the new head proves C0a; then MJ's merge approval in chat for this pull request (ACTIVITY section 10).
