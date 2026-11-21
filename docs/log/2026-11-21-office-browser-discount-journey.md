@@ -61,3 +61,11 @@ Continuation 2026-11-22 03:26 PKT
 **Evidence:** run 44955060469 job log: "error: relation "public.sales_invoice" does not exist" at stackQuery; the one-line table correction (public.invoice, i.salon_id, i.issued_at — verified against the migration); biome exit 0 (the same pre-existing CODE_LENGTH warning), pnpm -C apps/web typecheck exit 0; the spec now contains no sales_invoice reference outside a comment. Not run: pnpm db:test (no migration changed); the stack suite runs in CI only.
 
 **Next / needs:** CI green on the new head proves C0a; then MJ's merge approval in chat for this pull request (ACTIVITY section 10).
+
+Continuation 2026-11-22 03:52 PKT
+
+**What / why:** Run 44956914066 on 4c72b81: the composer leg passed end to end (query, save, draft-version evidence) and the failure moved to the salon refusal leg — the page's refusal text never appeared within the default 5000 ms. The code path is verified: app.salon_invoice_document answers null for a foreign invoice (20261105220000_invoice_composer_signature.sql:732-733) and the page renders the refusal for null, so this is the same slow-first-render class the first continuation fixed for the portal check (fd20e8a gave it 15 seconds). The refusal assertion now carries timeout 15000. The sweep of journey 4 shows guarded and passive assertions only.
+
+**Evidence:** run 44956914066 job log: toBeVisible failed, Timeout 5000ms, element(s) not found, at the refusal line; the seed's slice 8 invites the salon with journeySalon's own e-mail and the membership row reads active (office.spec.ts:1543, 1559), so the ownership filter stands; the one-line timeout change; biome exit 0 (same pre-existing CODE_LENGTH warning), typecheck exit 0. Not run: pnpm db:test (no migration changed); the stack suite runs in CI only.
+
+**Next / needs:** CI green on the new head proves C0a; then MJ's merge approval in chat for this pull request (ACTIVITY section 10).
