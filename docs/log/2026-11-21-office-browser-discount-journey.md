@@ -77,3 +77,11 @@ Continuation 2026-11-22 04:07 PKT
 **Evidence:** run 44958691977 job log: expect(received).toBe(expected), Expected "approved", Received "pending", at the proposedSalon read (spec line ~243); the approvals page's own notice wording Approved (name) with the assignment suffix (approvals/page.tsx:133); the two-line fix; biome exit 0 (same pre-existing CODE_LENGTH warning), typecheck exit 0. Not run: pnpm db:test (no migration changed); the stack suite runs in CI only.
 
 **Next / needs:** CI green on the new head proves C0a; then MJ's merge approval in chat for this pull request (ACTIVITY section 10).
+
+Continuation 2026-11-22 04:27 PKT
+
+**What / why:** Run 44960279166 on aa3a100: journey 2's race repair held and journey 3's composer leg passed again, but the salon refusal leg still reported element(s) not found, now with the full 15 second tolerance. Every code path on the branch is verified — salon_invoice_document answers null for a foreign invoice (migration lines 732-733), the page renders the refusal for null, the seed invites the salon with the same e-mail the filter uses, and assert_salon_member only raises for a login with no salon at all — so the next run's assertion is changed to containment on the page's main element with the same 15 second tolerance: if the refusal renders it passes, and if it fails the failure message prints the page's actual text, ending the guesswork.
+
+**Evidence:** run 44960279166 job log: toBeVisible failed, element(s) not found, at the refusal line with the 15000 ms timeout; the run uploaded no playwright-report-stack artifact (the API lists zero), so the page snapshot is not available; the assertion is now expect(salon.locator("main")).toContainText with timeout 15000; biome exit 0 (same pre-existing CODE_LENGTH warning), typecheck exit 0. Not run: pnpm db:test (no migration changed); the stack suite runs in CI only.
+
+**Next / needs:** CI green on the new head proves C0a; if the refusal leg fails again the job log now carries the page's own text as the diagnosis; then MJ's merge approval in chat for this pull request (ACTIVITY section 10).

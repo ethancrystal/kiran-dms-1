@@ -458,7 +458,10 @@ test("invoice composer, signed warehouse delivery and cross-salon isolation", as
   );
   test.skip(!others.length, "no invoice of another salon in the seeded stack");
   await salon.goto(`/salon/invoices/${others[0].id}`);
-  await expect(salon.getByText("This invoice does not exist, or it is not yours.")).toBeVisible({ timeout: 15_000 });
+  // Containment on the page's main element, so a failure prints what the page actually shows.
+  await expect(salon.locator("main")).toContainText("This invoice does not exist, or it is not yours.", {
+    timeout: 15_000,
+  });
 });
 
 // Journey 4 — the rep signs in with an e-mail code, the office approves the
