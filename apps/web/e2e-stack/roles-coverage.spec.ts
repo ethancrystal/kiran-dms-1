@@ -237,6 +237,9 @@ test("salon self-signup, office review decisions and role isolation", async ({ b
   await pendingCard.getByLabel(/Rep \(optional\)/i).selectOption({ label: rep.name });
   await pendingCard.getByLabel(/Commission rate/i).fill("10");
   await pendingCard.getByRole("button", { name: "Approve" }).click();
+  // The notice proves the approval RPC committed before the database is read; without it the raw
+  // query races the request and read "pending" (run 44958691977).
+  await expect(office.getByText(`Approved ${proposedSalon.name}`)).toBeVisible();
   const approvedSalon = await stackQuery<{ approval_status: string }>("select approval_status from public.salon where id = $1", [
     proposedSalon.id,
   ]);

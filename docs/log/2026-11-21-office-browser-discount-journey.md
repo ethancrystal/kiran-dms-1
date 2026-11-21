@@ -69,3 +69,11 @@ Continuation 2026-11-22 03:52 PKT
 **Evidence:** run 44956914066 job log: toBeVisible failed, Timeout 5000ms, element(s) not found, at the refusal line; the seed's slice 8 invites the salon with journeySalon's own e-mail and the membership row reads active (office.spec.ts:1543, 1559), so the ownership filter stands; the one-line timeout change; biome exit 0 (same pre-existing CODE_LENGTH warning), typecheck exit 0. Not run: pnpm db:test (no migration changed); the stack suite runs in CI only.
 
 **Next / needs:** CI green on the new head proves C0a; then MJ's merge approval in chat for this pull request (ACTIVITY section 10).
+
+Continuation 2026-11-22 04:07 PKT
+
+**What / why:** Run 44958691977 on 8ebe222: journey 3 passed end to end — the composer, the draft-version evidence and the salon refusal with the 15 second tolerance all held — and the failure moved to a pre-existing race in journey 2's proposed-salon approval: the journey clicked Approve and immediately read public.salon, with no notice assertion in between, so the raw query raced the approval request and read approval_status "pending" (Expected "approved"). The four earlier runs had won that race by timing. The journey now asserts the screen's own notice, Approved (proposed salon name), before the database read — exactly what its first approval block already did — with the run id as the comment's evidence.
+
+**Evidence:** run 44958691977 job log: expect(received).toBe(expected), Expected "approved", Received "pending", at the proposedSalon read (spec line ~243); the approvals page's own notice wording Approved (name) with the assignment suffix (approvals/page.tsx:133); the two-line fix; biome exit 0 (same pre-existing CODE_LENGTH warning), typecheck exit 0. Not run: pnpm db:test (no migration changed); the stack suite runs in CI only.
+
+**Next / needs:** CI green on the new head proves C0a; then MJ's merge approval in chat for this pull request (ACTIVITY section 10).
