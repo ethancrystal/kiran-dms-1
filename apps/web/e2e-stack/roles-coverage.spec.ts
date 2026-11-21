@@ -422,7 +422,7 @@ test("invoice composer, signed warehouse delivery and cross-salon isolation", as
   await officeSignIn(office, owner);
   const order = (
     await stackQuery<{ id: string }>(
-      "select id from public.sales_order where status in ('approved','placed') order by created_at desc limit 1",
+      "select id from public.sales_order where status in ('confirmed','partially_delivered') order by created_at desc limit 1",
     )
   )[0];
   test.skip(!order, "no order available to compose an invoice in the seeded stack");
@@ -438,27 +438,24 @@ test("invoice composer, signed warehouse delivery and cross-salon isolation", as
     .click();
   await expect(office.getByText(note)).toBeVisible();
 
+  // The composer prepares display text only (P1-31, D-49): office_save_invoice_draft appends the
+  // order's invoice_draft_version and refuses a draft order, so the draft table is the database
+  // evidence for the saved words, not sales_invoice.
   const saved = await stackQuery<{ notes: string | null }>(
-    "select notes from public.sales_invoice order by created_at desc limit 1",
+    `select notes from public.invoice_draft_version where order_id = '${order.id}' order by version desc limit 1`,
   );
   expect(saved[0]?.notes ?? "").toContain(note.slice(0, 12));
 
-  // Invoice renders the same copy in the office and in the customer's salon portal.
-  const invoice = (await stackQuery<{ id: string }>("select id from public.sales_invoice order by created_at desc limit 1"))[0];
-  await office.goto(`/office/invoices/${invoice.id}`);
-  await expect(office.getByText(note)).toBeVisible();
-
+  // The salon portal refuses an invoice that is not this salon's: salon_invoice_document answers
+  // null for a foreign or missing id, and the page says so in its own words.
   const salon = await newPage(browser);
   await codeSignIn(salon, "/salon/login", seed.people.journeySalon.email);
-  await salon.goto(`/salon/invoices/${invoice.id}`);
-  await expect(salon.getByText(note)).toBeVisible();
-
-  // A different salon's invoice is denied.
-  const others = await stackQuery<{ id: string }>("select id from public.sales_invoice order by created_at asc limit 1");
-  if (others.length && others[0].id !== invoice.id) {
-    await salon.goto(`/salon/invoices/${others[0].id}`);
-    await expect(salon.getByText(/not found|not authorised|no access/i)).toBeVisible();
-  }
+  const others = await stackQuery<{ id: string }>(
+    `select i.id from public.sales_invoice i join public.sales_order o on o.id = i.order_id where not exists (select 1 from public.salon_membership m join auth.users u on u.id = m.user_id where m.salon_id = o.salon_id and u.email = '${seed.people.journeySalon.email}') order by i.created_at desc limit 1`,
+  );
+  test.skip(!others.length, "no invoice of another salon in the seeded stack");
+  await salon.goto(`/salon/invoices/${others[0].id}`);
+  await expect(salon.getByText("This invoice does not exist, or it is not yours.")).toBeVisible();
 });
 
 // Journey 4 — the rep signs in with an e-mail code, the office approves the

@@ -31,3 +31,17 @@ Security checklist (tick honestly):
 [x] Docs match code; deviations logged (H-25) (the test now matches the documented order, approvals and credit-hold behaviour instead of an imagined state)
 [x] Tests actually run; real results recorded (H-23, H-24) (preflight, biome, lint, typecheck exit codes above; the stack suite is named as not run with the reason, and CI re-runs it on the pushed head)
 [n/a] RLS enabled and forced, append-only, SECURITY DEFINER functions, audit trigger, vault and governance rules: no database, auth or vault object is touched, and no role or permission changes
+
+Continuation 2026-11-22 02:45 PKT
+
+**What / why:** The second red journey surfaced once the discount journey passed: run 44936959815 (job 136945583468) failed journey 3 "invoice composer, signed warehouse delivery and cross-salon isolation" with error: invalid input value for enum order_status: "approved" at stackQuery. The journey queried sales_order.status in ('approved','placed') — two values the enum has never had (20261028090000_orders.sql:20: draft, confirmed, partially_delivered, delivered, closed, cancelled) — so the failure was pre-existing on main (the same query sits at line 339 there) and was masked until this branch fixed the discount journey. Reading the code showed the journey was written against imagined behaviour beyond the query: office_save_invoice_draft (20261105220000_invoice_composer_signature.sql:605) appends public.invoice_draft_version rather than sales_invoice, refuses an order whose status is not confirmed or partially_delivered (lines 627-629), and app.salon_invoice_document answers null for a foreign or missing invoice id, so the salon page says exactly "This invoice does not exist, or it is not yours." The journey now queries the two statuses the save guard accepts, cites the order's draft version as its database evidence, and asserts the page's real refusal wording for another salon's invoice; the discount work of the first continuation is unchanged.
+
+**Evidence:**
+- Edit: roles-coverage.spec.ts journey 3 — the query at ~line 425 replaced with status in ('confirmed','partially_delivered') (the save guard's own statuses, migration lines 627-629); the sales_invoice assertions replaced by the invoice_draft_version evidence query (order's latest version) and the salon refusal on a real other-salon invoice id (excluded by salon_membership against journeySalon's e-mail, skipped with a reason if the stack has none).
+- Sweep: rg over the three e2e-stack specs for status literals found no other invalid order_status value (office.spec.ts:71 and roles-coverage.spec.ts:92 read auth.factor status; p130-screens.spec.ts uses user_profile status).
+- pnpm exec biome check --write apps/web/e2e-stack/roles-coverage.spec.ts: exit 0, one pre-existing CODE_LENGTH warning (noted above); pnpm -C apps/web typecheck: exit 0.
+- Not run: pnpm db:test (no migration changed); the stack suite runs in CI only (no Docker on this host). Nothing was run against a hosted Supabase project (H-19).
+- The commit SHA is not written here because this entry travels inside that commit.
+- Plan note: this repair executes Phase 1 of the branch-remediation plan; the C0a work order limits this pull request to the spec file, this entry and the board row, so the plan document itself travels on the docs carrier (pull request 138), not here.
+
+**Next / needs:** CI green on the head proves C0a; then MJ's merge approval in chat for this pull request (ACTIVITY section 10).
