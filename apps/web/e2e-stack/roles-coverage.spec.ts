@@ -453,6 +453,7 @@ test("invoice composer, signed warehouse delivery and cross-salon isolation", as
   // null for a foreign or missing id, and the page says so in its own words.
   const salon = await newPage(browser);
   await codeSignIn(salon, "/salon/login", seed.people.journeySalon.email);
+  await salon.waitForURL(/\/salon$/);
   const others = await stackQuery<{ id: string }>(
     `select i.id from public.invoice i where not exists (select 1 from public.salon_membership m join auth.users u on u.id = m.user_id where m.salon_id = i.salon_id and u.email = '${seed.people.journeySalon.email}') order by i.issued_at desc limit 1`,
   );
@@ -472,18 +473,22 @@ test("rep field operations, phone reveal audit and salon portal edits", async ({
   test.setTimeout(JOURNEY_TIMEOUT);
   const repPage = await newPage(browser);
   await codeSignIn(repPage, "/app/login", seed.people.journeyRep.email);
-  await expect(repPage.getByText(/check in|rep day/i).first()).toBeVisible();
+  await repPage.waitForURL(/\/app$/);
 
-  // Office approves the rep's device before the phone can be revealed.
+  // A fresh context is a fresh phone (SEC-03): the device starts pending and the Today page says
+  // it is waiting, so the office approves the rep's own pending row before any rep-day step. The
+  // pending section lists only pending devices, and its rows carry the rep's name, not the word
+  // "pending".
   const office = await newPage(browser);
   await officeSignIn(office, owner);
   await office.goto("/office/devices");
-  const pending = office.locator('tr[data-testid^="device-"]', { hasText: "pending" }).first();
-  if (await pending.count()) {
-    await pending.getByRole("button", { name: "Approve" }).click();
-    await office.getByRole("button", { name: "Approve" }).last().click();
-    await expect(office.getByText(/Approved .* phone/)).toBeVisible();
-  }
+  const pendingRow = office
+    .locator('[aria-labelledby="pending-h"] tr[data-testid^="device-"]', { hasText: seed.people.journeyRep.name })
+    .first();
+  await expect(pendingRow).toBeVisible();
+  await pendingRow.getByRole("button", { name: "Approve" }).click();
+  await office.getByRole("button", { name: "Approve" }).last().click();
+  await expect(office.getByText(`Approved ${seed.people.journeyRep.name}'s phone.`)).toBeVisible();
 
   await repPage.goto("/app/day");
   await repPage
@@ -506,7 +511,7 @@ test("rep field operations, phone reveal audit and salon portal edits", async ({
 
   const salon = await newPage(browser);
   await codeSignIn(salon, "/salon/login", seed.people.journeySalon.email);
-  await salon.goto("/salon");
+  await salon.waitForURL(/\/salon$/);
   const send = salon.getByRole("button", { name: "Send request" });
   expect(await send.count()).toBeGreaterThanOrEqual(0);
   await expect(salon.getByText(/Waiting for the office|Send request|order/i).first()).toBeVisible();
