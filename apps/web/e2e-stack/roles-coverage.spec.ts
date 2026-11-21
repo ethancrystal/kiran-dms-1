@@ -451,7 +451,7 @@ test("invoice composer, signed warehouse delivery and cross-salon isolation", as
   const salon = await newPage(browser);
   await codeSignIn(salon, "/salon/login", seed.people.journeySalon.email);
   const others = await stackQuery<{ id: string }>(
-    `select i.id from public.sales_invoice i join public.sales_order o on o.id = i.order_id where not exists (select 1 from public.salon_membership m join auth.users u on u.id = m.user_id where m.salon_id = o.salon_id and u.email = '${seed.people.journeySalon.email}') order by i.created_at desc limit 1`,
+    `select i.id from public.invoice i where not exists (select 1 from public.salon_membership m join auth.users u on u.id = m.user_id where m.salon_id = i.salon_id and u.email = '${seed.people.journeySalon.email}') order by i.issued_at desc limit 1`,
   );
   test.skip(!others.length, "no invoice of another salon in the seeded stack");
   await salon.goto(`/salon/invoices/${others[0].id}`);
