@@ -27,3 +27,11 @@ Continuation 2026-11-22 02:07 PKT
 **Evidence:** https://github.com/ethancrystal/kiran-dms/pull/138. The activity-log-check job passed on the first head; the remaining jobs were queued or in progress when this line was written. The diff is 7 files and 463 insertions, all documentation and evidence.
 
 **Next / needs:** MJ's approval in chat is required before any merge (ACTIVITY section 10). Pull request 132 and pull request 134 remain the carriers of the inventories and the approved plan.
+
+Continuation 2026-11-22 02:49 PKT
+
+**What / why:** The branch-remediation plan — the executable work order built from the 2026-11-22 branch review and this entry — is now committed on this branch at docs/plans/in-progress/2026-11-22-open-branch-remediation.md with status In progress. The plan's GUD-001 says the first executing slice commits it; the Phase 1 slice (pull request 136) is limited by its C0a work order to the spec file, its entry and its board row, so the plan travels on this docs carrier instead. Phase 1's tasks TASK-001 to TASK-005 are complete on fix/e2e-stack-discount-journey at commit a0532c6.
+
+**Evidence:** docs/plans/in-progress/2026-11-22-open-branch-remediation.md on this branch (status In progress, TASK-002 corrected during execution: office_save_invoice_draft refuses a draft order, so the journey queries confirmed and partially_delivered, cites invoice_draft_version, and asserts the salon page's real refusal wording). The Phase 1 commit a0532c6 on fix/e2e-stack-discount-journey: biome exit 0, typecheck exit 0, preflight and activity check exit 0, pushed; the CI run on that head was in progress at the time of writing. TASK-006 completes when the office-browser job is green on that head.
+
+**Next / needs:** CI green on a0532c6 proves Phase 1; then TASK-007 (this branch merges origin/main) after pull request 136 merges; MJ's approvals remain per pull request (ACTIVITY section 10).
