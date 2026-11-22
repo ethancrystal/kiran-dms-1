@@ -105,8 +105,8 @@ export default function RepHome() {
             <a href="/app/order-notes">Order Notes</a>
           </p>
           {/* MJ 2026-11-20: the rep area is check-in/out, route, notes and Order Notes. The bag,
-              delivery and cash-handover pages still work and are kept for the office flows and tests,
-              but their links are hidden from the rep dashboard. Reach them by their URL if needed. */}
+              delivery and cash-handover pages are retired behind redirects to here (P1-47, slice C3);
+              their links were hidden first (docs/log/2026-11-20-hermes-rep-order-notes.md). */}
           <p>
             <a href="/app/cards">
               My cards

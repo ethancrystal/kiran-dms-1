@@ -2,7 +2,6 @@
 import { use, useCallback, useEffect, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { LostDemand } from "@/components/lost-demand";
-import { MoneySection } from "@/components/money-section";
 import { MyCollections } from "@/components/my-collections";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
 import { rpc } from "@/lib/rpc";
@@ -33,7 +32,6 @@ const PARKABLE = ["prospect", "visited", "trial"];
 export default function SalonPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [salon, setSalon] = useState<SalonDetail | null>(null);
-  const [paid, setPaid] = useState(0); // a recorded payment reloads the list of the rep's own payments
   const [notes, setNotes] = useState<Note[]>([]);
   const [visits, setVisits] = useState<Visit[]>([]);
   const [stages, setStages] = useState<Stage[]>([]);
@@ -161,8 +159,10 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
         <CardForm salonId={id} onDone={() => done("Order details saved. The office makes the order from them.")} />
       )}
 
-      <MoneySection salonId={id} mode="rep" onRecorded={() => setPaid((n) => n + 1)} />
-      <MyCollections salonId={id} reloadKey={String(paid)} />
+      {/* MJ 2026-11-20 (docs/log/2026-11-20-mj-rep-scope-stock-investors.md, ruling 1): no rep money
+          handling, so the Record payment form is gone (P1-47, slice C3). The read-only list of the
+          payments the rep recorded at this salon stays (REP-09). */}
+      <MyCollections salonId={id} />
 
       <LostDemand salonId={id} />
 
