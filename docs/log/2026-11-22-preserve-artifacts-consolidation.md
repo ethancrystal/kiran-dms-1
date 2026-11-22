@@ -49,3 +49,19 @@ Security checklist (tick honestly):
 [x] No control weakened, skipped or "temporarily" disabled (H-16) — no control, test or workflow touched
 [x] Docs match code; deviations logged (H-25) — this entry and its CORRECTION record the one inaccurate claim found in this branch's own log
 [x] Tests actually run; real results recorded (H-23, H-24) — the applicable repository checks are quoted with their real output in the continuation; the not-run list is explicit
+
+**Continuation 2026-11-22 15:41 PKT**
+
+**What / why:** The branch was cut from origin/main at 0b4955b, before PR 130 merged, so the activity check read the two log files PR 130 added (2026-11-21-railway-deploy-record.md and 2026-11-21-roles-coverage-salon-refusal.md) as deleted. origin/main was merged in, which the goal permits when required and safe: the paths are disjoint from this branch's, and the merge produced no conflict. The correction entry also gained its missing Task line and LF line endings in the same pass.
+
+**Evidence:**
+- Content commit d5669a4: six duplicated or superseded paths removed, three log files added (the local snapshot entry at blob 37b64f3, this entry, and the CORRECTION entry).
+- Merge commit 0c8a2c0: origin/main merged into chore/preserve-uncommitted-2026-11-21, carrying the correction entry's Task line and the line-ending fix; pushed to origin, branch head 0c8a2c0 before this continuation.
+- node scripts/agent-preflight.mjs: exit 0, PREFLIGHT OK: governance files and references are in place; the worktree is reported clean.
+- node scripts/activity-log-check.mjs origin/main: exit 0, activity-log-check OK (4 new log entries, 6 changed files); owner terms checked: 0 (KIRAN_SENSITIVE_TERMS is empty, so supplier names are not being blocked).
+- git diff --check over the staged set: exit 0, no whitespace errors.
+- Secret-pattern scan over the three added log files (service-role key, private-key header, JWT header, password assignment, credential-bearing database URL): no matches. Character scan for angle brackets, ampersands and backslashes over the two entries written here: no matches.
+- Duplicate-blob scan of the six added blobs against origin/main, origin/docs/fe-alignment-mandate and origin/chore/preserve-role-isolation-2026-11-22: zero duplicates.
+- git diff --stat origin/main...HEAD: six files added, no deletions; the duplicated and superseded documents no longer appear anywhere in this pull request.
+- Pull request 132 title and description rewritten to this content through gh pr edit, with the excluded material and its canonical locations named, and with the merge gate (PR 136 must land first) stated.
+- Not run: lint, typecheck, unit tests, database tests and the application build. The diff is documentation and two preserved scratch files; no application code, configuration, migration, test or workflow is touched.
