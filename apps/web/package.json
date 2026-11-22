@@ -14,6 +14,7 @@
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.100.0",
     "next": "^16.4.6",
+    "pdfkit": "^0.21.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "server-only": "0.0.1"
@@ -21,6 +22,7 @@
   "devDependencies": {
     "@playwright/test": "1.63.0",
     "@types/node": "^26.6.6",
+    "@types/pdfkit": "^0.17.7",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "cross-env": "7.0.3",
