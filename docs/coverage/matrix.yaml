@@ -183,12 +183,12 @@ rows:
     refs: 03; 11; audit:smr
     backend: none in DB (no loader; excel_import source value only); packages/import dry-run CLI writes nothing
     database: none (dry run)
-    frontend: none
+    frontend: apps/web/app/office/(shell)/products/upload/page.tsx
     roles: O/Mg (would be)
     calculations: n/a
-    evidence: packages/import/tests/dry-run.test.ts | a clean file passes — an explicit mapping wins
+    evidence: packages/import/tests/dry-run.test.ts | a clean file passes — an explicit mapping wins; apps/web/e2e-stack/sheet-upload.spec.ts | the office uploads the template: preview, apply, and the products, prices and stock land in the database
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P0-02 tool DONE self-reported; real-file run MJ, B-02; no UI). B-02 interim [Dummy] data; C0 sheet import is CSV-only pending the Excel ruling. Frontend cell: none (CLI only; sheet-import worktree uncommitted, slice C0). Evidence cell: outside the 63 DB suites
+    notes: Status cell: IN PROGRESS (P0-02 tool DONE self-reported; real-file run MJ, B-02). B-02 interim [Dummy] data; C0 sheet import is CSV-only pending the Excel ruling. Frontend cell: the products upload page built by slice C0 (P1-43, pull request 135) - template download, browser-side preview, apply through office_upsert_product, office_upsert_sku, office_set_sku_price and office_receive_stock. Evidence cell: outside the 63 DB suites
   - id: SAL-13
     domain: Territories and salons
     requirement: Rep proposes a salon (offline like PIP-07); pending until office approves/rejects append-only; office may add approved

@@ -1,0 +1,16 @@
+# 2026-11-22 18:10 PKT · AutoClaw (MJ's session agent) · AutoClaw runtime · feat/office-sheet-import · CORRECTION
+
+**Task:** — (correct the goods-in verification record: slice C1, P1-45, reopened for the multi-line receipt defect; documentation and the reopening of a verified claim)
+
+**Corrects:** 2026-11-22-goods-in-restock-verified (slice C1, P1-45, merged through pull request 141) and the slice's evidence on the board row P1-45.
+
+**Correction.** The goods-in slice was set VERIFIED on evidence that never exercised a receipt batch with more than one line, and the slice's migration carries a defect that makes every multi-line receipt impossible. Migration 20261121010000 creates a partial unique index on public.stock_movement (source_id) where source_type = 'stock_receipt', while app.office_receive_stock inserts one movement per line of the batch, every line carrying the same source_id. A batch with two or more SKUs hits the index on its second insert; the function's unique_violation handler reports the whole batch as a replay and every line is rolled back, so no stock lands. The office goods-in panel that slice C1 built (apps/web/app/office/(shell)/stock/page.tsx, GoodsInForm) sends several SKUs in one batch and is broken on main by the same defect; the sheet import journey (two rows) is what exposed it. The slice's seven database tests pass because they only cover single-line batches and the replay of one.
+
+**Status.** P1-45 is reopened from VERIFIED to IN PROGRESS by this correction; the board row P1-45 is updated in this pull request in the same change. The fix travels with pull request 135: forward-only migration 20261122120000 replaces the index with one on (source_id, sku_id), so a replayed or concurrent call still cannot double-receive (H-08) while a multi-line batch lands every line; supabase/tests/stock-receipt-multiline.test.ts proves the two-line batch, the replay, the overlapping later batch and the rep refusal.
+
+**Evidence.**
+- CI run 45017685173 (head 95e151b) and run 45020070574 (head 926f718): the office browser job fails at e2e-stack/sheet-upload.spec.ts:203 - the sheet's row 2 shows "stock for this file was already received (replay: nothing added)" where the journey expects "12 units received into [Test] Warehouse"; migrations, RLS matrix, lint, typecheck, secret scan and the rep PWA suite pass on both heads.
+- Root cause read from supabase/migrations/20261121010000_stock_receipt_restock_suggestions.sql (the index at lines 23-24, the multi-row insert at lines 51-58, the handler at lines 62-65) and from the page's single receive call per batch (GoodsInForm on main; the upload page's apply()).
+- Local proof on this branch, embedded Postgres: node -e via pnpm db:test with the file filter ran the new file - 4 passed (the two-line batch lands 12 and 6 units, the replay changes nothing, a later single-SKU batch lands 3 more, the rep is refused with 42501); then the two existing files - stock-receipt-restock.test.ts (7 tests) and sheet-import-rpcs.test.ts (3 tests) - 10 passed against the fixed index.
+
+**Not changed here.** The migration 20261121010000 file itself is not rewritten: it is forward-only history and the fix is a new migration. No hosted project has applied either migration (H-19); CI throwaway databases are recreated per run.
