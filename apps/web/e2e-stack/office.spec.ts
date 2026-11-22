@@ -331,12 +331,14 @@ test("a rep signs in with an email code, waits for approval, then checks in and 
   await expect(page.getByLabel("What the salon needs")).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Edit", exact: true })).toHaveCount(0);
   await expect(page.getByTestId("salon-readonly")).toContainText("The office keeps the salon's details");
-  // P1-07 (PAY-02, PAY-04): the salon's account comes from app.salon_balance and app.salon_installments.
-  // A new salon owes nothing, so the database's zero is shown and no payment form is offered.
-  await expect(page.getByRole("heading", { name: "Account" })).toBeVisible();
-  await expect(page.getByTestId("balance")).toHaveText("Rs 0");
-  await expect(page.getByText("Nothing is owed.")).toBeVisible();
+  // P1-47 (slice C3; MJ 2026-11-20, ruling 1): the rep salon page has no money section - no
+  // Account card and no Record payment form (docs/log/2026-11-20-mj-rep-scope-stock-investors.md).
+  // The read-only list of the payments the rep recorded at this salon stays (REP-09).
+  await expect(page.getByRole("heading", { name: "Account" })).toHaveCount(0);
+  await expect(page.getByTestId("balance")).toHaveCount(0);
+  await expect(page.getByText("Nothing is owed.")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Record payment" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Payments you recorded here" })).toBeVisible();
   await page.getByLabel("New note").fill("[Test] owner asked for a price list");
   await page.getByRole("button", { name: "Add note" }).click();
   await expect(page.getByText("Note added.")).toBeVisible();
