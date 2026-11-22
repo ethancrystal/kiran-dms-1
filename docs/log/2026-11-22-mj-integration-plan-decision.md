@@ -29,3 +29,11 @@ Security checklist (docs-only change; n/a where marked):
 [x] No control weakened, skipped or temporarily disabled (H-16) - nothing disabled
 [x] Docs match code; deviations logged (H-25) - this entry and addendum section 13 are the record; the stale P1-33 B-62 cell is corrected in the same branch
 [x] Tests actually run; real results recorded (H-23, H-24) - activity check and preflight recorded after the commits; the not-run list is explicit
+
+Continuation 2026-11-22 14:58 PKT
+
+**What / why:** the four audit reports behind this decision are now preserved in the repository, so the evidence survives beyond the runtime session records: the repository-state, id and governance audits of cluster run 37f299aa are committed verbatim under docs/coverage/evidence/ as mj-integration-plan-audit-2026-11-22-1-db-rpc-schema.md, -2-frontend-pwa-env.md, -3-requirement-and-blocker-ids.md and -4-governance-and-adoption.md.
+
+**Evidence:** the four files copied verbatim from the run records (Compare-Object byte comparison: no differences) and committed on this branch; node scripts/activity-log-check.mjs origin/main re-run after the commit, exit 0; nothing else changed.
+
+**Next / needs:** unchanged from the entry above.
