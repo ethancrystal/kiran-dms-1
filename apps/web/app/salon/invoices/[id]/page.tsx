@@ -31,9 +31,14 @@ export default function SalonInvoice({ params }: { params: Promise<{ id: string 
       <p className="row no-print">
         <Link href="/salon">Back to your account</Link>
         {doc && (
-          <button type="button" className="inline" onClick={() => window.print()}>
-            Print or save as PDF
-          </button>
+          <>
+            <a className="btn inline" href={`/api/invoices/${id}/pdf`} download>
+              Download PDF
+            </a>
+            <button type="button" className="inline" onClick={() => window.print()}>
+              Print or save as PDF
+            </button>
+          </>
         )}
       </p>
       {error && (
