@@ -13,21 +13,31 @@
 // Rejected: duplicate ids, missing id/status, unknown or duplicate keys, unknown status words,
 // missing required row keys, missing meta keys, empty values, any tab, malformed lines.
 
-export const META_KEYS = ['version', 'generated', 'sources', 'status_words', 'excluded'];
+export const META_KEYS = ["version", "generated", "sources", "status_words", "excluded"];
 
 export const ROW_KEYS = [
-  'id', 'domain', 'requirement', 'refs', 'backend', 'database', 'frontend',
-  'roles', 'calculations', 'evidence', 'status', 'notes',
+  "id",
+  "domain",
+  "requirement",
+  "refs",
+  "backend",
+  "database",
+  "frontend",
+  "roles",
+  "calculations",
+  "evidence",
+  "status",
+  "notes",
 ];
 
 export const STATUS_WORDS = [
-  'NOT STARTED',
-  'IN PROGRESS',
-  'DONE (self-reported)',
-  'VERIFIED',
-  'BLOCKED',
-  'DEFERRED — FUTURE PHASE',
-  'N/A',
+  "NOT STARTED",
+  "IN PROGRESS",
+  "DONE (self-reported)",
+  "VERIFIED",
+  "BLOCKED",
+  "DEFERRED — FUTURE PHASE",
+  "N/A",
 ];
 
 function fail(lineNo, message) {
@@ -35,7 +45,7 @@ function fail(lineNo, message) {
 }
 
 export function parseMatrix(text) {
-  if (text.includes('\t')) throw new Error('matrix.yaml: tab character found (the subset forbids tabs)');
+  if (text.includes("\t")) throw new Error("matrix.yaml: tab character found (the subset forbids tabs)");
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   const lines = text.split(/\r?\n/);
   const meta = {};
@@ -48,10 +58,10 @@ export function parseMatrix(text) {
   const finishRow = (lineNo) => {
     if (!row) return;
     const missing = ROW_KEYS.filter((k) => !(k in row));
-    if (missing.length) fail(lineNo, `row ${row.id || '?'} is missing required keys: ${missing.join(', ')}`);
-    if (!row.id.trim()) fail(lineNo, 'row has an empty id');
+    if (missing.length) fail(lineNo, `row ${row.id || "?"} is missing required keys: ${missing.join(", ")}`);
+    if (!row.id.trim()) fail(lineNo, "row has an empty id");
     if (!STATUS_WORDS.includes(row.status)) {
-      fail(lineNo, `row ${row.id}: status "${row.status}" is not one of: ${STATUS_WORDS.join(', ')}`);
+      fail(lineNo, `row ${row.id}: status "${row.status}" is not one of: ${STATUS_WORDS.join(", ")}`);
     }
     if (seenIds.has(row.id)) fail(lineNo, `duplicate row id: ${row.id}`);
     seenIds.add(row.id);
@@ -61,10 +71,10 @@ export function parseMatrix(text) {
 
   lines.forEach((rawLine, index) => {
     const lineNo = index + 1;
-    const line = rawLine.replace(/\r$/, '');
-    if (line.trim() === '' || line.trimStart().startsWith('#')) return;
+    const line = rawLine.replace(/\r$/, "");
+    if (line.trim() === "" || line.trimStart().startsWith("#")) return;
     if (!inRows) {
-      if (line === 'rows:') {
+      if (line === "rows:") {
         inRows = true;
         return;
       }
@@ -75,14 +85,14 @@ export function parseMatrix(text) {
       meta[metaMatch[1]] = metaMatch[2];
       return;
     }
-    const rowStart = line.match(/^  - id: (.*)$/);
+    const rowStart = line.match(/^ {2}- id: (.*)$/);
     if (rowStart) {
       finishRow(lastRowLine);
       row = { id: rowStart[1] };
       lastRowLine = lineNo;
       return;
     }
-    const kv = line.match(/^    ([a-z_]+): (.*)$/);
+    const kv = line.match(/^ {4}([a-z_]+): (.*)$/);
     if (!kv) fail(lineNo, `inside rows: expected '  - id: ...' or '    key: value', got: ${line.slice(0, 60)}`);
     if (!row) fail(lineNo, `row key "${kv[1]}" appears before any '  - id:' row start`);
     if (!ROW_KEYS.includes(kv[1])) fail(lineNo, `unknown row key "${kv[1]}" in row ${row.id}`);
