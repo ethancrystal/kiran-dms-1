@@ -32,12 +32,33 @@ type Issue = {
   created_at: string;
 };
 type IssueLine = { sku: string; qty: string };
+type ReceiptLine = { sku: string; qty: string };
+// app.office_receive_stock returns this: a newly received batch (replay false, with lines and units) or
+// the replay report for a batch id it has already received (replay true, with the batch's client_id).
+type ReceiptResult = { replay: boolean; lines?: number; units?: number; client_id?: string };
+// One app.office_restock_suggestions row per candidate SKU; every column is the database's.
+type RestockRow = {
+  sku_id: string;
+  code: string;
+  on_hand: number;
+  weekly_avg: number | string;
+  open_demand: number;
+  reorder_point: number;
+  suggested_qty: number;
+  reasoning: string;
+};
 
 // The database's own minimums: app.office_cancel_stock_issue and app.request_approval reasons are at
 // least 3 characters (app.assert_reason and the approval form's shared minimum).
 const REASON_MIN = 3;
 const ISSUE_LIST = 50;
 const MAX_ISSUE_LINES = 10;
+// UI entry cap for receipt lines, as on the issue form; the database sets no line-count limit.
+const MAX_RECEIPT_LINES = MAX_ISSUE_LINES;
+// app.office_receive_stock asks for a receipt reason of 4 to 300 characters.
+const RECEIPT_REASON_MIN = 4;
+// app.parse_lines refuses a receipt quantity above 100000 units.
+const MAX_RECEIPT_UNITS = 100_000;
 // app.office_post_adjustment refuses an adjustment above 100000 units.
 const MAX_ADJUSTMENT_UNITS = 100_000;
 // app.owner_adjust_stock asks for a reason of 5 to 300 characters (D-45).
@@ -51,7 +72,9 @@ function useKey() {
 
 // Stock (owner or manager at AAL2; INV-02, INV-03, CTL-05, A-08). Locations, stock on hand
 // (app.stock_on_hand), opening stock in a warehouse through an approved adjustment (app.request_approval,
-// decided by another office user on Approvals, posted with app.office_post_adjustment), and stock issues
+// decided by another office user on Approvals, posted with app.office_post_adjustment), goods received into
+// a warehouse as a receipt batch (app.office_receive_stock; one single-use batch id, a replayed batch is
+// reported and changes nothing), and stock issues
 // to a rep's bag (app.office_propose_stock_issue; nothing moves until the rep confirms the same count on
 // its phone, app.rep_confirm_stock_issue; app.office_cancel_stock_issue cancels a pending or disputed
 // one). A rep bag and its value limit are the owner's (A-08): the form shows only for the owner and the
@@ -134,8 +157,8 @@ export default function Stock() {
     <>
       <h1>Stock</h1>
       <p className="muted">
-        Stock moves only through the database: opening stock by an approved adjustment, and stock to a rep&apos;s bag only when
-        the rep confirms the same count.
+        Stock moves only through the database: opening stock by an approved adjustment, goods received into a warehouse as a
+        receipt batch, and stock to a rep&apos;s bag only when the rep confirms the same count.
       </p>
       <p>
         <Link href="/office/stock/levels">Availability, low stock, reorder points and counts</Link>
@@ -244,6 +267,18 @@ export default function Stock() {
             )}
           </section>
 
+          <section aria-labelledby="goodsin-h">
+            <h2 id="goodsin-h">Goods in - warehouse receipt</h2>
+            <p className="muted">
+              Submitting records a receipt batch in the database at once: every line becomes a stock movement into the chosen
+              warehouse, on the record with your reason. The office (owner or manager) records it directly; there is no approval
+              step. The batch id is single-use: submitting the same batch id again is reported back by the database and nothing is
+              received twice.
+            </p>
+            {/* Receiving needs no price, so every active SKU is offered; the database refuses an unknown one. */}
+            <GoodsInForm warehouses={warehouses} skus={skus.filter((s) => s.active)} onDone={done} />
+          </section>
+
           <section aria-labelledby="issue-h">
             <h2 id="issue-h">Issue stock to a rep&apos;s bag</h2>
             <IssueForm warehouses={warehouses} bags={bags} skus={issuable} personName={personName} onDone={done} />
@@ -307,6 +342,8 @@ export default function Stock() {
               </ul>
             )}
           </section>
+
+          <RestockSuggestions />
         </>
       )}
     </>
@@ -820,5 +857,196 @@ function ReturnForm({
         Propose the return
       </button>
     </form>
+  );
+}
+
+// INV-03 goods in: app.office_receive_stock(p_client_id uuid, p_location_id uuid, p_lines jsonb, p_reason text)
+// records a receipt batch into an active warehouse (owner or manager at AAL2; the database refuses anyone
+// else). One client id for the whole batch, kept until the database settles the call, so a refused attempt
+// can be retried as the same batch (H-08); a batch id the database has already received comes back as the
+// database's own replay report and changes nothing. The reason length is the function's own rule: 4 to 300.
+function GoodsInForm({
+  warehouses,
+  skus,
+  onDone,
+}: {
+  warehouses: Array<{ id: string; name: string }>;
+  skus: Sku[];
+  onDone: Done;
+}) {
+  const [warehouse, setWarehouse] = useState("");
+  const [lines, setLines] = useState<ReceiptLine[]>([{ sku: "", qty: "" }]);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<string | null>(null);
+  const { key, renew } = useKey();
+  const setLine = (n: number, patch: Partial<ReceiptLine>) =>
+    setLines((all) => all.map((l, i) => (i === n ? { ...l, ...patch } : l)));
+  return (
+    <form
+      aria-label="Record goods in to a warehouse"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setError(null);
+        setReport(null);
+        const parsed = lines.map((l) => ({ sku_id: l.sku, qty: Number(l.qty) }));
+        if (parsed.some((l) => !l.sku_id || !Number.isInteger(l.qty) || l.qty <= 0 || l.qty > MAX_RECEIPT_UNITS)) {
+          setError(`Each line needs a SKU and a whole quantity from 1 to ${MAX_RECEIPT_UNITS}.`);
+          return;
+        }
+        setBusy(true);
+        try {
+          const r = await rpc<ReceiptResult>("office_receive_stock", {
+            p_client_id: key,
+            p_location_id: warehouse || null,
+            p_lines: parsed,
+            p_reason: reason,
+          });
+          // The batch id is spent either way (received, or reported as already received): a fresh one for the next receipt.
+          renew();
+          if (r.replay) {
+            // The database's own replay report (H-08), shown with the fields it returned: this batch was
+            // already received, nothing was applied again.
+            setReport(
+              `The database reports a replay (replay: true, client_id: ${r.client_id}): batch ${r.client_id} was already received. Nothing was received again and no stock changed.`,
+            );
+            return;
+          }
+          setLines([{ sku: "", qty: "" }]);
+          setReason("");
+          await onDone(`Goods in recorded: the database returned ${r.lines} line(s) and ${r.units} units received.`);
+        } catch (err) {
+          setError((err as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label htmlFor="goodsin-warehouse">Into warehouse</label>
+      <select id="goodsin-warehouse" value={warehouse} onChange={(e) => setWarehouse(e.target.value)} required>
+        <option value="">Choose a warehouse</option>
+        {warehouses.map((w) => (
+          <option key={w.id} value={w.id}>
+            {w.name}
+          </option>
+        ))}
+      </select>
+      {lines.map((l, n) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: lines are positional and have no id of their own
+        <div key={n} className="inline-form">
+          <label htmlFor={`goodsin-sku-${n}`}>Received SKU {n + 1}</label>
+          <select id={`goodsin-sku-${n}`} value={l.sku} onChange={(e) => setLine(n, { sku: e.target.value })}>
+            <option value="">Choose a SKU</option>
+            {skus.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.code}
+                {s.variant ? ` ${s.variant}` : ""}
+              </option>
+            ))}
+          </select>
+          <label htmlFor={`goodsin-qty-${n}`}>Received quantity {n + 1}</label>
+          <input
+            id={`goodsin-qty-${n}`}
+            inputMode="numeric"
+            value={l.qty}
+            onChange={(e) => setLine(n, { qty: e.target.value })}
+          />
+        </div>
+      ))}
+      {lines.length < MAX_RECEIPT_LINES && (
+        <button type="button" className="inline link" onClick={() => setLines((all) => [...all, { sku: "", qty: "" }])}>
+          Add a line
+        </button>
+      )}
+      <label htmlFor="goodsin-reason">Why (kept on the record)</label>
+      <input
+        id="goodsin-reason"
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        required
+        minLength={RECEIPT_REASON_MIN}
+        maxLength={300}
+      />
+      {report && <output className="muted">{report}</output>}
+      <FormError error={error} />
+      <button type="submit" className="inline" disabled={busy}>
+        Record goods in
+      </button>
+    </form>
+  );
+}
+
+// INV-07: the weekly restock estimate, read live from app.office_restock_suggestions() (the function's own
+// defaults: cover days 14, history days 28) and never stored; component state is the only place it exists.
+// Refreshing re-reads the function; nothing is written anywhere.
+function RestockSuggestions() {
+  const [suggestions, setSuggestions] = useState<RestockRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const load = useCallback(async () => {
+    setError(null);
+    setLoading(true);
+    try {
+      setSuggestions((await rpc<RestockRow[]>("office_restock_suggestions")) ?? []);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    void load();
+  }, [load]);
+  return (
+    <section aria-labelledby="restock-h">
+      <h2 id="restock-h">Restock suggestions (weekly estimate)</h2>
+      <p className="muted">
+        Provenance: every column below is returned by the database function app.office_restock_suggestions, the INV-07 estimate
+        built from recorded history only. The function&apos;s own comment: &quot;INV-07 estimate built from recorded history only:
+        outward movement, open confirmed demand and the manual reorder point. An estimate for the office, never a stored figure or
+        a purchase order.&quot; The cover-days target defaults to 14, &quot;assumption A-26, [default-unconfirmed] until MJ
+        confirms&quot; (migration 20261121010000). Nothing here is stored; Refresh re-reads the function.
+      </p>
+      <ListState
+        loading={loading}
+        error={error}
+        empty={!loading && !error && suggestions.length === 0}
+        emptyText="No restock suggestion yet: the database returns rows only for active SKUs with a reorder point, recorded outward history or open confirmed demand."
+      />
+      {!loading && !error && suggestions.length > 0 && (
+        <table>
+          <thead>
+            <tr>
+              <th>SKU</th>
+              <th>On hand</th>
+              <th>Outward per week</th>
+              <th>Open demand</th>
+              <th>Reorder point</th>
+              <th>Suggested quantity (estimate)</th>
+              <th>The database&apos;s reasoning</th>
+            </tr>
+          </thead>
+          <tbody>
+            {suggestions.map((s) => (
+              <tr key={s.sku_id} data-testid="restock-suggestion">
+                <td data-label="SKU">{s.code}</td>
+                <td data-label="On hand">{s.on_hand}</td>
+                <td data-label="Outward per week">{s.weekly_avg}</td>
+                <td data-label="Open demand">{s.open_demand}</td>
+                <td data-label="Reorder point">{s.reorder_point}</td>
+                <td data-label="Suggested quantity">{s.suggested_qty}</td>
+                <td data-label="Reasoning">{s.reasoning}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      <div className="row">
+        <button type="button" className="inline" onClick={() => void load()} disabled={loading}>
+          Refresh
+        </button>
+      </div>
+    </section>
   );
 }
