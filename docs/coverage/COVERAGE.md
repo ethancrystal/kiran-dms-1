@@ -8,7 +8,7 @@ Counts by domain:
 |---|---|---|---|
 | Auth and devices | 4 | 0 | 0 |
 | Admin, config and approvals | 4 | 1 | 1 |
-| Territories and salons | 12 | 1 | 0 |
+| Territories and salons | 12 | 0 | 0 |
 | Visits and routes | 10 | 2 | 1 |
 | Inventory and stock | 13 | 3 | 3 |
 | Orders and deliveries | 10 | 0 | 0 |
@@ -21,7 +21,7 @@ Counts by domain:
 | Overview and reports | 3 | 0 | 0 |
 | Offline and NFR | 12 | 10 | 5 |
 | Independent agents | 5 | 5 | 5 |
-| Total | 120 | 36 | 21 |
+| Total | 120 | 35 | 21 |
 
 ## Auth and devices
 
@@ -51,7 +51,7 @@ Counts by domain:
 | SAL-04 | Credit profile: plan eligibility (cash/2/4), limit PKR, current exposure, overdue status | IN PROGRESS | apps/web/app/app/salons/[id]/page.tsx; apps/web/app/office/(shell)/salons/[id]/page.tsx; apps/web/components/salon-credit.tsx | supabase/tests/orders.test.ts \| only the owner sets plan and limit, with a reason — each change is a credit event; supabase/tests/audit-fixes.test.ts \| H4 exposure falls as salon pays |
 | SAL-05 | One salon timeline (visits, orders, deliveries, payments, messages, notes, stages); office sees who did what from control.audit_event (D-39) | IN PROGRESS | apps/web/app/office/(shell)/salons/[id]/page.tsx; apps/web/components/timeline.tsx | supabase/tests/audit-fixes.test.ts \| timelines; supabase/tests/salons.test.ts \| history shows every move |
 | SAL-09 | Rep sees only reachable salons, read-only; may add notes and propose (SAL-13); cannot edit, delete or export (D-35) | IN PROGRESS | apps/web/app/app/salons/page.tsx; apps/web/app/app/salons/[id]/page.tsx | supabase/tests/rep-readonly-timelines.test.ts \| R3 and D-35; supabase/tests/salons.test.ts \| reps read only through capped functions |
-| SAL-10 | Bulk Excel import with field mapping and dry-run preview | IN PROGRESS | none | packages/import/tests/dry-run.test.ts \| a clean file passes — an explicit mapping wins |
+| SAL-10 | Bulk Excel import with field mapping and dry-run preview | IN PROGRESS | apps/web/app/office/(shell)/products/upload/page.tsx | packages/import/tests/dry-run.test.ts \| a clean file passes — an explicit mapping wins; apps/web/e2e-stack/sheet-upload.spec.ts \| the office uploads the template: preview, apply, and the products, prices and stock land in the database |
 | SAL-13 | Rep proposes a salon (offline like PIP-07); pending until office approves/rejects append-only; office may add approved | IN PROGRESS | apps/web/app/app/salons/new/page.tsx; apps/web/app/office/(shell)/salons/approvals/page.tsx | supabase/tests/salon-approval.test.ts \| salon approval; supabase/tests/salon-self-signup.test.ts \| salon self signup |
 | SAL-14 | Assignment and reachability (D-36): direct assignment beats territory; office-only; append-only history | IN PROGRESS | apps/web/app/office/(shell)/salons/[id]/page.tsx | supabase/tests/salon-approval.test.ts \| direct assignment limits rep (R4) and later assignment; supabase/tests/verify-slices-1-3.test.ts \| ending assignment takes salon away on every path |
 | PIP-01 | Territories as named sets of areas; assign one or more to a rep | IN PROGRESS | apps/web/app/office/(shell)/territories/page.tsx; apps/web/app/app/page.tsx | supabase/tests/salons.test.ts \| only the office defines territories and assigns them, only to active reps — an assignment changes once, by being ended; supabase/tests/b33-decisions.test.ts \| B-33 decisions |
