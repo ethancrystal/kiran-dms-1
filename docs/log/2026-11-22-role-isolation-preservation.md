@@ -35,3 +35,11 @@ Continuation 2026-11-22 02:49 PKT
 **Evidence:** docs/plans/in-progress/2026-11-22-open-branch-remediation.md on this branch (status In progress, TASK-002 corrected during execution: office_save_invoice_draft refuses a draft order, so the journey queries confirmed and partially_delivered, cites invoice_draft_version, and asserts the salon page's real refusal wording). The Phase 1 commit a0532c6 on fix/e2e-stack-discount-journey: biome exit 0, typecheck exit 0, preflight and activity check exit 0, pushed; the CI run on that head was in progress at the time of writing. TASK-006 completes when the office-browser job is green on that head.
 
 **Next / needs:** CI green on a0532c6 proves Phase 1; then TASK-007 (this branch merges origin/main) after pull request 136 merges; MJ's approvals remain per pull request (ACTIVITY section 10).
+
+Continuation 2026-11-22 05:10 PKT — PHASE 1 COMPLETE
+
+**What / why:** Phase 1 (C0a) is proven: run 44963768769 on 6e8a511 is green — all eight CI jobs, the office browser job 53 passed (12.7m). Reaching it took five follow-up repairs on fix/e2e-stack-discount-journey, each documented in the P1-42 entry on that branch: the invalid order_status enum query, the composer's real draft-table persistence, the imagined sales_invoice table name, the salon refusal leg's missing sign-in landing wait (the containment assertion printed the login page as the diagnosis), and journey 4's device-flow ordering plus its no-match pending-row locator. The plan copy on this branch now carries TASK-001 to TASK-006 complete.
+
+**Evidence:** docs/plans/in-progress/2026-11-22-open-branch-remediation.md (TASK-006 row cites the commit series a0532c6, 40a63d5, 63155f5, 8417159, 6e8a511, 360e2d4 and the green run); PR 136's board row P1-42 evidence cell cites run 44963768769 on 6e8a511. TASK-007 (this branch merges origin/main) is armed and waits only for pull request 136 to merge on MJ's word.
+
+**Next / needs:** MJ's merge approval for pull request 136 in chat (ACTIVITY section 10); then TASK-007, TASK-008 and the TASK-009 disposition question for pull request 132, which is presented to MJ with this continuation: every file on PR 132 is either canonical on PR 134 or recoverable from snapshot 86f3d83, so closing it loses nothing.
