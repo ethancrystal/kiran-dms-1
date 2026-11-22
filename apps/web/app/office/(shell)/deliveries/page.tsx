@@ -317,7 +317,7 @@ export default function DeliveryApprovals() {
                       {ownerLevel ? "the owner" : "an owner or a manager"}
                       {u.request_status === "approved" &&
                         !usable(u) &&
-                        " · only " + u.unsettled + " are still unsettled, so it cannot be used; ask again"}
+                        ` · only ${u.unsettled} are still unsettled, so it cannot be used; ask again`}
                     </p>
                   )}
                   {u.request_status === "rejected" && (

@@ -47,15 +47,15 @@ export function normalizePhone(raw: string): Result<string> {
   if (d.startsWith("+")) d = d.slice(1);
   else if (d.startsWith("0092")) d = d.slice(2);
   if (!/^\d+$/.test(d)) return { ok: false, error: "phone has characters other than digits, spaces, dashes or brackets" };
-  if (/^923\d{9}$/.test(d)) return { ok: true, value: "+" + d };
-  if (/^03\d{9}$/.test(d)) return { ok: true, value: "+92" + d.slice(1) };
-  if (/^3\d{9}$/.test(d)) return { ok: true, value: "+92" + d };
+  if (/^923\d{9}$/.test(d)) return { ok: true, value: `+${d}` };
+  if (/^03\d{9}$/.test(d)) return { ok: true, value: `+92${d.slice(1)}` };
+  if (/^3\d{9}$/.test(d)) return { ok: true, value: `+92${d}` };
   // Landlines: 0 + area code + subscriber number (Karachi 021 + 8 digits). They cannot
   // receive the CTL-09 verification OTP, so they are imported with a warning.
   // No landline area code starts with 3 (03 is the mobile prefix), so a short 03 number is a
   // mobile with a digit missing, not a landline (L-0085 P0-02 D5).
-  if (/^92[124-9]\d{8,9}$/.test(d)) return { ok: true, value: "+" + d, warning: "landline: cannot receive the verification OTP (CTL-09)" };
-  if (/^0[124-9]\d{8,9}$/.test(d)) return { ok: true, value: "+92" + d.slice(1), warning: "landline: cannot receive the verification OTP (CTL-09)" };
+  if (/^92[124-9]\d{8,9}$/.test(d)) return { ok: true, value: `+${d}`, warning: "landline: cannot receive the verification OTP (CTL-09)" };
+  if (/^0[124-9]\d{8,9}$/.test(d)) return { ok: true, value: `+92${d.slice(1)}`, warning: "landline: cannot receive the verification OTP (CTL-09)" };
   if (/^(0|92)?3\d+$/.test(d)) return { ok: false, error: "mobile number has the wrong number of digits (expected 03XX-XXXXXXX)" };
   return { ok: false, error: "phone is not a valid Pakistani number" };
 }
@@ -85,7 +85,7 @@ export function parsePaisa(raw: string): Result<bigint> {
   }
   if (!/^(\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})+,\d{3}|\d+)(\.\d{1,2})?$/.test(v)) return { ok: false, error: "amount is not a rupee figure (expected e.g. 12,500 or 12500.50)" };
   const [whole, frac = ""] = v.replace(/,/g, "").split(".");
-  const paisa = BigInt(whole) * 100n + BigInt((frac + "00").slice(0, 2));
+  const paisa = BigInt(whole) * 100n + BigInt((`${frac}00`).slice(0, 2));
   return { ok: true, value: neg ? -paisa : paisa };
 }
 
@@ -105,7 +105,7 @@ export function formatRupees(paisa: bigint): string {
   const a = neg ? -paisa : paisa;
   const whole = (a / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   const frac = (a % 100n).toString().padStart(2, "0");
-  return `${neg ? "-" : ""}Rs ${whole}${frac === "00" ? "" : "." + frac}`;
+  return `${neg ? "-" : ""}Rs ${whole}${frac === "00" ? "" : `.${frac}`}`;
 }
 
 export function parseChairs(raw: string): Result<number | null> {

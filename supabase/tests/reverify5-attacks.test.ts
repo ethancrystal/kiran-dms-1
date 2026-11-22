@@ -339,7 +339,7 @@ describe("activity-log-check after L-0059 (re-verifier-5)", { timeout: 180_000 }
       writeLogEntries(dir, c.lines);
       const logPath = join(dir, "docs", "ACTIVITY.md");
       let text = readFileSync(logPath, "utf8");
-      if (c.appendEnd) text = text.replace(/\n*$/, "\n") + c.appendEnd.join("\n") + "\n";
+      if (c.appendEnd) text = `${text.replace(/\n*$/, "\n") + c.appendEnd.join("\n")}\n`;
       if (c.edit) {
         if (!text.includes(c.edit[0])) throw new Error(`edit anchor missing: ${c.edit[0]}`);
         text = text.replace(c.edit[0], c.edit[1]);

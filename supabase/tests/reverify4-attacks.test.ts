@@ -162,7 +162,7 @@ function probe(scenario: string, opts: { visible?: boolean; fastTimers?: boolean
 
 const firstRotation = (sent: Req[]) => sent.find((r) => r.marker === "localStorage.removeItem:kiran.device")?.seq ?? Infinity;
 const requests = (sent: Req[]) => sent.filter((r) => !r.marker);
-const brief = (rs: Req[]) => rs.map((r) => r.marker ?? `${r.path} dev=${r.device === OLD ? "OLD" : r.device ? "new:" + r.device.slice(4, 12) : "none"}${r.fp ? " fp=" + r.fp.slice(4, 12) : ""}`);
+const brief = (rs: Req[]) => rs.map((r) => r.marker ?? `${r.path} dev=${r.device === OLD ? "OLD" : r.device ? `new:${r.device.slice(4, 12)}` : "none"}${r.fp ? ` fp=${r.fp.slice(4, 12)}` : ""}`);
 
 describe("rep app client after L-0045 (re-verifier-4)", () => {
   it("needs the installed apps/web dependencies", () => {
