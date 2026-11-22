@@ -387,6 +387,7 @@ Recommended build order is in §12.1. Deviation from the order needs a `DECISION
 | P1-47 | Alignment slice C3: the bag, rep delivery and cash handover pages retired behind redirects and the rep salon money section removed, completing the 2026-11-20 ruling | the frontend-alignment plan section 5 C3; docs/log/2026-11-20-mj-rep-scope-stock-investors.md | IN PROGRESS (branch feat/rep-area-cleanup; 2026-11-22-fe-rep-area-cleanup) | - |
 | P1-13 | Pilot: existing sales appointee, one territory, 4 weeks, Excel frozen | doc 11 | NOT STARTED | — |
 | P1-14 | Gate 1 sign-off by MJ | §8 | NOT STARTED | — |
+| P1-42 | Repair the office browser job: the discount-tiers journey creates its own pending discount | run 44930031088; ACTIVITY 2.6 | IN PROGRESS (pull request 136) | run 44963768769 green on 6e8a511: 53 passed, all 8 jobs |
 
 ### Phase 2 — The Growth Engine
 
