@@ -419,12 +419,12 @@ test("a rep signs in with an email code, waits for approval, then checks in and 
   await expect(page.getByText("[Test] owner asked for a price list")).toBeVisible();
   await expect(page.getByText("Pin: 24.8607, 67.0011.")).toBeVisible();
 
-  // CTL-03, the rep's side: the handover page reads app.my_cash_position and app.my_handovers. The
-  // seeded rep has collected nothing, so the database's zero and an empty list are shown. Its link
-  // is hidden from the rep dashboard (MJ 2026-11-20); the page still works and is reached by URL.
+  // CTL-03, the rep's side: the rep's cash-handover page is retired (MJ 2026-11-20, ruling 1 - no rep
+  // money handling), so the rep reads app.my_cash_position and app.my_handovers nowhere any more and
+  // the URL lands on Today. The office's counting surface stays on /office/handovers; the journey
+  // below (PAY-05) exercises it against the database's zero.
   await page.goto("/app/handovers");
-  await expect(page.getByTestId("my-cash")).toHaveText("Rs 0");
-  await expect(page.getByText("No handovers yet.")).toBeVisible();
+  await page.waitForURL((u) => u.pathname === "/app");
 
   // The day stays open: the delivery tests below need it. The check-out (J1 step 15) is the last
   // test of this file.
@@ -538,17 +538,10 @@ test("a manager makes an order from the rep's card; the card leaves the queue an
 const PIN_LATITUDE = 24.8607;
 const PIN_LONGITUDE = 67.0011;
 const SALON_PIN = { latitude: PIN_LATITUDE, longitude: PIN_LONGITUDE };
-// A Deliver page's path ends in "/deliver": "/app/orders/1f2e/deliver" matches; "/app/orders" does not.
-// https://regex101.com/?regex=%5C%2Fdeliver%24&flavor=javascript
-const DELIVER_PATH = /\/deliver$/;
 // The office sign-in page: "/office/login" matches; "/office/deliveries" does not.
 // https://regex101.com/?regex=%5C%2Foffice%5C%2Flogin&flavor=javascript
 const OFFICE_LOGIN = /\/office\/login/;
 const RECEIVER = "[Test] Counter staff";
-const SENT_COPY = "Sent for approval. No invoice yet: the office approves first. Collect payment after approval.";
-const REJECTED_ORDER_QTY = 3;
-const REJECTED_QTY = 2;
-const REJECT_REASON = "[Test] wrong shade handed over";
 
 async function repPhoneOpen(browser: Browser) {
   expect(repPhone, "the rep journey kept the rep's signed-in phone").not.toBeNull();
@@ -560,26 +553,9 @@ async function repPhoneOpen(browser: Browser) {
   return { ctx, phone: await ctx.newPage() };
 }
 
-/** Stock on hand of the seeded SKU in Rep One's bag, read on the local database (no office stock screen exists). */
-async function repBagOnHand() {
-  const dbUrl = process.env.KIRAN_STACK_DB_URL ?? "";
-  expect(["127.0.0.1", "localhost"]).toContain(new URL(dbUrl).hostname);
-  const c = new pg.Client({ connectionString: dbUrl });
-  await c.connect();
-  try {
-    const r = await c.query(
-      `select app.on_hand(l.id, $2)::int n from public.stock_location l where l.kind = 'rep_bag' and l.owner_user_id = $1`,
-      [rep.id, seed.sku.id],
-    );
-    return r.rows[0]?.n as number;
-  } finally {
-    await c.end();
-  }
-}
-
 /**
  * The customer signs on the screen (D-49): name, role, a few strokes with the mouse, the statement ticked, then Confirm.
- * Used on the rep's phone after a delivery is sent, on My deliveries, and on the office's delivery form.
+ * Used on the office's delivery form, where the salon signs for exactly the goods the office delivers (A-18).
  */
 async function signOnScreen(page: Page) {
   const ack = page.getByTestId("acknowledgement");
@@ -603,125 +579,74 @@ async function signOnScreen(page: Page) {
   await ack.getByRole("button", { name: "Confirm and sign" }).click();
 }
 
-/** The rep opens an order's Deliver page from its Orders list, sets the quantity handed over and sends it. */
-async function submitDelivery(phone: Page, row: ReturnType<Page["getByRole"]>, qty: number, sign = true) {
-  await row.getByRole("link", { name: "Deliver this order" }).click();
-  await phone.waitForURL(DELIVER_PATH);
-  await phone.getByLabel(`Handed over: ${seed.sku.code}`).fill(String(qty));
-  await phone.getByLabel("Received by (name)").fill(RECEIVER);
-  await phone.getByRole("button", { name: "Send for approval" }).click();
-  await expect(phone.getByTestId("delivery-sent")).toHaveText(SENT_COPY);
-  if (sign) {
-    await signOnScreen(phone);
-    await expect(phone.getByTestId("ack-result")).toHaveText("The customer's acknowledgement is recorded.");
-  } else {
-    await phone.getByTestId("acknowledgement").getByRole("button", { name: "Skip for now" }).click();
-    await expect(phone.getByTestId("ack-result")).toHaveText("No acknowledgement was recorded. The office will see that.");
-  }
-}
-
-test("the rep submits its assigned order and the manager approves it; the invoice appears for both (D-32)", async ({
+test("the office delivers the confirmed order from its order page and records the payment (D-32, A-18)", async ({
   browser,
   page,
 }) => {
   test.setTimeout(JOURNEY_TIMEOUT_MS);
   const total = rupees(seed.sku.list_price_paisa * CARD_QTY);
+  // The order the card journey made: confirmed, Rep One assigned. The rep's submit-and-approve steps
+  // this journey used are retired (MJ 2026-11-20, ruling 1): the office delivers from the order page
+  // (A-18), the salon signs for exactly those goods, and the delivery, the sale and the invoice are
+  // written together by app.office_deliver.
+  await officeSignIn(page, manager);
+  await page.getByRole("navigation", { name: "Office" }).getByRole("link", { name: "Orders", exact: true }).click();
+  await page
+    .getByRole("row")
+    .filter({ hasText: journeySalon })
+    .filter({ hasText: total })
+    .getByRole("link", { name: `Open the order for ${journeySalon} of ${total}`, exact: true })
+    .click();
+  await expect(page.getByTestId("order-status")).toHaveText("confirmed");
+  await expect(page.getByText("No invoice yet: an invoice is issued only when a delivery is recorded.")).toBeVisible();
+  const deliver = page.getByRole("form", { name: "Deliver from a warehouse" });
+  await deliver.getByLabel("Warehouse", { exact: true }).selectOption({ label: seed.warehouse.name });
+  await expect(deliver.getByLabel(`Quantity to deliver of ${seed.sku.code}`)).toHaveValue(String(CARD_QTY));
+  await deliver.getByLabel("Received by (name)").fill(RECEIVER);
+  await deliver.getByRole("button", { name: "Next: the salon signs for the goods" }).click();
+  await expect(page.getByTestId("acknowledgement").getByRole("button", { name: "Skip for now" })).toHaveCount(0);
+  await signOnScreen(page);
+  await expect(page.getByText(`Delivered to ${journeySalon} from the warehouse: invoice INV-`)).toBeVisible();
+  await expect(page.getByTestId("order-status")).toHaveText("delivered");
+  await page.reload();
+  await expect(page.getByTestId("order-status")).toHaveText("delivered");
+  await expect(page.getByTestId("order-invoice")).toContainText("INV-");
+  await expect(page.getByTestId("order-invoice")).toContainText(total);
+
+  // The salon owes the total, so the office records the payment on the salon page (the rep's own money
+  // section is retired); the balance is the database's and survives a reload.
+  await page.getByRole("link", { name: journeySalon, exact: true }).click();
+  await expect(page.getByTestId("balance")).toHaveText(total);
+  await page.getByLabel("Amount (Rs)", { exact: true }).fill(String((seed.sku.list_price_paisa * CARD_QTY) / PAISA_PER_RUPEE));
+  await page.getByRole("button", { name: "Record payment" }).click();
+  await expect(page.getByText("Payment recorded. Receipt")).toBeVisible();
+  await expect(page.getByTestId("balance")).toHaveText("Rs 0");
+  await page.reload();
+  await expect(page.getByTestId("balance")).toHaveText("Rs 0");
+
+  // The rep's read-only territory list shows the office's result; there is no rep-side delivery or
+  // money screen left to read (ruling 1).
   const { ctx, phone } = await repPhoneOpen(browser);
   await phone.goto("/app/orders");
-  await submitDelivery(phone, phone.getByRole("listitem").filter({ hasText: journeySalon }), CARD_QTY);
-  // Nothing official yet: the order waits, and no invoice is listed.
-  await phone.goto("/app/orders");
-  const mine = phone.getByRole("listitem").filter({ hasText: journeySalon });
-  await expect(mine).toContainText("Waiting for approval");
-  await expect(mine.getByRole("link", { name: "Deliver this order" })).toHaveCount(0);
-  await phone.goto("/app/deliveries");
-  const sent = phone.getByRole("listitem").filter({ hasText: journeySalon });
-  await expect(sent).toContainText("Waiting for approval");
-  await expect(sent.getByTestId("invoice-number")).toHaveCount(0);
-
-  await officeSignIn(page, manager);
-  await page.getByRole("navigation", { name: "Office" }).getByRole("link", { name: "Delivery approvals", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Delivery approvals", exact: true })).toBeVisible();
-  const waiting = page.getByTestId("waiting-delivery").filter({ hasText: journeySalon });
-  await expect(waiting).toContainText(rep.name);
-  await expect(waiting).toContainText(total);
-  await expect(waiting).toContainText(RECEIVER);
-  await waiting.getByRole("button", { name: "Approve delivery" }).click();
-  await expect(page.getByText(`Approved the delivery to ${journeySalon}; the invoice is issued.`)).toBeVisible();
-  await expect(waiting).toHaveCount(0);
-  await page.getByRole("navigation", { name: "Office" }).getByRole("link", { name: "Orders", exact: true }).click();
-  await expect(page.getByRole("row").filter({ hasText: journeySalon })).toContainText("delivered");
-  await page.reload();
-  await expect(page.getByRole("row").filter({ hasText: journeySalon })).toContainText("delivered");
-
-  // The rep sees the approval and its invoice; the salon now owes the total, so a payment can be recorded.
-  await phone.goto("/app/deliveries");
-  await expect(sent).toContainText("Approved");
-  await expect(sent.getByTestId("invoice-number")).toContainText("INV-");
-  await sent.getByRole("link", { name: "See the salon's account" }).click();
-  await expect(phone.getByTestId("balance")).toHaveText(total);
-  await expect(phone.getByRole("button", { name: "Record payment" })).toBeVisible();
+  await expect(phone.getByRole("listitem").filter({ hasText: journeySalon })).toContainText("delivered");
+  await expect(phone.getByRole("button")).toHaveCount(0);
   await ctx.close();
 });
 
-test("a rejected submission keeps its history and its goods wait until the office returns them (D-32)", async ({
-  browser,
-  page,
-}) => {
-  test.setTimeout(JOURNEY_TIMEOUT_MS);
-  const bagBefore = await repBagOnHand();
-  const total = rupees(seed.sku.list_price_paisa * REJECTED_ORDER_QTY);
-  // The manager makes a direct order for the journey's salon with Rep One delivering (A-16).
-  await officeSignIn(page, manager);
-  await page.getByRole("navigation", { name: "Office" }).getByRole("link", { name: "Orders", exact: true }).click();
-  await page.getByRole("button", { name: "Create New Order" }).click();
-  const form = page.getByRole("form", { name: "New order" });
-  await form.getByLabel("Salon").selectOption({ label: `${journeySalon} · [Test] Market` });
-  await form.getByLabel("Product 1").selectOption(seed.sku.id);
-  await form.getByLabel("Quantity 1").fill(String(REJECTED_ORDER_QTY));
-  await form.getByLabel("Plan").selectOption("CASH");
-  await form.getByLabel("Delivering rep").selectOption(rep.id);
-  await form.getByRole("button", { name: "Create order" }).click();
-  await expect(page.getByText(`Order created for ${journeySalon}: confirmed · ${total}.`)).toBeVisible();
-
+test("the retired rep delivery surfaces redirect to Today (MJ 2026-11-20, ruling 1)", async ({ browser }) => {
   const { ctx, phone } = await repPhoneOpen(browser);
-  await phone.goto("/app/orders");
-  const order = phone.getByRole("listitem").filter({ hasText: journeySalon }).filter({ hasText: total });
-  await submitDelivery(phone, order, REJECTED_QTY);
-  expect(await repBagOnHand()).toBe(bagBefore - REJECTED_QTY);
-
-  await page.getByRole("navigation", { name: "Office" }).getByRole("link", { name: "Delivery approvals", exact: true }).click();
-  const waiting = page.getByTestId("waiting-delivery").filter({ hasText: journeySalon });
-  await waiting.getByRole("button", { name: "Reject delivery" }).click();
-  await waiting.getByLabel("Why it is rejected").fill(REJECT_REASON);
-  await waiting.getByRole("button", { name: "Reject", exact: true }).click();
-  await expect(page.getByText(`Rejected the delivery to ${journeySalon}; its goods wait to be settled.`)).toBeVisible();
-  await expect(waiting).toHaveCount(0);
-  const goods = page.getByTestId("unsettled-goods").filter({ hasText: `${REJECTED_QTY} × ${seed.sku.code}` });
-  await expect(goods).toContainText(rep.name);
-  await expect(goods).toContainText(REJECT_REASON);
-
-  // History stays: the rep sees the rejection and its reason; the order is still confirmed.
+  // P1-47 slice C3 retired the rep's Deliver page and My deliveries behind redirects, so a rep can
+  // submit nothing and read no delivery back. The rejection journey this replaced (a rejected
+  // submission keeps its history, its goods wait, the office returns them to the bag, the order is
+  // handed over again) has no subject left: no rep submission can exist, and the office delivers from
+  // its order page (A-18), as the journey above asserts. Coverage removed with the retired flow: the
+  // rep's read of a rejection and its reason, and the office's unsettled-goods return to the bag,
+  // whose only producer was the retired Deliver page.
   await phone.goto("/app/deliveries");
-  const rejected = phone.getByRole("listitem").filter({ hasText: "Rejected" });
-  await expect(rejected).toContainText(REJECT_REASON);
-  await expect(rejected).toContainText(`Goods wait for the office (${REJECTED_QTY})`);
-  await page.getByRole("navigation", { name: "Office" }).getByRole("link", { name: "Orders", exact: true }).click();
-  await expect(page.getByRole("row").filter({ hasText: journeySalon }).filter({ hasText: total })).toContainText("confirmed");
-
-  // The office returns the goods to the bag with a count note; the row leaves the list.
-  await page.getByRole("navigation", { name: "Office" }).getByRole("link", { name: "Delivery approvals", exact: true }).click();
-  await goods.getByRole("button", { name: "Return to bag" }).click();
-  await goods.getByLabel("Count note").fill("[Test] counted 2 at the office");
-  await goods.getByRole("button", { name: "Return to the rep's bag" }).click();
-  await expect(page.getByText(`Returned to ${rep.name}'s bag.`)).toBeVisible();
-  await expect(goods).toHaveCount(0);
-  await page.reload();
-  await expect(page.getByTestId("unsettled-goods").filter({ hasText: journeySalon })).toHaveCount(0);
-  expect(await repBagOnHand()).toBe(bagBefore);
-  // The rep may hand the order over again.
-  await phone.goto("/app/orders");
-  await expect(order.getByRole("link", { name: "Deliver this order" })).toBeVisible();
+  await phone.waitForURL((u) => u.pathname === "/app");
+  // The Deliver page redirects for any order id: the page is an unconditional redirect (b668fc3).
+  await phone.goto("/app/orders/00000000-0000-4000-8000-000000000000/deliver");
+  await phone.waitForURL((u) => u.pathname === "/app");
   await ctx.close();
 });
 
@@ -738,6 +663,9 @@ test("Delivery approvals without a session sends the visitor to the sign-in page
 // set (0%), so the test reads the owed figure first and asserts only what this test adds.
 const COMMISSION_RATE = "2.5";
 const COMMISSION_RATE_BP = 250;
+// The commission journey's own direct order: one unit, so its total (Rs 1,500) differs from the card
+// order's (Rs 3,000) and its invoice earns the rate on exactly one unit.
+const COMMISSION_ORDER_QTY = 1;
 const BASIS_POINTS = 10_000;
 const COMMISSION_PAY_RUPEES = "20";
 const COMMISSION_PAY_PAISA = 2_000;
@@ -761,7 +689,7 @@ async function repOwedPaisa() {
   }
 }
 
-test("commission: the manager sets the rate, an approved delivery earns at it, a payment is recorded and reversed, the rep reads it (P1-22)", async ({
+test("commission: the manager sets the rate, an office-delivered invoice earns at it, a payment is recorded and reversed, the rep reads it (P1-22)", async ({
   browser,
   page,
 }) => {
@@ -780,21 +708,34 @@ test("commission: the manager sets the rate, an approved delivery earns at it, a
   await page.getByRole("button", { name: "Set default rate" }).click();
   await expect(page.getByText(`Default rate set to ${percent(COMMISSION_RATE_BP)} for invoices from now on.`)).toBeVisible();
 
-  // The rep hands over one unit of the order the rejection test left confirmed; the manager approves.
-  const { ctx, phone } = await repPhoneOpen(browser);
-  await phone.goto("/app/orders");
-  const order = phone
-    .getByRole("listitem")
-    .filter({ hasText: journeySalon })
-    .filter({ hasText: rupees(seed.sku.list_price_paisa * REJECTED_ORDER_QTY) });
-  await submitDelivery(phone, order, 1);
-  await nav().getByRole("link", { name: "Delivery approvals", exact: true }).click();
+  // The office makes a direct order of one unit for the journey's salon (A-16) and delivers it from
+  // the order page (A-18): the rep's hand-over-and-approve steps this journey used are retired (MJ
+  // 2026-11-20, ruling 1), and app.office_deliver issues the invoice at once, stamped at the new rate.
+  await nav().getByRole("link", { name: "Orders", exact: true }).click();
+  await page.getByRole("button", { name: "Create New Order" }).click();
+  const form = page.getByRole("form", { name: "New order" });
+  await form.getByLabel("Salon").selectOption({ label: `${journeySalon} · [Test] Market` });
+  await form.getByLabel("Product 1").selectOption(seed.sku.id);
+  await form.getByLabel("Quantity 1").fill(String(COMMISSION_ORDER_QTY));
+  await form.getByLabel("Plan").selectOption("CASH");
+  await form.getByLabel("Delivering rep").selectOption(rep.id);
+  await form.getByRole("button", { name: "Create order" }).click();
+  const commissionTotal = rupees(seed.sku.list_price_paisa * COMMISSION_ORDER_QTY);
+  await expect(page.getByText(`Order created for ${journeySalon}: confirmed · ${commissionTotal}.`)).toBeVisible();
   await page
-    .getByTestId("waiting-delivery")
+    .getByRole("row")
     .filter({ hasText: journeySalon })
-    .getByRole("button", { name: "Approve delivery" })
+    .filter({ hasText: commissionTotal })
+    .getByRole("link", { name: `Open the order for ${journeySalon} of ${commissionTotal}`, exact: true })
     .click();
-  await expect(page.getByText(`Approved the delivery to ${journeySalon}; the invoice is issued.`)).toBeVisible();
+  const deliver = page.getByRole("form", { name: "Deliver from a warehouse" });
+  await deliver.getByLabel("Warehouse", { exact: true }).selectOption({ label: seed.warehouse.name });
+  await expect(deliver.getByLabel(`Quantity to deliver of ${seed.sku.code}`)).toHaveValue(String(COMMISSION_ORDER_QTY));
+  await deliver.getByLabel("Received by (name)").fill(RECEIVER);
+  await deliver.getByRole("button", { name: "Next: the salon signs for the goods" }).click();
+  await expect(page.getByTestId("acknowledgement").getByRole("button", { name: "Skip for now" })).toHaveCount(0);
+  await signOnScreen(page);
+  await expect(page.getByText(`Delivered to ${journeySalon} from the warehouse: invoice INV-`)).toBeVisible();
   expect(await repOwedPaisa()).toBe(owedBefore + earned);
 
   // The office sees the stamped invoice and pays part of what is owed; the figure survives a reload.
@@ -811,7 +752,9 @@ test("commission: the manager sets the rate, an approved delivery earns at it, a
   await expect(page.getByTestId("rep-owed")).toHaveText(rupees(owedBefore + earned - COMMISSION_PAY_PAISA));
   expect(await repOwedPaisa()).toBe(owedBefore + earned - COMMISSION_PAY_PAISA);
 
-  // The rep reads it, read-only.
+  // The rep reads it, read-only: /app/commission is a kept surface (the ruling removes money
+  // handling, not the rep's own commission view).
+  const { ctx, phone } = await repPhoneOpen(browser);
   await phone.goto("/app/commission");
   await expect(phone.getByTestId("owed")).toHaveText(rupees(owedBefore + earned - COMMISSION_PAY_PAISA));
   await expect(phone.getByTestId("commission-invoice").filter({ hasText: rupees(earned) })).toContainText(
@@ -1338,15 +1281,6 @@ test("a manager records an investor, an investment, a profit decision and a payo
   await phoneContext.close();
 });
 
-// Slice 8 (P1-25): the delivery-approval boundary through the UI and the database (D-32; MJ's answers of
-// 2026-11-05, frontend structure section 5). Rep One hands over one more unit of the order the rejection
-// test left (3 ordered, 1 delivered by the commission test, so 2 left). Until the office approves: no
-// new invoice, no new sale movement for the order, its status unchanged, no approve control on the rep's
-// phone, and a direct call of the approval function with the rep's own identity is refused (42501).
-// The manager approves on Delivery approvals: exactly one invoice more; a second approval of the same
-// submission (a new key) is refused as already decided (55000) and adds nothing.
-const BOUNDARY_QTY = 1;
-
 /** Runs one query on the local stack's database as postgres. */
 async function stackQuery<T extends pg.QueryResultRow = Record<string, unknown>>(sql: string, params: unknown[] = []) {
   const dbUrl = process.env.KIRAN_STACK_DB_URL ?? "";
@@ -1382,82 +1316,19 @@ async function sqlstateAs(person: P, aal: "aal1" | "aal2", sql: string, params: 
   }
 }
 
-test("delivery-approval boundary: a rep's submission writes no invoice or sale; only the office's approval does, once (D-32, P1-25)", async ({
-  browser,
-  page,
-}) => {
-  test.setTimeout(JOURNEY_TIMEOUT_MS);
-  const orderTotal = seed.sku.list_price_paisa * REJECTED_ORDER_QTY;
-  const [order] = await stackQuery<{ id: string; status: string }>(
-    `select o.id, o.status::text from public.sales_order o join public.salon s on s.id = o.salon_id
-      where s.name = $1 and o.total_paisa = $2`,
-    [journeySalon, orderTotal],
-  );
-  expect(order, "the rejection test left this order").toBeDefined();
-  const facts = async () =>
-    (
-      await stackQuery<{ invoices: number; sales: number; status: string }>(
-        `select (select count(*)::int from public.invoice i where i.order_id = $1) invoices,
-                (select count(*)::int from public.stock_movement m join public.delivery d on d.id = m.source_id
-                  where m.kind = 'sale' and d.order_id = $1) sales,
-                (select status::text from public.sales_order where id = $1) status`,
-        [order.id],
-      )
-    )[0];
-  const before = await facts();
-
+test("the retired rep bag and handover surfaces redirect to Today (MJ 2026-11-20, ruling 1)", async ({ browser }) => {
   const { ctx, phone } = await repPhoneOpen(browser);
-  await phone.goto("/app/orders");
-  const row = phone
-    .getByRole("listitem")
-    .filter({ hasText: journeySalon })
-    .filter({ hasText: rupees(orderTotal) });
-  await submitDelivery(phone, row, BOUNDARY_QTY, false);
-  // Nothing official yet.
-  expect(await facts()).toEqual(before);
-  const [submission] = await stackQuery<{ id: string }>(
-    `select s.id from public.delivery_submission s
-      where s.order_id = $1 and not exists (select 1 from public.delivery_submission_decision x where x.submission_id = s.id)`,
-    [order.id],
-  );
-  expect(submission).toBeDefined();
-  // The rep's phone offers no approval, and the approval function refuses the rep's own identity.
-  await phone.goto("/app/deliveries");
-  await expect(phone.getByRole("button", { name: "Approve delivery" })).toHaveCount(0);
-  expect(await sqlstateAs(rep, "aal1", "select app.office_approve_delivery($1, gen_random_uuid())", [submission.id])).toBe(
-    "42501",
-  );
-  expect(await facts()).toEqual(before);
-
-  // The manager approves: one invoice and one sale movement more.
-  // The salon has not signed: the database refuses the approval, and the office page offers none.
-  expect(await sqlstateAs(manager, "aal2", "select app.office_approve_delivery($1, gen_random_uuid())", [submission.id])).toBe(
-    "55000",
-  );
-  expect(await facts()).toEqual(before);
-  await officeSignIn(page, manager);
-  await page.getByRole("navigation", { name: "Office" }).getByRole("link", { name: "Delivery approvals", exact: true }).click();
-  const unsigned = page.getByTestId("waiting-delivery").filter({ hasText: journeySalon });
-  await expect(unsigned.getByTestId("signature-missing")).toBeVisible();
-  await expect(unsigned.getByRole("button", { name: "Approve delivery" })).toBeDisabled();
-  // The rep gets the customer's signature from My deliveries; then, and only then, the manager can approve.
-  await phone.goto("/app/deliveries");
-  await phone.getByRole("button", { name: "Get the customer's signature" }).click();
-  await signOnScreen(phone);
-  await expect(phone.getByText("The customer has signed for these goods.")).toBeVisible();
-  await page.reload();
-  const signedRow = page.getByTestId("waiting-delivery").filter({ hasText: journeySalon });
-  await expect(signedRow.getByTestId("signature-valid")).toBeVisible();
-  await signedRow.getByRole("button", { name: "Approve delivery" }).click();
-  await expect(page.getByText(`Approved the delivery to ${journeySalon}; the invoice is issued.`)).toBeVisible();
-  const after = await facts();
-  expect(after.invoices).toBe(before.invoices + 1);
-  expect(after.sales).toBe(before.sales + 1);
-  // Deciding it again, with a new key, is refused and adds nothing.
-  expect(await sqlstateAs(manager, "aal2", "select app.office_approve_delivery($1, gen_random_uuid())", [submission.id])).toBe(
-    "55000",
-  );
-  expect(await facts()).toEqual(after);
+  // P1-47 slice C3 retired the rep's bag page and cash-handover page behind redirects. The boundary
+  // journey this replaced (a rep submission writes no invoice or sale until the office approves it,
+  // once) had no subject left: only the retired Deliver page created submissions, and
+  // app.office_deliver writes the delivery, the sale and the invoice in one transaction (A-18), as
+  // the office journey above asserts. The database-side coverage removed with the flow: the refusals
+  // of app.office_approve_delivery for the rep's own identity, an unsigned submission and a replay
+  // (42501 and 55000), exercised here through the UI no longer reachable by any journey.
+  await phone.goto("/app/stock");
+  await phone.waitForURL((u) => u.pathname === "/app");
+  await phone.goto("/app/handovers");
+  await phone.waitForURL((u) => u.pathname === "/app");
   await ctx.close();
 });
 
@@ -1476,25 +1347,26 @@ test("the rep checks out (J1 step 15)", async ({ browser }) => {
 
 // Slice 8 (P1-25): the end-to-end journey of the completion design (spec section 7; the 14 steps of
 // docs/superpowers/plans/2026-11-05-final-review-checklist.md), on the screens slice 8 adds. It runs
-// after the check-out above: the only rep step here (confirming a stock issue) needs no open day.
+// after the check-out above: the rep steps here (the office-stock gate and the retired /app/stock
+// redirect) need no open day.
 // Mail: the local stack sends at most 2 e-mails an hour and earlier journeys use both, so the new rep and
 // the new salon join through the real invitation page and the e-mailed code; the browser steps of a
 // salon use the slice 1 salon's kept session (portalSalon), and of a rep Rep One's kept phone.
 // Amounts, hand-worked in paisa:
 //   new SKU list price Rs 100 = 10_000; opening stock 10 units (Rs 1,000: under the adjustment owner
 //   threshold of 10 units and Rs 10,000, migration 0001 config; the owner approves anyway);
-//   2 units issued to Rep One's bag: CTL-05 bag value after the issue is what the bag holds of the seed
-//   SKU (6 seeded - 2 - 1 - 1 delivered = 2 x Rs 1,500 = Rs 3,000) + 2 x Rs 100 = Rs 3,200, under the
-//   seeded Rs 10,000 limit;
+//   2 units proposed to Rep One's bag and cancelled by the owner: the proposal is within CTL-05 (the
+//   bag value it would take the bag to is under the seeded Rs 10,000 limit); nothing moves, so the
+//   warehouse keeps its 10 units (MJ's 2026-11-20 ruling retired the rep count that confirmed it);
 //   the salon requests 3 at list = Rs 300 = 30_000, CASH, confirmed; the office delivers all 3 from the
-//   warehouse: invoice Rs 300; warehouse left 10 - 2 - 3 = 5; the salon pays Rs 100 = 10_000 cash, so its
+//   warehouse: invoice Rs 300; warehouse left 10 - 3 = 7; the salon pays Rs 100 = 10_000 cash, so its
 //   balance moves by +30_000 - 10_000; no rep, so no commission (Rep One's owed figure unchanged).
 const J8_LIST_RS = 100;
 const J8_LIST_PAISA = 10_000;
 const J8_OPENING = 10;
 const J8_ISSUE = 2;
 const J8_SALON_QTY = 3;
-const J8_WAREHOUSE_LEFT = J8_OPENING - J8_ISSUE - J8_SALON_QTY;
+const J8_WAREHOUSE_LEFT = J8_OPENING - J8_SALON_QTY;
 const J8_PAY_RS = 100;
 const J8_PAY_PAISA = 10_000;
 const J8_BAG_LIMIT_RS = 5000;
@@ -1511,7 +1383,7 @@ function paisaOf(text: string) {
   return Number(whole) * PAISA_PER_RUPEE + Number(fraction.padEnd(PAISA_DIGITS, "0"));
 }
 
-test("end to end: invite, catalogue, opening stock, a stock issue the rep confirms, a salon request delivered by the office, payment, cancel and approvals (P1-25)", async ({
+test("end to end: invite, catalogue, opening stock, a stock issue proposed and cancelled by the office, a salon request delivered by the office, payment, cancel and approvals (P1-25)", async ({
   browser,
   page,
 }) => {
@@ -1649,24 +1521,24 @@ test("end to end: invite, catalogue, opening stock, a stock issue the rep confir
   await expect(ownerPage.getByTestId("stock-issue").filter({ hasText: code })).toContainText("pending");
   await expect(onHand()).toHaveText(String(J8_OPENING));
 
-  // Rep One confirms with its own count (blind: the page does not show the office's quantity).
-  const { ctx: repCtx, phone } = await repPhoneOpen(browser);
-  // The bag link is hidden from the rep dashboard (MJ 2026-11-20); the page still works, reached by URL.
-  await phone.goto("/app/stock");
-  const count = phone.getByLabel(`Counted of incoming ${code}`);
-  await count.fill(String(J8_ISSUE));
-  await phone.getByTestId("incoming-issue").filter({ has: count }).getByRole("button", { name: "Confirm my count" }).click();
-  await expect(phone.getByText("Confirmed: the stock is in your bag.")).toBeVisible();
-  await phone.reload();
-  await expect(phone.getByTestId("bag-line").filter({ hasText: code })).toContainText(`: ${J8_ISSUE}`);
-  await expect(phone.getByTestId("incoming-issue")).toHaveCount(0);
+  // MJ's 2026-11-20 ruling (ruling 1) retired the rep's bag page, so no rep count can confirm the
+  // proposal: it stays pending with nothing moved, and the owner cancels it - the only way a pending
+  // issue now resolves. The rep's blind count, its bag line and the confirmed issue row this journey
+  // read on /app/stock are removed with the retired flow; the URL itself is asserted below.
+  await ownerPage.getByTestId("stock-issue").filter({ hasText: code }).getByRole("button", { name: "Cancel issue" }).click();
+  await ownerPage.getByLabel("Why the issue is cancelled").fill("[Test] no rep count can confirm it");
+  await ownerPage.getByRole("button", { name: "Cancel this stock issue" }).click();
+  await expect(ownerPage.getByText("Stock issue cancelled; nothing moved.")).toBeVisible();
   await ownerPage.reload();
-  await expect(ownerPage.getByTestId("stock-issue").filter({ hasText: code })).toContainText("confirmed");
-  await expect(onHand()).toHaveText(String(J8_OPENING - J8_ISSUE));
-  // The rep reaches no office stock page.
+  await expect(ownerPage.getByTestId("stock-issue").filter({ hasText: code })).toContainText("cancelled");
+  await expect(onHand()).toHaveText(String(J8_OPENING));
+  // The rep reaches no office stock page, and its own bag page lands on Today.
+  const { ctx: repCtx, phone } = await repPhoneOpen(browser);
   await phone.goto("/office/stock");
   await phone.waitForURL((u) => u.pathname === "/office/mfa");
   await expect(phone.getByRole("navigation", { name: "Office" })).toHaveCount(0);
+  await phone.goto("/app/stock");
+  await phone.waitForURL((u) => u.pathname === "/app");
   await repCtx.close();
 
   // 4. The salon requests the new SKU at the database's price.
@@ -1840,8 +1712,7 @@ const R11_POINT = 5;
 const R11_RECEIVED = 7;
 const R11_TO_BAG = 3;
 const R11_BACK = 1;
-const R11_LEFT_IN_BAG = R11_TO_BAG - R11_BACK;
-const R11_IN_WAREHOUSE = R11_RECEIVED - R11_TO_BAG + R11_BACK;
+const R11_IN_WAREHOUSE = R11_RECEIVED - R11_TO_BAG;
 const R11_COUNTED = R11_IN_WAREHOUSE - 1;
 const R11_LOST_QTY = 3;
 const R11_PRICE_PAISA = 10_000;
@@ -2004,7 +1875,7 @@ test("a manager builds a rep's route, the rep sees it in order and reorders it, 
   await expect(visitor).toHaveURL(OFFICE_LOGIN);
 });
 
-test("reorder point and low stock, a bag return the rep confirms, a count with its variance, and a lost-demand tap (P1-29)", async ({
+test("reorder point and low stock, a bag return proposed and cancelled by the office, a count with its variance, and a lost-demand tap (P1-29)", async ({
   page,
   browser,
 }) => {
@@ -2057,7 +1928,11 @@ test("reorder point and low stock, a bag return the rep confirms, a count with i
   await expect(level.getByTestId("sku-available")).toHaveText(String(R11_RECEIVED));
   await expect(low).toHaveCount(0);
 
-  // A bag return: the office proposes it, nothing moves, the rep counts and confirms on its phone.
+  // A bag return: the office proposes it; nothing moves until the rep confirms the same count. MJ's
+  // 2026-11-20 ruling (ruling 1) retired the rep's bag page, so no rep count can confirm it any more:
+  // the proposal stays pending, and the owner cancels it - the only way a pending issue now resolves.
+  // The rep's blind count, its bag and warehouse lines and the confirmed row this journey read on
+  // /app/stock are removed with the retired flow; the URL itself is asserted below.
   const bag = await r11Sql(null, "select id, name from public.stock_location where kind = 'rep_bag' and owner_user_id = $1", [
     rep.id,
   ]);
@@ -2083,18 +1958,19 @@ test("reorder point and low stock, a bag return the rep confirms, a count with i
     .filter({ hasText: code })
     .locator("td")
     .last();
-  await expect(warehouseOnHand).toHaveText(String(R11_RECEIVED - R11_TO_BAG));
+  await expect(warehouseOnHand).toHaveText(String(R11_IN_WAREHOUSE));
+  await issueRow.getByRole("button", { name: "Cancel issue" }).click();
+  await issueRow.getByLabel("Why the issue is cancelled").fill("[Test] no rep count can confirm it");
+  await issueRow.getByRole("button", { name: "Cancel this stock issue" }).click();
+  await expect(page.getByText("Stock issue cancelled; nothing moved.")).toBeVisible();
+  await page.reload();
+  await expect(issueRow).toContainText("cancelled");
+  await expect(warehouseOnHand).toHaveText(String(R11_IN_WAREHOUSE));
 
+  // The rep's bag page is retired: the URL lands on Today, with no bag or warehouse line to read.
   const { ctx, phone } = await repPhoneOpen(browser);
   await phone.goto("/app/stock");
-  await phone.getByLabel(`Counted going back ${code}`).fill(String(R11_BACK));
-  await phone.getByTestId("outgoing-return").getByRole("button", { name: "Confirm my count" }).click();
-  await expect(phone.getByText("Confirmed: the stock has gone back to the warehouse.")).toBeVisible();
-  await expect(phone.getByTestId("bag-line").filter({ hasText: code })).toContainText(`: ${R11_LEFT_IN_BAG}`);
-  await expect(phone.getByTestId("warehouse-line").filter({ hasText: code })).toContainText(`: ${R11_IN_WAREHOUSE}`);
-  await page.reload();
-  await expect(issueRow).toContainText("confirmed");
-  await expect(warehouseOnHand).toHaveText(String(R11_IN_WAREHOUSE));
+  await phone.waitForURL((u) => u.pathname === "/app");
 
   // A stock take one short: the variance is recorded and stock does not change.
   await page.goto("/office/stock/levels");

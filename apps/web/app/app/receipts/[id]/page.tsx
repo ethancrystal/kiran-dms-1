@@ -18,7 +18,7 @@ const NotFound = () => (
     <p className="error" role="alert">
       This receipt does not exist, or it is not one you recorded.
     </p>
-    <Link href="/app/handovers">Back to your payments</Link>
+    <Link href="/app">Back to your payments</Link>
   </>
 );
 
@@ -40,7 +40,7 @@ function Receipt({ id }: { id: string }) {
   return (
     <article>
       <p className="row no-print">
-        <Link href="/app/handovers">Back to your payments</Link>
+        <Link href="/app">Back to your payments</Link>
       </p>
       <ReceiptSheet doc={read.data} />
     </article>
