@@ -93,3 +93,11 @@ Continuation 2026-11-22 04:55 PKT
 **Evidence:** run 44961951759 job log: Received string "Salon sign-inEmailSend codeNew salon? Sign up" on locator('main'); the three call-site waits; the journey 4 reorder; biome exit 0 (same pre-existing CODE_LENGTH warning), typecheck exit 0 after one name-scope fix (journeyRep is not destructured in this file — seed.people.journeyRep used). Not run: pnpm db:test (no migration changed); the stack suite runs in CI only.
 
 **Next / needs:** CI green on the new head proves C0a; then MJ's merge approval in chat for this pull request (ACTIVITY section 10).
+
+Continuation 2026-11-22 05:09 PKT — PHASE 1 COMPLETE
+
+**What / why:** Run 44963768769 on 6e8a511 is green: all eight CI jobs succeeded, and the office browser job reports 53 passed (12.7m) — every journey of the stack suite, including the discount work, the repaired invoice-composer journey with its salon refusal leg, and the device-flow journey 4 that had never executed before. C0a is proven on the head; nothing else gates the other open pull requests except taking origin/main in after this merges. The board row P1-42's evidence cell now cites the green run (the row already read IN PROGRESS pull request 136; only its evidence cell changed, as this continuation records).
+
+**Evidence:** run 44963768769 (head 6e8a511): all 8 jobs success; job log "53 passed (12.7m)"; docs/ACTIVITY.md line for P1-42 updated in the evidence cell only; biome and typecheck exit 0 recorded in the earlier continuations. Not run: pnpm db:test (no migration changed on this branch); nothing was run against a hosted Supabase project (H-19).
+
+**Next / needs:** MJ's merge approval in chat for this pull request (ACTIVITY section 10) — merge commit pinned to the green head. After it merges, the docs carriers (pull requests 134 and 138) merge origin/main and re-run, per the branch-remediation plan carried on pull request 138.
