@@ -415,10 +415,18 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
   await expect
     .poll(
       async () => {
-        if (await salon.getByTestId("salon-account-state").isVisible().catch(() => false)) {
+        if (
+          await salon
+            .getByTestId("salon-account-state")
+            .isVisible()
+            .catch(() => false)
+        ) {
           await salon.reload();
         }
-        return salon.getByText(/Waiting for the office|Send request|order/i).first().isVisible();
+        return salon
+          .getByText(/Waiting for the office|Send request|order/i)
+          .first()
+          .isVisible();
       },
       { timeout: 30_000, intervals: [1_000, 2_000, 4_000, 8_000] },
     )
