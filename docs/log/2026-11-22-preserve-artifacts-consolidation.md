@@ -4,12 +4,12 @@
 
 **What / why:** MJ's goal asked for the local preservation work in C:/Users/moizjmj/K to be finished and consolidated into the existing open preservation pull request, with no competing pull request and no useful work lost. The live repository was verified first, not the goal's historical snapshot: the primary checkout is on fix/roles-coverage-salon-refusal, three commits ahead of its origin (86f3d83 the artifact snapshot, bd49118 the PR-body drafts, 921415b the remediation plan), with one modified tracked file (plan/process-open-branch-remediation-1.md, the remediation session's uncommitted edit, working-tree blob 7d1f5e0) and one untracked directory (derived/cluster/, this session's C4 and C5 research scratch). Nothing in that checkout was changed, reset, stashed or moved.
 
-Every file in the two snapshot commits was then compared by content, not by file name: git rev-parse on each path, blob hashes compared across the local commits, PR 132, PR 134, PR 138 and origin/main. The result is that each file is either byte-identical to a copy already carried by PR 134 or PR 138, or an earlier revision those pull requests supersede. This pull request therefore keeps only the material no other pull request holds, and the rest is excluded with its canonical location named here.
+Every file in the two snapshot commits was then compared by content, not by file name: git rev-parse on each path, blob hashes compared across the local commits, PR 132, PR 134, PR 138 and origin/main. The result is that every file is either byte-identical to a copy PR 134 or PR 138 already carries, an earlier revision those pull requests supersede, or unique to this branch and kept here. This pull request therefore keeps only the material no other pull request holds, and the rest is excluded with its canonical location named here.
 
 | Path on this branch before this entry | Blob | Finding | Action |
 |---|---|---|---|
-| .internal/cmp-audit-row.cjs | 0eb3f24 | the control.audit_row comparison harness from the vault review; identical in the local snapshot and found on no other branch | retained |
-| .internal/gitleaks-report.json | 00b3617 | the redacted secret-scan evidence behind the merged .gitleaksignore decision; the only copy | retained |
+| .internal/cmp-audit-row.cjs | 0eb3f24 | the control.audit_row comparison harness from the vault review; identical in the local snapshot and carried by no other open pull request | retained |
+| .internal/gitleaks-report.json | 00b3617 | the redacted secret-scan evidence behind the merged .gitleaksignore decision; carried by no other open pull request | retained |
 | backend-inventory.md | 77f3c71 | byte-identical to PR 134 docs/coverage/evidence/backend-inventory.md | removed |
 | derived/fe-plan/frontend-inventory.md | b114086 | byte-identical to the PR 134 evidence copy | removed |
 | derived/fe-plan/scope-governance.md | d1b7a87 | byte-identical to the PR 134 evidence copy | removed |
