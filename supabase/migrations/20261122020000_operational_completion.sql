@@ -1,7 +1,10 @@
 -- =============================================================================
 -- Holistic Operational Completion Migration (Phases 1-3 Foundations)
 -- Covers:
---   * B-31c: 1h offline grace validation for app.rep_check_in
+--   * B-31c: the 1h offline check-in window is NOT implemented here; MJ's record places it with the
+--     offline layer (P1-09 task 1), and a DB-level rejection would contradict H-09 and NFR-01 (see the
+--     log entry of 2026-11-23). app.rep_check_in therefore keeps its pre-existing H-09 body, copied here
+--     only because the migration replaces the function.
 --   * B-45: Order closure table & app.office_close_order + closed step projection
 --   * Bank deposits (public.bank_deposit + app.office_record_bank_deposit + app.office_bank_deposits)
 --   * Receivable write-offs (public.receivable_writeoff + owner_writeoff_receivable + overlay/ageing integration)
@@ -12,7 +15,10 @@
 --   * Internal control.* reminder dispatch helpers (revoked from API roles; callable by server cron & owner)
 -- =============================================================================
 
--- --------------------------------------------------------- B-31c: check-in ----
+-- --------------------------------------------------------- app.rep_check_in ----
+-- Restated unchanged (H-09: server time authoritative, a client timestamp is evidence). Gemini's copy
+-- added a 60-minute rejection for backdated client times; that is B-31c's open question, deferred to the
+-- P1-09 offline layer, and it broke the verified backdating test (verify-slices-1-3), so it is not here.
 create or replace function app.rep_check_in(
   p_counted jsonb default '[]'::jsonb,
   p_lat numeric default null,
@@ -36,17 +42,6 @@ begin
   end if;
   if exists (select 1 from public.rep_day d where d.rep_id = auth.uid() and d.status = 'open' and d.day < app.karachi_today()) then
     perform app.raise_denied('an earlier day is still open; close it or ask the office to close it (PIP-09)');
-  end if;
-  -- B-31c: offline check-in accepted within 60 minutes grace; reject stale offline or future-dated clocks.
-  if p_at_client is not null then
-    if p_at_client < now() - interval '60 minutes' then
-      raise exception using errcode = '55000',
-        message = 'offline check-in grace window (60 minutes) expired: start a fresh check-in today';
-    end if;
-    if p_at_client > now() + interval '5 minutes' then
-      raise exception using errcode = '22023',
-        message = 'device clock is ahead of server time; sync device clock and retry';
-    end if;
   end if;
 
   if v_bag is not null and p_counted is not null and jsonb_array_length(p_counted) > 0 then

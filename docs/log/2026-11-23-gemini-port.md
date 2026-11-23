@@ -72,3 +72,19 @@ Security checklist (this continuation):
 [x] Tests actually run; real results recorded (H-23, H-24) - counts above are real; the stalled full suite and the two browser suites are named as owed
 
 **Committed:** 9ef6f79 on chore/gemini-port (49 paths; the work above, this entry included).
+
+Continuation 2026-11-23 06:20 PKT
+
+**What / why:** the draft pull request's CI then produced the evidence this entry says CI owes, and it found what the local runs could not: the docker image build failed, the rep PWA suite failed, and the full database suite failed seven tests in three files on the real Supabase stack. This continuation records the three CI findings, their fixes, and the one genuine requirements conflict they exposed. A four-seat council sweep on this entry returned HOLD at review time (no commit yet, two tick statements that outran the record, and the stock_lot pinning); the commit, the tick corrections and this continuation are the response, and the stock_lot decision stays with MJ (it is not decided here).
+
+**CI findings and fixes:**
+1. docker image build + smoke run: the image installed only the root, apps/web and packages/import manifests, so @kiran/shared (and zod) was absent and the next build type check failed (TS2307 zod plus implicit-any cascades in schemas.ts and the import route). One COPY line added to the Dockerfile for packages/shared/package.json, matching the Dockerfile's own note that every workspace manifest must exist before the frozen install. Re-run: pass (1m40s).
+2. rep PWA browser tests: the ported completion.spec.ts asserted /api/invoices/[id]/pdf returns 400, but that route ships with PR 145 and this port deliberately does not duplicate it; the test is removed with a comment naming where the behaviour is asserted. Re-run: pass (1m21s).
+3. migrations + RLS matrix: 7 failed of 4830. Root causes, each reproduced locally in isolation:
+   - orders.test.ts: with 20261122010000, anon has no USAGE on schema app, so the refusal for an app function is permission denied for schema app rather than permission denied for function create_order. The test now asserts the schema-level message and says why. Anon is still refused 42501, one layer earlier.
+   - salons.test.ts: passed in isolation; the CI failure was fixture leakage. The ported operational-completion test committed a territory, an area and a salon assigned to rep A into the shared database, and later files assert a rep's area set exactly. Those fixtures were unused and are gone; the remaining fixtures are uniquely named.
+   - verify-slices-1-3.test.ts: 5 failed, three of them cascading from one real regression. The ported migration replaced app.rep_check_in and rejected any client timestamp older than 60 minutes with 55000 (its B-31c block). That contradicts H-09 (server time authoritative, client time is evidence), NFR-01 (an offline check-in synced later must still record), and the verified backdating test. The rejection and the future-clock check beside it are removed; the function keeps its pre-existing body. B-31c's implementation is therefore not in this branch: MJ's own record places the 1-hour window with the offline layer (P1-09 task 1), and its exact semantics are an open item for MJ.
+
+**Local re-run after the fixes** (fresh embedded Postgres per file): operational-completion 6/6, orders 65/65, verify-slices-1-3 40/40, salons 21/21, rls-matrix 3283/3283; typecheck and lint re-run before the push.
+
+**Open for MJ:** B-31c's 60-minute window needs a decision and a design that does not contradict H-09 and NFR-01 (implement it in the P1-09 offline layer, or define exactly what the server rejects). The Phase 2/3 stock_lot section is still here as copied and is flagged for removal.
