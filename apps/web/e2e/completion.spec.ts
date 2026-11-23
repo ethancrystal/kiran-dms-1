@@ -24,10 +24,9 @@ test("Public storefront index renders cleanly without error", async ({ page }) =
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
-test("Invoice PDF endpoint rejects malformed invoice IDs with 400", async ({ request }) => {
-  const res = await request.get("/api/invoices/not-a-uuid/pdf");
-  expect(res.status()).toBe(400);
-});
+// The invoice PDF route ships with PR #145 (feat/p1-31-invoice-pdf), which this port does not
+// duplicate (the ported copy was superseded); its 400-on-a-malformed-id behaviour is asserted
+// with that work, not here.
 
 test("Reminder cron endpoint fails closed (401) when unauthenticated", async ({ request }) => {
   const res = await request.post("/api/cron/reminders");
