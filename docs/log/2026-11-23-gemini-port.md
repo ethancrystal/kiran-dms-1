@@ -70,3 +70,5 @@ Security checklist (this continuation):
 [x] No control weakened, skipped or temporarily disabled (H-16) - D-52 still two anon-executable functions; allowlist proofs unchanged; the anon surface shrank (schema app revoked from anon)
 [x] No secrets or real personal or supplier data in the diff (H-02, H-03, H-20) - synthetic fixtures only
 [x] Tests actually run; real results recorded (H-23, H-24) - counts above are real; the stalled full suite and the two browser suites are named as owed
+
+**Committed:** 9ef6f79 on chore/gemini-port (49 paths; the work above, this entry included).
