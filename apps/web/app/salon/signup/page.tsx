@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { EmailCode } from "@/components/email-code";
+import { Loading } from "@/components/page-state";
 import { rpc } from "@/lib/rpc";
 import { label, SALON_TYPES } from "@/lib/salons";
 import { supabaseBrowser } from "@/lib/supabase/browser";
@@ -44,11 +45,7 @@ export default function SalonSignup() {
   return (
     <main>
       <h1>Sign up your salon</h1>
-      {state.kind === "loading" && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {state.kind === "loading" && <Loading />}
       {state.kind === "error" && (
         <p className="error" role="alert">
           {state.message}

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { MonthPicker } from "@/components/month-picker";
+import { Loading } from "@/components/page-state";
 import { useRpcRead } from "@/components/use-rpc-read";
 import { rupees } from "@/lib/money";
 import { type InvestorMonthRow, monthName, thisMonth } from "@/lib/overview";
@@ -86,11 +87,7 @@ export function InvestorMonth({
       <h2 id="month-h">This month</h2>
       <MonthPicker month={month} onChange={setMonth} />
       <p className="muted">{DATE_HINT}</p>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {!loading && error && (
         <p className="error" role="alert">
           {error}

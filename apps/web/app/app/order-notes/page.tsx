@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
 import { rpc } from "@/lib/rpc";
 import { when } from "@/lib/time";
@@ -102,11 +103,7 @@ export default function OrderNotes() {
       />
 
       <h2>Saved notes</h2>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {!loading && list.length === 0 && <p className="muted">No order notes yet.</p>}
       {list.length > 0 && (
         <ul className="plain">

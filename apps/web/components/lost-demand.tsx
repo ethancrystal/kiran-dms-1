@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Loading } from "@/components/page-state";
 import { db, rows, rpc } from "@/lib/rpc";
 import { label } from "@/lib/salons";
 import { when } from "@/lib/time";
@@ -85,9 +86,7 @@ export function LostDemand({ salonId }: { salonId: string }) {
       <p className="muted">The salon asked for something and you could not sell it.</p>
       {notice && <output className="ok">{notice}</output>}
       {loading ? (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
+        <Loading />
       ) : (
         <form
           className="card"

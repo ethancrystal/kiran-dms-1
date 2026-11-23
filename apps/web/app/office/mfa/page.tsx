@@ -3,6 +3,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { SignOut } from "../(shell)/sign-out";
+import { Loading } from "@/components/page-state";
 
 type Factor = { id: string; status: string; factor_type: string };
 
@@ -77,7 +78,7 @@ export default function OfficeMfa() {
   return (
     <main>
       <h1>Two-step verification</h1>
-      {step.kind === "loading" && !error && <p className="muted">Loading…</p>}
+      {step.kind === "loading" && !error && <Loading />}
       {step.kind === "enroll" && (
         <div className="card">
           <p>Scan this with Google Authenticator, Microsoft Authenticator or 1Password, then enter the 6-digit code.</p>

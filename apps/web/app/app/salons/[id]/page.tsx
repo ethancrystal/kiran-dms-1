@@ -3,6 +3,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { LostDemand } from "@/components/lost-demand";
 import { MyCollections } from "@/components/my-collections";
+import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
 import { rpc } from "@/lib/rpc";
 import { findSalon, label, position, type SalonDetail, VISIT_OUTCOMES } from "@/lib/salons";
@@ -73,9 +74,7 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
   if (loading)
     return (
       <main>
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
+        <Loading />
       </main>
     );
   if (!salon)

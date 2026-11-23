@@ -2,6 +2,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { SalonSteps } from "@/components/order-steps";
+import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, picksPayload } from "@/components/request-lines";
 import { SalonInvoices } from "@/components/salon-invoices";
 import { rupees } from "@/lib/money";
@@ -171,11 +172,7 @@ export default function SalonHome() {
     <main>
       <h1>Your salon account</h1>
       {notice && <output className="ok">{notice}</output>}
-      {state.kind === "loading" && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {state.kind === "loading" && <Loading />}
       {state.kind === "error" && (
         <p className="error" role="alert">
           {state.message}
