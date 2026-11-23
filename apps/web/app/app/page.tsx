@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { RepMonth } from "@/components/rep-month";
 import { RepSignOut } from "@/components/rep-sign-out";
 import { deviceId, ensureDeviceRegistered, supabaseBrowser } from "@/lib/supabase/browser";
+import { Loading } from "@/components/page-state";
 
 type Session = {
   full_name: string;
@@ -59,7 +60,7 @@ export default function RepHome() {
   return (
     <main>
       <h1>Today</h1>
-      {state.kind === "loading" && <p className="muted">Loading…</p>}
+      {state.kind === "loading" && <Loading />}
       {state.kind === "error" && <p className="error" role="alert">{state.message}</p>}
       {state.kind === "salon" && (
         <div className="card">
@@ -97,46 +98,44 @@ export default function RepHome() {
       )}
       {state.kind === "ready" && state.session.device_status === "approved" && <RepMonth />}
       {state.kind === "ready" && state.session.device_status === "approved" && (
-        <>
-          <a className="btn" href="/app/day">
-            Start your day
+        <div className="link-grid">
+          <a className="link-card primary" href="/app/day">
+            <span className="link-title">Start your day</span>
+            <span className="link-sub muted small">Check in, then open today&apos;s route.</span>
           </a>
-          <p>
-            <a href="/app/order-notes">Order Notes</a>
-          </p>
-          {/* MJ 2026-11-20: the rep area is check-in/out, route, notes and Order Notes. The bag,
-              delivery and cash-handover pages are retired behind redirects to here (P1-47, slice C3);
-              their links were hidden first (docs/log/2026-11-20-hermes-rep-order-notes.md). */}
-          <p>
-            <a href="/app/cards">
-              My cards
-            </a>
-          </p>
-          <p>
-            <a href="/app/orders">
-              Orders
-            </a>
-          </p>
-          <p>
-            <a href="/app/route">My route</a>
-          </p>
-          <p>
-            <a href="/app/commission">
-              My commission
-            </a>
-          </p>
-          <p>
-            <a href="/app/salons">My salons</a>
-          </p>
-          <p>
-            <a href="/app/account">
-              My account
-            </a>
-          </p>
-          <p>
-            <a href="/app/outbox">Waiting to send</a>
-          </p>
-        </>
+          <a className="link-card" href="/app/order-notes">
+            <span className="link-title">Order Notes</span>
+            <span className="link-sub muted small">Note a price or an offer a salon asks for.</span>
+          </a>
+          <a className="link-card" href="/app/cards">
+            <span className="link-title">My cards</span>
+            <span className="link-sub muted small">Propose stock and record goods-in.</span>
+          </a>
+          <a className="link-card" href="/app/orders">
+            <span className="link-title">Orders</span>
+            <span className="link-sub muted small">Your submitted orders and their status.</span>
+          </a>
+          <a className="link-card" href="/app/route">
+            <span className="link-title">My route</span>
+            <span className="link-sub muted small">Today&apos;s stops in visit order.</span>
+          </a>
+          <a className="link-card" href="/app/commission">
+            <span className="link-title">My commission</span>
+            <span className="link-sub muted small">What you have earned this month.</span>
+          </a>
+          <a className="link-card" href="/app/salons">
+            <span className="link-title">My salons</span>
+            <span className="link-sub muted small">Balances, contacts and duplicate phones.</span>
+          </a>
+          <a className="link-card" href="/app/account">
+            <span className="link-title">My account</span>
+            <span className="link-sub muted small">Codes, change email, sign out.</span>
+          </a>
+          <a className="link-card" href="/app/outbox">
+            <span className="link-title">Waiting to send</span>
+            <span className="link-sub muted small">Saved on this phone until it can send.</span>
+          </a>
+        </div>
       )}
       {state.kind !== "loading" && (
         <p>

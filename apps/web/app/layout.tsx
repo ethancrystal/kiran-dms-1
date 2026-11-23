@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Kiran DMS",
+  title: { default: "Kiran DMS", template: "%s · Kiran DMS" },
   description: "Kiran Company distribution management",
   robots: { index: false, follow: false },
 };
