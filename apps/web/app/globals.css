@@ -9,6 +9,10 @@
   --border: #e6dfdb;
   --danger: #b42318;
   --ok: #067647;
+  /* Semantic warning tokens (salon low-stock, INV-12 qualitative only). */
+  --warning: #b54708;
+  --warning-bg: #fffcf5;
+  --warning-border: #fedf89;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -20,6 +24,9 @@
     --accent-fg: #171413;
     --card: #211d1b;
     --border: #3a3330;
+    --warning: #f79009;
+    --warning-bg: #2b1f14;
+    --warning-border: #78350f;
   }
 }
 * { box-sizing: border-box; }
@@ -45,6 +52,22 @@ button.link { background: none; color: var(--accent); font-weight: 500; padding:
 img.qr { display: block; margin: 0.5rem auto; background: #fff; padding: 8px; border-radius: 8px; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0; }
 dt { color: var(--muted); }
+
+/* Offline sync bar (PWA, P1-09): fixed-width strip above the shell. */
+.rep-sync-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0.45rem 1rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.rep-sync-bar a { color: var(--accent); }
 
 /* Office shell (execution map, slice 1): wider than the rep screens, still plain. */
 .office main { max-width: 64rem; min-width: 0; flex: 1; }
@@ -96,6 +119,23 @@ td.actions { white-space: normal; }
 .badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.8rem; border: 1px solid var(--border); }
 .badge.active { color: var(--ok); }
 .badge.suspended, .badge.offboarded { color: var(--danger); }
+.badge.warning { color: var(--warning); background: var(--warning-bg); border-color: var(--warning-border); }
+.badge.muted { color: var(--muted); }
+/* Salon catalogue low-stock items (INV-12: qualitative status only, never unit counts). */
+.catalogue-item-low-stock {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border) !important;
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem !important;
+  margin: 0.4rem 0;
+}
+.low-stock-callout {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--warning);
+  margin-top: 0.25rem;
+}
 ul.plain { list-style: none; padding: 0; margin: 0.25rem 0; }
 ul.plain li { padding: 0.3rem 0; border-bottom: 1px solid var(--border); }
 code { overflow-wrap: anywhere; }
@@ -128,6 +168,21 @@ ul.summary strong { display: block; font-size: 1.8rem; color: var(--accent); }
 .month-picker button.inline { min-height: 2.75rem; }
 .rep-month .big-line { font-size: 1.15rem; }
 .rep-month dl { font-size: 1.05rem; }
+
+/* Public storefront (/shop, storefront schema isolation B-62): a wider plain grid. */
+.shop-shell { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+.shop-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+.shop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.25rem; }
+@media (max-width: 56rem) { .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 34rem) { .shop-grid { grid-template-columns: 1fr; } }
+.shop-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; text-decoration: none; color: var(--fg); }
+.shop-card-img { aspect-ratio: 4 / 3; background: var(--bg); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--muted); font-size: 0.85rem; }
+.shop-card-img img { width: 100%; height: 100%; object-fit: cover; }
+.shop-card-body { padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.shop-price { font-family: ui-monospace, monospace; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* Route map (My route, PIP-03): the day's stop sequence as an inline SVG plot. */
+.route-map-svg { width: 100%; height: auto; max-height: 22rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); display: block; }
 
 /* The A4 invoice (P1-31). On screen a bordered sheet; when printed, A4 with page numbers, a repeating table head, and
    totals and signatures that are never split across pages. */

@@ -1,6 +1,8 @@
+import withSerwistInit from "@serwist/next";
 import type { NextConfig } from "next";
 
 // Security headers (doc 06 §7). CSP is tightened per route once the app has real assets.
+// X-Frame-Options and the CSP framing lock stay on in every build (H-16: no dev exemption).
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -10,8 +12,17 @@ const securityHeaders = [
   { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
 ];
 
+const withSerwist = withSerwistInit({
+  swSrc: "app/sw.ts",
+  swDest: "public/sw.js",
+  disable: process.env.NODE_ENV === "development",
+  reloadOnOnline: false,
+  globPublicPatterns: ["icon.svg", "icons/*.png"],
+});
+
 const config: NextConfig = {
   poweredByHeader: false,
+  transpilePackages: ["@kiran/shared"],
   // Agent instructions live only in the repo-root AGENTS.md / CLAUDE.md (ACTIVITY.md P0-09);
   // stop `next dev` from writing its own apps/web/AGENTS.md (L-0035 Q4).
   agentRules: false,
@@ -24,4 +35,4 @@ const config: NextConfig = {
   },
 };
 
-export default config;
+export default withSerwist(config);
