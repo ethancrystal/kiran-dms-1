@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { run, sqlstate } from "./helpers/db";
 
-const SCHEMAS = "('public', 'control', 'supplier_vault', 'app', 'vault_api')";
+const SCHEMAS = "('public', 'control', 'supplier_vault', 'app', 'vault_api', 'storefront')";
 const notExtension = `not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')`;
 
 // Guard queries for council findings 4 and 6 (B-26). Each returns the offending objects; the
@@ -157,7 +157,7 @@ describe("schema hygiene", () => {
       select n.nspname || '.' || p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace
       where n.nspname in ${SCHEMAS} and ${notExtension} and has_function_privilege('anon', p.oid, 'execute')
       order by 1`);
-    expect(rows.map((r) => r.f)).toEqual(["app.storefront_catalogue", "app.storefront_product"]);
+    expect(rows.map((r) => r.f)).toEqual(["storefront.catalogue", "storefront.product"]);
   });
 
   it("every SECURITY DEFINER function pins search_path (H-08)", async () => {

@@ -2197,14 +2197,15 @@ test("a manager publishes a product to the online shop; a visitor reads the defa
   const address = `e2e-shade-${tag}`;
   const group = seed.productGroup.name;
   // The visitor: the public key and no session, so the database sees the anon role.
-  const visitor = (path: string, body?: Record<string, unknown>) =>
+  const visitor = (path: string, body?: Record<string, unknown>, schema = "app") =>
     fetch(`${url}/rest/v1/${path}`, {
       method: body ? "POST" : "GET",
-      headers: { apikey: key, "content-type": "application/json", "content-profile": "app", "accept-profile": "public" },
+      headers: { apikey: key, "content-type": "application/json", "content-profile": schema, "accept-profile": "public" },
       body: body ? JSON.stringify(body) : undefined,
     });
+  // The public reads live in schema storefront since 20261122010000 (B-62); the rpc path is the bare name.
   const visitorPage = async () =>
-    (await (await visitor("rpc/storefront_product", { p_slug: address })).json()) as Array<Record<string, unknown>>;
+    (await (await visitor("rpc/product", { p_slug: address }, "storefront")).json()) as Array<Record<string, unknown>>;
 
   await officeSignIn(page, manager);
   await page.getByRole("navigation", { name: "Office" }).getByRole("link", { name: "Products", exact: true }).click();
@@ -2279,7 +2280,7 @@ test("a manager publishes a product to the online shop; a visitor reads the defa
   expect(rows[0]).toMatchObject({ slug: address, code, default_price_paisa: SHOP_LIST_RS * PAISA_PER_RUPEE, available: false });
   const picture = await fetch(`${url}/storage/v1/object/public/storefront-images/${String(rows[0].image_path)}`);
   expect(picture.status).toBe(HTTP_OK);
-  const listed = (await (await visitor("rpc/storefront_catalogue", {})).json()) as Array<Record<string, unknown>>;
+  const listed = (await (await visitor("rpc/catalogue", {}, "storefront")).json()) as Array<Record<string, unknown>>;
   expect(listed.filter((r) => r.product_slug === address)).toHaveLength(1);
   // The visitor gets nothing from the price table itself, and cannot call an office function.
   expect((await visitor("sku?select=id,list_price_paisa&limit=1")).ok).toBe(false);

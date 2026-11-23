@@ -95,8 +95,8 @@ const visitorAfter = async (officeSql: string) =>
     await last(`${asManager()}
       ${officeSql}
       ${asAnon}
-      select (select count(*)::int from app.storefront_catalogue() where product_id = '${PRODUCT}') as catalogue,
-             (select count(*)::int from app.storefront_product('${slug}')) as page;`)
+      select (select count(*)::int from storefront.catalogue() where product_id = '${PRODUCT}') as catalogue,
+             (select count(*)::int from storefront.product('${slug}')) as page;`)
   )[0];
 
 beforeAll(async () => {
@@ -198,7 +198,7 @@ describe("visitor reads return the default price and nothing else", () => {
   it("a visitor and the salon both see the default price, not the salon price", async () => {
     const anonCat = await run(
       "anon",
-      "select lowest_default_price_paisa::text p from app.storefront_catalogue() where product_id = $1",
+      "select lowest_default_price_paisa::text p from storefront.catalogue() where product_id = $1",
       [PRODUCT],
     );
     expect(anonCat.rows).toHaveLength(1);
@@ -206,7 +206,7 @@ describe("visitor reads return the default price and nothing else", () => {
 
     const anonPage = await run(
       "anon",
-      "select code, default_price_paisa::text p, available from app.storefront_product($1) order by code",
+      "select code, default_price_paisa::text p, available from storefront.product($1) order by code",
       [slug],
     );
     expect(anonPage.rows.map((r) => [r.code, r.p, r.available])).toEqual([
@@ -216,7 +216,7 @@ describe("visitor reads return the default price and nothing else", () => {
 
     const asSalon = await asLoginRows(
       salonLogin,
-      `select code, default_price_paisa::text p from app.storefront_product('${slug}') order by code`,
+      `select code, default_price_paisa::text p from storefront.product('${slug}') order by code`,
     );
     expect(asSalon.map((r) => [r.code, r.p])).toEqual([
       [code1, String(LIST)],
@@ -227,17 +227,17 @@ describe("visitor reads return the default price and nothing else", () => {
     // The catalogue too: the salon that has its own price for the first shade still gets the default.
     const salonCat = await asLoginRows(
       salonLogin,
-      `select lowest_default_price_paisa::text p from app.storefront_catalogue() where product_id = '${PRODUCT}'`,
+      `select lowest_default_price_paisa::text p from storefront.catalogue() where product_id = '${PRODUCT}'`,
     );
     expect(salonCat).toEqual([{ p: String(LIST2) }]);
   });
 
   it("an unknown address, a blank one and a page that was never published return no row", async () => {
     await each(["not-a-page", "", slug2], async (address) => {
-      expect((await run("anon", "select * from app.storefront_product($1)", [address])).rows).toEqual([]);
+      expect((await run("anon", "select * from storefront.product($1)", [address])).rows).toEqual([]);
     });
-    expect((await run("anon", "select * from app.storefront_product(null)")).rows).toEqual([]);
-    expect((await run("anon", "select * from app.storefront_catalogue() where product_id = $1", [PRODUCT2])).rows).toEqual([]);
+    expect((await run("anon", "select * from storefront.product(null)")).rows).toEqual([]);
+    expect((await run("anon", "select * from storefront.catalogue() where product_id = $1", [PRODUCT2])).rows).toEqual([]);
   });
 
   it("the published page is there before any change (the baseline the next tests take away)", async () => {
@@ -274,8 +274,8 @@ describe("visitor reads return the default price and nothing else", () => {
     const rows = await last(`${asManager()}
       select app.office_upsert_sku('${SKU2}', '${PRODUCT}', '${code2}', '[Dummy] shade', 'ml', 100, null, null, false);
       ${asAnon}
-      select (select array_agg(code order by code) from app.storefront_product('${slug}')) as codes,
-             (select lowest_default_price_paisa::text from app.storefront_catalogue() where product_id = '${PRODUCT}') as lowest;`);
+      select (select array_agg(code order by code) from storefront.product('${slug}')) as codes,
+             (select lowest_default_price_paisa::text from storefront.catalogue() where product_id = '${PRODUCT}') as lowest;`);
     expect(rows[0]).toEqual({ codes: [code1], lowest: String(LIST) });
   });
 
@@ -286,7 +286,7 @@ describe("visitor reads return the default price and nothing else", () => {
        from pg_proc p
        join pg_namespace n on n.oid = p.pronamespace
        join unnest(p.proargnames, p.proargmodes) with ordinality as cols(attname, mode, ord) on true
-       where n.nspname = 'app' and p.proname in ('storefront_catalogue', 'storefront_product')
+       where n.nspname = 'storefront' and p.proname in ('catalogue', 'product')
          and cols.mode in ('t', 'o')
        order by 1, cols.ord`,
     );
@@ -298,7 +298,7 @@ describe("visitor reads return the default price and nothing else", () => {
       "postgres",
       `select pg_get_functiondef(p.oid) def from pg_proc p
        join pg_namespace n on n.oid = p.pronamespace
-       where n.nspname = 'app' and p.proname in ('storefront_catalogue', 'storefront_product')`,
+       where n.nspname = 'storefront' and p.proname in ('catalogue', 'product')`,
     );
     await each(bodies.rows, async (r) => {
       expect(r.def.includes("salon_sku_price")).toBe(false);

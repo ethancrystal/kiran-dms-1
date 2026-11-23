@@ -471,12 +471,12 @@ rows:
     refs: 03; D-39; D-41; audit:soa
     backend: office_upsert_product (image_path/description); storage RLS helper may_read_product_images
     database: product, storage bucket product-images
-    frontend: apps/web/app/office/(shell)/products/page.tsx; apps/web/app/salon/page.tsx
+    frontend: apps/web/app/office/(shell)/products/page.tsx; apps/web/app/salon/page.tsx; apps/web/app/shop/page.tsx; apps/web/app/shop/[slug]/page.tsx
     roles: O/Mg write; staff + salon members read
     calculations: n/a
     evidence: supabase/tests/catalogue-prices.test.ts | picture path and bucket policies
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-19 merged PR 57, awaiting independent check). Image types only, 5 MB; an unredeemed login reads nothing
+    notes: Status cell: IN PROGRESS (P1-19 merged PR 57, awaiting independent check). Image types only, 5 MB; an unredeemed login reads nothing. Frontend cell: the two public shop catalogue pages arrived with the Gemini port (2026-11-23); they depend on the B-62 storefront-schema migration; unverified and P1-35 remains the board owner
   - id: CTL-05
     domain: Inventory and stock
     requirement: Stock issued to a rep capped by bag value limit; daily close; weekly random spot check recorded in-app
@@ -1071,12 +1071,12 @@ rows:
     refs: 03; 06; audit:snw
     backend: control schema locked; verify_audit_chain not callable by app roles
     database: control.audit_event, control.audit_chain_head
-    frontend: none
+    frontend: apps/web/app/office/(shell)/audit/page.tsx
     roles: n/a
     calculations: hash chain
     evidence: supabase/tests/foundation.test.ts | chain and append-only even for postgres; supabase/tests/verifier-attacks.test.ts | chain after attacks
     status: IN PROGRESS
-    notes: Status cell: VERIFIED for the chain (P1-01, L-0116); mirror NOT STARTED. Nightly mirror absent; single audit_chain_head row serialises writes (audit:snw defect 8)
+    notes: Status cell: VERIFIED for the chain (P1-01, L-0116); mirror NOT STARTED. Nightly mirror absent; single audit_chain_head row serialises writes (audit:snw defect 8). Frontend cell: the owner audit viewer page arrived with the Gemini port (2026-11-23, branch chore/gemini-port); reads only app.office_audit_events; unverified
   - id: CTL-06
     domain: Control layer
     requirement: Adjustments/write-offs need reason and photo; owner approval above a configurable threshold; all in the daily digest
@@ -1251,12 +1251,12 @@ rows:
     refs: 03; 15; audit:snw
     backend: idempotent client_id write paths (create_salon, log_visit, rep_record_payment, rep_create_card, rep_submit_delivery, rep_attach_signature, record_demand, record_count, rep_check_in/out); outbox replays by function name
     database: business tables via RPC
-    frontend: apps/web/app/app/outbox/page.tsx
+    frontend: apps/web/app/app/outbox/page.tsx; apps/web/app/offline/page.tsx
     roles: R
     calculations: n/a
     evidence: apps/web/e2e/outbox-queue.spec.ts | outbox queue; apps/web/e2e/outbox-classify.spec.ts | outbox classify; apps/web/e2e/outbox-gate.spec.ts | outbox gate; apps/web/e2e/outbox-drain.spec.ts | outbox drain; apps/web/e2e/outbox-history.spec.ts | outbox history; apps/web/e2e/outbox-access.spec.ts | outbox access; apps/web/e2e/outbox-signout.spec.ts | outbox signout; apps/web/e2e/outbox-crypto.spec.ts | outbox crypto
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-09: outbox core merged PRs 103/107; tasks 6–9 not started). Slice C5 wires it; B-31(c) offline check-in valid 1 h. The outbox page is PARTIAL: no page calls submit() and startSync never mounted — rep writes online-only; lib specs exist alongside the 8 specs cited
+    notes: Status cell: IN PROGRESS (P1-09: outbox core merged PRs 103/107; tasks 6–9 not started). Slice C5 wires it; B-31(c) offline check-in valid 1 h. The outbox page is PARTIAL: no page calls submit() and startSync never mounted — rep writes online-only; lib specs exist alongside the 8 specs cited. Frontend cell: the service-worker offline fallback page arrived with the Gemini port (2026-11-23); unverified
   - id: NFR-02
     domain: Offline and NFR
     requirement: Low-end Android: first load ≤ 3 s on 3G; interactions ≤ 200 ms; rep shell < 300 KB gzipped

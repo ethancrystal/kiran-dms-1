@@ -4,7 +4,7 @@
  * The function list is read from the catalog, never typed by hand: a new function is swept the day it appears.
  *
  * What the sweep proves, and what it does not:
- *   - Proves: the body of every function that `authenticated` or `anon` can execute, in our five schemas,
+ *   - Proves: the body of every function that `authenticated` or `anon` can execute, in our six schemas,
  *     CALLS one of GATES (a call, not a comment or a string, and a boolean gate not thrown away by PERFORM),
  *     or is on the ALLOWLIST with a reason that is itself checked against the body. A new function that
  *     skips the gate shows up here at once.
@@ -33,7 +33,7 @@ import { describe, expect, it } from "vitest";
 import { errorOf, fx, MANAGER, OWNER, REP_A, run, sqlstate, type Who } from "./helpers/db";
 import { claims } from "./setup/fixtures";
 
-const SCHEMAS = "('public', 'control', 'app', 'supplier_vault', 'vault_api')";
+const SCHEMAS = "('public', 'control', 'app', 'supplier_vault', 'vault_api', 'storefront')";
 const DENIED = "42501";
 // 187 functions at the time of writing; the floors only have to stop the sweep from collapsing to nothing.
 const MIN_CALLABLE = 150;
@@ -262,7 +262,7 @@ const ALLOWLIST: AllowEntry[] = [
   },
   // ---- P1-33 (D-52): the public shop's two visitor reads, and the storage policy's helper
   {
-    fn: "app.storefront_catalogue()",
+    fn: "storefront.catalogue()",
     reason:
       "D-52: the public catalogue read, deliberately callable by anon (a visitor with no login) as well as authenticated. " +
       "Returns fixed public columns only, and the body filters unpublished categories and products, inactive groups and products, " +
@@ -270,7 +270,7 @@ const ALLOWLIST: AllowEntry[] = [
     proof: ["where c[.]published", "storefront_category"],
   },
   {
-    fn: "app.storefront_product(text)",
+    fn: "storefront.product(text)",
     reason:
       "D-52: one public product page, callable by anon and authenticated. Returns fixed public columns; the body refuses a slug whose " +
       "category page is unpublished or whose category is inactive, and 'available' is only a boolean (no quantity leaves the database). " +
@@ -424,8 +424,9 @@ describe("every function a client can call passes a gate (doc 06 10.3)", () => {
     // A sample of the three families (office write, rep write, rep read): all found, all gated.
     const sample = ["app.office_set_sku_price", "app.rep_record_payment", "app.owner_set_role", "app.my_day", "app.rep_check_in"];
     expect(sample.filter((n) => !rows.some((r) => r.name === n && r.gated))).toEqual([]);
-    // Only schema app has callable functions today: if another schema gains one, it is swept like the rest.
-    expect([...new Set(rows.map((r) => r.name.split(".")[0]))]).toEqual(["app"]);
+    // Two schemas carry callable functions: app (business RPCs and RLS helpers) and storefront (the two public
+    // catalogue reads moved there by 20261122010000, B-62). If another schema gains one, it is swept like the rest.
+    expect([...new Set(rows.map((r) => r.name.split(".")[0]))].sort()).toEqual(["app", "storefront"]);
   });
 
   it("every function that authenticated or anon can execute calls a gate, or is on the allowlist with a reason", async () => {
@@ -451,15 +452,15 @@ describe("every function a client can call passes a gate (doc 06 10.3)", () => {
 
   it("anon can execute only the two public catalogue reads (D-52)", async () => {
     // A login is not required for the public shop: D-52 grants exactly these two reads to anon on purpose
-    // (supabase/migrations/20261111010000_storefront_catalogue.sql:571, and the two names are allowlisted above
-    // with their reasons). A third anon grant is a finding. schema-hygiene.test.ts pins the same set from the
-    // other side, so the two cannot drift apart.
+    // (20261111010000 created them in app; 20261122010000 moved them to schema storefront, and the two names
+    // are allowlisted above with their reasons). A third anon grant is a finding. schema-hygiene.test.ts pins
+    // the same set from the other side, so the two cannot drift apart.
     expect(
       (await inventory())
         .filter((r) => r.anon)
         .map((r) => r.sig)
         .sort(),
-    ).toEqual(["app.storefront_catalogue()", "app.storefront_product(text)"]);
+    ).toEqual(["storefront.catalogue()", "storefront.product(text)"]);
   });
 
   it("the retired app.create_order refuses every persona (it is allowlisted because it refuses everyone)", async () => {

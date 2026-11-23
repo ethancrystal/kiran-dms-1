@@ -23,6 +23,13 @@ export async function rpc<T = unknown>(fn: string, args: Record<string, unknown>
   return data as T;
 }
 
+/** Calls a storefront.* function (B-62: the anonymous catalogue reads live in their own schema). */
+export async function storefrontRpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabaseBrowser().schema("storefront").rpc(fn, args);
+  if (error) throw new Error(messageOf(error, "Could not load the shop catalogue."));
+  return data as T;
+}
+
 /** Reads rows of a public table through RLS. Throws the database's message on refusal. */
 export async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
   const { data, error } = await query;
