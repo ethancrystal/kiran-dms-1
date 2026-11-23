@@ -181,6 +181,9 @@ ul.summary strong { display: block; font-size: 1.8rem; color: var(--accent); }
 .shop-card-body { padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.35rem; }
 .shop-price { font-family: ui-monospace, monospace; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
 
+/* Route map (My route, PIP-03): the day's stop sequence as an inline SVG plot. */
+.route-map-svg { width: 100%; height: auto; max-height: 22rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); display: block; }
+
 /* The A4 invoice (P1-31). On screen a bordered sheet; when printed, A4 with page numbers, a repeating table head, and
    totals and signatures that are never split across pages. */
 .invoice-sheet { background: #fff; color: #111; border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin: 1rem 0; max-width: 210mm; position: relative; }
