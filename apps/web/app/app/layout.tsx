@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Loading } from "@/components/page-state";
 import { PageTitle } from "@/components/page-title";
 import { RepSignOut } from "@/components/rep-sign-out";
+import { SurfaceHeader } from "@/components/surface-header";
 import { heldSession } from "@/lib/outbox";
 import { type Asked, checkAccount, type Gate, readGateMemory, writeGateMemory } from "@/lib/outbox/gate";
 import { rpc, type Session } from "@/lib/rpc";
@@ -68,6 +69,7 @@ export default function RepPages({ children }: { children: React.ReactNode }) {
     return (
       <>
         <PageTitle />
+        <SurfaceHeader />
         {children}
       </>
     );

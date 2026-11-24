@@ -192,7 +192,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
 
       <section aria-labelledby="lines-h">
         <h2 id="lines-h">Lines</h2>
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>Product</th>

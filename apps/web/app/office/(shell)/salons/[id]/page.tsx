@@ -577,7 +577,7 @@ function SalonPrices({
       )}
       {!loading && !loadError && own.length === 0 && <p className="muted">No salon prices: this salon pays list prices.</p>}
       {own.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>SKU</th>
@@ -589,18 +589,18 @@ function SalonPrices({
           <tbody>
             {own.map((r) => (
               <tr key={r.sku_id} data-testid={`salon-price-${r.code}`}>
-                <td>
+                <td data-label="SKU">
                   {r.code} · {r.product_name} {r.variant}
                   {!r.sku_active && <span className="muted"> (inactive)</span>}
                 </td>
-                <td>{r.list_price_paisa === null ? "—" : rupees(r.list_price_paisa)}</td>
-                <td>
+                <td data-label="List">{r.list_price_paisa === null ? "—" : rupees(r.list_price_paisa)}</td>
+                <td data-label="Salon price">
                   {rupees(Number(r.salon_price_paisa))}
                   {r.above_list && (
                     <span className="error"> above the list price: orders for it are refused until corrected</span>
                   )}
                 </td>
-                <td className="muted">
+                <td className="muted" data-label="Set by">
                   {r.set_by_name ?? "—"}
                   {r.set_at ? ` · ${when(r.set_at)}` : ""}
                   {r.reason ? ` · ${r.reason}` : ""}

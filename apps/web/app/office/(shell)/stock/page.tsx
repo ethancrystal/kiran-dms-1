@@ -171,7 +171,7 @@ export default function Stock() {
         <>
           <section aria-labelledby="locations-h">
             <h2 id="locations-h">Locations ({locations.length})</h2>
-            <table>
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>Kind</th>
@@ -205,7 +205,7 @@ export default function Stock() {
             {onHand.length === 0 ? (
               <p className="muted">No stock anywhere yet.</p>
             ) : (
-              <table>
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th>Location</th>
@@ -1016,7 +1016,7 @@ function RestockSuggestions() {
         emptyText="No restock suggestion yet: the database returns rows only for active SKUs with a reorder point, recorded outward history or open confirmed demand."
       />
       {!loading && !error && suggestions.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>SKU</th>

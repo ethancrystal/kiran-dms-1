@@ -135,7 +135,7 @@ export default function InvestorPage({ params }: { params: Promise<{ id: string 
         {investments.length === 0 ? (
           <p className="muted">No investments yet.</p>
         ) : (
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Date</th>
@@ -498,7 +498,7 @@ function Statement({
       <p className="muted">Balances after each row are worked out from the whole history, also when a date range is shown.</p>
       <ListState loading={loading} error={error} empty={list.length === 0} emptyText="Nothing recorded in these dates." />
       {!loading && !error && list.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>Date</th>
@@ -526,7 +526,9 @@ function Statement({
                 <td data-label="Principal outstanding">{rupees(e.principal_outstanding_paisa)}</td>
                 <td data-label="Profit owed">{rupees(e.profit_owed_paisa)}</td>
                 <td data-label="By">{e.recorded_by_name}</td>
-                <td>{canReverse && !e.reversed && !e.reverses_id && <ReverseEntry entry={e} onDone={onDone} />}</td>
+                <td data-label="Date">
+                  {canReverse && !e.reversed && !e.reverses_id && <ReverseEntry entry={e} onDone={onDone} />}
+                </td>
               </tr>
             ))}
           </tbody>

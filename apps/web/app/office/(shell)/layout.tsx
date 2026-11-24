@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { OfficeNav } from "@/components/office-nav";
-import { PageTitle } from "@/components/page-title";
+import { CurrentPage, PageTitle } from "@/components/page-title";
 import type { OfficeRole } from "@/lib/office-nav";
 import { assurance, supabaseServer } from "@/lib/supabase/server";
 import { SignOut } from "./sign-out";
@@ -62,6 +62,7 @@ export default async function OfficeShell({ children }: { children: React.ReactN
       <PageTitle />
       <header className="topbar">
         <strong>Kiran DMS</strong>
+        <CurrentPage />
         <span className="muted who">
           {profile.full_name} · {profile.role}
         </span>

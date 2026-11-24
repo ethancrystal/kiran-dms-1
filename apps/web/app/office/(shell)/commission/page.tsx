@@ -164,7 +164,7 @@ export default function CommissionPage() {
         <h2 id="reps-h">Reps</h2>
         <ListState loading={loading} error={error} empty={reps.length === 0} emptyText="There are no reps yet." />
         {!loading && !error && reps.length > 0 && (
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Rep</th>
@@ -178,14 +178,14 @@ export default function CommissionPage() {
             <tbody>
               {reps.map((r) => (
                 <tr key={r.rep_id} data-testid="commission-rep">
-                  <td>
+                  <td data-label="Rep">
                     {r.full_name}
                     {r.status !== "active" && <span className="muted"> ({r.status})</span>}
                   </td>
-                  <td>{r.default_rate_bp === null ? "not set" : percent(r.default_rate_bp)}</td>
-                  <td>{rupees(Number(r.earned_paisa))}</td>
-                  <td>{rupees(Number(r.paid_paisa))}</td>
-                  <td>{rupees(Number(r.owed_paisa))}</td>
+                  <td data-label="Default rate">{r.default_rate_bp === null ? "not set" : percent(r.default_rate_bp)}</td>
+                  <td data-label="Earned">{rupees(Number(r.earned_paisa))}</td>
+                  <td data-label="Paid">{rupees(Number(r.paid_paisa))}</td>
+                  <td data-label="Owed now">{rupees(Number(r.owed_paisa))}</td>
                   <td>
                     <button type="button" className="inline" onClick={() => setSelected(r.rep_id)}>
                       {selected === r.rep_id ? "Showing" : "Open"}

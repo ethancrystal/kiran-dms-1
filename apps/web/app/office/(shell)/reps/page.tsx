@@ -35,7 +35,7 @@ export default function RepPerformance() {
       )}
       {!read.loading && !read.error && reps.length === 0 && <p className="muted">No reps yet. Invite one on the People page.</p>}
       {!read.loading && !read.error && reps.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>Rep</th>
@@ -51,22 +51,22 @@ export default function RepPerformance() {
           <tbody>
             {reps.map((r) => (
               <tr key={r.rep_id} data-testid="rep-month-row">
-                <td>
+                <td data-label="Rep">
                   <Link href={`/office/reps/${r.rep_id}`}>{r.full_name}</Link>
                   {r.status !== "active" && <span className="badge suspended"> {r.status}</span>}
                 </td>
-                <td>
+                <td data-label="Orders assigned">
                   {r.orders_count}
                   {Number(r.orders_count) > 0 && <span className="muted"> ({rupees(r.orders_value_paisa)})</span>}
                 </td>
-                <td>{r.delivered_count}</td>
-                <td>{r.waiting_count}</td>
-                <td>{rupees(r.earned_month_paisa)}</td>
-                <td>{rupees(r.paid_month_paisa)}</td>
-                <td>
+                <td data-label="Delivered">{r.delivered_count}</td>
+                <td data-label="Waiting to be delivered">{r.waiting_count}</td>
+                <td data-label="Commission earned">{rupees(r.earned_month_paisa)}</td>
+                <td data-label="Commission paid">{rupees(r.paid_month_paisa)}</td>
+                <td data-label="Still owed (all months)">
                   <strong>{rupees(r.owed_paisa)}</strong>
                 </td>
-                <td>
+                <td data-label="Placed from their cards">
                   {r.placed_count}
                   {Number(r.placed_count) > 0 && <span className="muted"> ({rupees(r.placed_value_paisa)})</span>}
                 </td>

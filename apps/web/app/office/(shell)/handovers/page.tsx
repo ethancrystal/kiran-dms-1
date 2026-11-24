@@ -170,7 +170,7 @@ export default function Handovers() {
       <h2>Handovers</h2>
       <ListState loading={loading} error={error} empty={list.length === 0} emptyText="No handovers yet." />
       {!loading && !error && list.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>Rep</th>
