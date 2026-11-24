@@ -240,7 +240,7 @@ export default function Orders() {
                 </p>
                 {c.body && <p>{c.body}</p>}
                 {c.lines.length > 0 && (
-                  <table>
+                  <table className="data-table">
                     <thead>
                       <tr>
                         <th>Product</th>
@@ -340,7 +340,7 @@ export default function Orders() {
         <ListState loading={ordersLoading} error={ordersError} empty={orders.length === 0} emptyText="No orders match." />
         <ListCapNote shown={orders.length} cap={CAP} what="orders" />
         {!ordersLoading && !ordersError && orders.length > 0 && (
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Created</th>
@@ -388,7 +388,11 @@ export default function Orders() {
                   </tr>
                   {openTimeline === o.id && (
                     <tr id={`timeline-${o.id}`}>
-                      <td colSpan={ORDER_COLUMNS} aria-label={`Timeline of the order for ${salonText(o.salon_id)}`}>
+                      <td
+                        colSpan={ORDER_COLUMNS}
+                        aria-label={`Timeline of the order for ${salonText(o.salon_id)}`}
+                        data-label="Created"
+                      >
                         <Timeline kind="order" id={o.id} />
                       </td>
                     </tr>

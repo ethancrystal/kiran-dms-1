@@ -85,7 +85,7 @@ export default function Receivables() {
       )}
       <ListState loading={loading} error={error} empty={list.length === 0} emptyText="Nothing is owed." />
       {!loading && !error && list.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>{GROUPS.find(([g]) => g === group)?.[1]}</th>

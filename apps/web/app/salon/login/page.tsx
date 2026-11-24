@@ -47,6 +47,7 @@ export default function SalonLogin() {
           <label htmlFor="email">Email</label>
           <input
             id="email"
+            placeholder="you@salon.example"
             type="email"
             inputMode="email"
             autoComplete="email"
@@ -120,7 +121,10 @@ export default function SalonLogin() {
       )}
       {!sent && (
         <p className="muted">
-          New salon? <Link href="/salon/signup">Sign up</Link>
+          New salon?{" "}
+          <Link className="link-action" href="/salon/signup">
+            Sign up
+          </Link>
         </p>
       )}
     </main>

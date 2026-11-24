@@ -303,7 +303,7 @@ export default function UploadSheet() {
           <p className="muted" data-testid="sheet-summary">
             {resolved.length} rows, {withErrors} with errors, {resolved.length - withErrors} ready to apply.
           </p>
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">Line</th>
@@ -321,20 +321,22 @@ export default function UploadSheet() {
             <tbody>
               {resolved.map((r) => (
                 <tr key={r.row.line} data-testid={`sheet-row-${r.row.line}`}>
-                  <td>{r.row.line}</td>
-                  <td>{r.row.product}</td>
-                  <td>{r.row.group}</td>
-                  <td>{r.row.variant}</td>
-                  <td>{sizeText(r.row.size, r.row.unit)}</td>
-                  <td>{r.plan?.code ?? r.row.code ?? "new code"}</td>
-                  <td>{r.row.pricePaisa === null ? "none" : rupees(r.row.pricePaisa)}</td>
-                  <td>{r.row.quantity || "-"}</td>
-                  <td>
+                  <td data-label="Line">{r.row.line}</td>
+                  <td data-label="Product">{r.row.product}</td>
+                  <td data-label="Group">{r.row.group}</td>
+                  <td data-label="Variant">{r.row.variant}</td>
+                  <td data-label="Size">{sizeText(r.row.size, r.row.unit)}</td>
+                  <td data-label="SKU code">{r.plan?.code ?? r.row.code ?? "new code"}</td>
+                  <td data-label="Price">{r.row.pricePaisa === null ? "none" : rupees(r.row.pricePaisa)}</td>
+                  <td data-label="Units">{r.row.quantity || "-"}</td>
+                  <td data-label="Recorded now">
                     {r.plan
                       ? [r.plan.productExists ? "product" : "new product", r.plan.skuExists ? "SKU" : "new SKU"].join(", ")
                       : "-"}
                   </td>
-                  <td className={r.errors.length > 0 ? "error" : undefined}>{r.errors.join("; ") || "-"}</td>
+                  <td className={r.errors.length > 0 ? "error" : undefined} data-label="Problems">
+                    {r.errors.join("; ") || "-"}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -357,7 +359,7 @@ export default function UploadSheet() {
       {outcomes.size > 0 && (
         <section className="card" aria-label="What the database did">
           <h2>What the database did</h2>
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th scope="col">Line</th>
@@ -372,10 +374,12 @@ export default function UploadSheet() {
                 if (!outcome) return null;
                 return (
                   <tr key={r.row.line} data-testid={`sheet-result-${r.row.line}`}>
-                    <td>{r.row.line}</td>
-                    <td>{r.row.product}</td>
-                    <td>{r.plan?.code ?? r.row.code ?? ""}</td>
-                    <td className={outcome.error ? "error" : undefined}>{outcome.error ?? outcome.lines.join("; ")}</td>
+                    <td data-label="Line">{r.row.line}</td>
+                    <td data-label="Product">{r.row.product}</td>
+                    <td data-label="SKU code">{r.plan?.code ?? r.row.code ?? ""}</td>
+                    <td className={outcome.error ? "error" : undefined} data-label="Result">
+                      {outcome.error ?? outcome.lines.join("; ")}
+                    </td>
                   </tr>
                 );
               })}
