@@ -243,7 +243,7 @@ export default async function OfficeHome() {
             No orders this week yet. Orders made on the Orders page, and requests you turn into orders, show here.
           </p>
         ) : (
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>When</th>
@@ -256,13 +256,13 @@ export default async function OfficeHome() {
             <tbody>
               {placed.map((r) => (
                 <tr key={r.order_id} data-testid="placed-row">
-                  <td>{when(r.placed_at)}</td>
-                  <td>
+                  <td data-label="When">{when(r.placed_at)}</td>
+                  <td data-label="Salon">
                     <Link href={`/office/salons/${r.salon_id}`}>{r.salon_name}</Link>
                   </td>
-                  <td>{placedBy(r)}</td>
-                  <td>{rupees(Number(r.total_paisa))}</td>
-                  <td>{STATUS_TEXT[r.status] ?? r.status}</td>
+                  <td data-label="Placed by">{placedBy(r)}</td>
+                  <td data-label="Amount">{rupees(Number(r.total_paisa))}</td>
+                  <td data-label="Now">{STATUS_TEXT[r.status] ?? r.status}</td>
                 </tr>
               ))}
             </tbody>
@@ -278,7 +278,7 @@ export default async function OfficeHome() {
         {waiting.length === 0 ? (
           <p className="muted">Nothing is waiting to be delivered.</p>
         ) : (
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Salon</th>
@@ -291,17 +291,17 @@ export default async function OfficeHome() {
             <tbody>
               {waiting.map((r) => (
                 <tr key={r.order_id} data-testid="waiting-row">
-                  <td>
+                  <td data-label="Salon">
                     <Link href={`/office/salons/${r.salon_id}`}>{r.salon_name}</Link>
                     {r.status === "partially_delivered" && <span className="muted"> (part delivered)</span>}
                   </td>
-                  <td>
+                  <td data-label="Still to deliver">
                     {rupees(Number(r.undelivered_paisa ?? r.total_paisa))}
                     {r.status === "partially_delivered" && <span className="muted"> of {rupees(Number(r.total_paisa))}</span>}
                   </td>
-                  <td>{daysWaiting(r.waiting_days)}</td>
-                  <td>{r.deliverer_kind === "rep" ? `Rep ${r.deliverer_name ?? ""}` : "Office"}</td>
-                  <td>
+                  <td data-label="Waiting">{daysWaiting(r.waiting_days)}</td>
+                  <td data-label="Who delivers">{r.deliverer_kind === "rep" ? `Rep ${r.deliverer_name ?? ""}` : "Office"}</td>
+                  <td data-label="Next step">
                     <NextStep r={r} />
                   </td>
                 </tr>
@@ -319,7 +319,7 @@ export default async function OfficeHome() {
         {delivered.length === 0 ? (
           <p className="muted">Nothing delivered yet. Each delivery gets an invoice and shows here.</p>
         ) : (
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Invoice</th>
@@ -332,15 +332,15 @@ export default async function OfficeHome() {
             <tbody>
               {delivered.map((r) => (
                 <tr key={r.invoice_id ?? r.order_id} data-testid="delivered-row">
-                  <td>
+                  <td data-label="Invoice">
                     {r.invoice_id ? <Link href={`/office/invoices/${r.invoice_id}`}>{r.invoice_number}</Link> : r.invoice_number}
                   </td>
-                  <td>
+                  <td data-label="Salon">
                     <Link href={`/office/salons/${r.salon_id}`}>{r.salon_name}</Link>
                   </td>
-                  <td>{rupees(Number(r.invoice_total_paisa ?? 0))}</td>
-                  <td>{r.delivered_at ? when(r.delivered_at) : ""}</td>
-                  <td>
+                  <td data-label="Amount">{rupees(Number(r.invoice_total_paisa ?? 0))}</td>
+                  <td data-label="When">{r.delivered_at ? when(r.delivered_at) : ""}</td>
+                  <td data-label="Delivered by">
                     {r.deliverer_kind === "rep" ? "Rep" : "Office"} {r.delivered_by_name ?? ""}
                   </td>
                 </tr>
