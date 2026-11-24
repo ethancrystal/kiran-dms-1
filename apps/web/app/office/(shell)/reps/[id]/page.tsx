@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { use } from "react";
+import { Loading } from "@/components/page-state";
 import { useRpcRead } from "@/components/use-rpc-read";
 import type { CommissionStatement } from "@/lib/commission";
 import { fullDay, isUuid } from "@/lib/documents";
@@ -127,12 +128,7 @@ export default function RepDetailPage({ params }: { params: Promise<{ id: string
 
 function RepView({ id }: { id: string }) {
   const read = useRpcRead<RepDetail>("office_rep_detail", { p_rep_id: id }, id);
-  if (read.loading)
-    return (
-      <p className="muted" aria-busy="true">
-        Loading…
-      </p>
-    );
+  if (read.loading) return <Loading />;
   if (read.error || !read.data) {
     return (
       <>
@@ -401,11 +397,7 @@ function Money({ repId, month }: { repId: string; month: RepDetail["month"] }) {
   const inHand = cash.data?.[0];
   return (
     <>
-      {(commission.loading || cash.loading) && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {(commission.loading || cash.loading) && <Loading />}
       {(commission.error || cash.error) && (
         <p className="error" role="alert">
           {commission.error ?? cash.error}

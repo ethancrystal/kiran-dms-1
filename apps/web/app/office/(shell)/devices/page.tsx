@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { useNotice } from "@/components/notice";
 import { db, rows, rpc } from "@/lib/rpc";
 import { whenOrDash } from "@/lib/time";
 
@@ -27,7 +28,7 @@ export default function Devices() {
   const [people, setPeople] = useState<Record<string, Person>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { notify } = useNotice();
   const [showRevoked, setShowRevoked] = useState(false);
 
   const load = useCallback(async () => {
@@ -58,7 +59,7 @@ export default function Devices() {
   const act = async (fn: "approve_device" | "revoke_device", d: Device, reason: string) => {
     await rpc(fn, { p_device_id: d.id, p_reason: reason });
     const who = people[d.user_id]?.full_name ?? "this person";
-    setNotice(fn === "approve_device" ? `Approved ${who}'s phone.` : `Revoked ${who}'s phone.`);
+    notify(fn === "approve_device" ? `Approved ${who}'s phone.` : `Revoked ${who}'s phone.`);
     await load();
   };
 
@@ -74,7 +75,6 @@ export default function Devices() {
         A phone can take orders or payments only after you approve it. Approving a new phone retires the person&apos;s previous
         one.
       </p>
-      {notice && <output className="ok">{notice}</output>}
       <ListState loading={loading} error={error} empty={false} emptyText="" />
 
       {!loading && !error && (
@@ -84,7 +84,7 @@ export default function Devices() {
             {pending.length === 0 ? (
               <p className="muted">No phone is waiting.</p>
             ) : (
-              <table>
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th>Person</th>
@@ -96,10 +96,10 @@ export default function Devices() {
                 <tbody>
                   {pending.map((d) => (
                     <tr key={d.id} data-testid={`device-${d.id}`}>
-                      <td>{name(d)}</td>
-                      <td>{d.label ?? d.platform ?? "—"}</td>
-                      <td>{when(d.created_at)}</td>
-                      <td className="actions">
+                      <td data-label="Person">{name(d)}</td>
+                      <td data-label="Phone">{d.label ?? d.platform ?? "—"}</td>
+                      <td data-label="Asked">{when(d.created_at)}</td>
+                      <td className="actions" data-label="Action">
                         <ConfirmAction
                           label="Approve"
                           reasonLabel="Note (optional)"
@@ -125,7 +125,7 @@ export default function Devices() {
             {approved.length === 0 ? (
               <p className="muted">No approved phones yet.</p>
             ) : (
-              <table>
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th>Person</th>
@@ -138,11 +138,11 @@ export default function Devices() {
                 <tbody>
                   {approved.map((d) => (
                     <tr key={d.id}>
-                      <td>{name(d)}</td>
-                      <td>{d.label ?? d.platform ?? "—"}</td>
-                      <td>{when(d.approved_at)}</td>
-                      <td>{when(d.last_seen_at)}</td>
-                      <td className="actions">
+                      <td data-label="Person">{name(d)}</td>
+                      <td data-label="Phone">{d.label ?? d.platform ?? "—"}</td>
+                      <td data-label="Approved">{when(d.approved_at)}</td>
+                      <td data-label="Last seen">{when(d.last_seen_at)}</td>
+                      <td className="actions" data-label="Action">
                         <ConfirmAction
                           label="Revoke"
                           confirmLabel="Revoke phone"
@@ -163,7 +163,7 @@ export default function Devices() {
               {showRevoked ? "Hide" : "Show"} revoked phones
             </button>
             {showRevoked && revoked.length > 0 && (
-              <table>
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th>Person</th>

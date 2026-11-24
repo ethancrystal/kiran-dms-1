@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { day, karachiToday, when } from "@/lib/overview";
 import { db, rows, rpc } from "@/lib/rpc";
 
@@ -52,7 +53,7 @@ export function OpenRepDays() {
         A rep who did not check out, or who worked past midnight, cannot check in again until the earlier day is closed. Only the
         office can close it.
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       <ListState loading={loading} error={error} empty={list.length === 0} emptyText="No rep day from an earlier date is open." />
       {list.length > 0 && (
         <table>

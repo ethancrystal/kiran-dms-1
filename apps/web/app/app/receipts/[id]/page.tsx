@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { use } from "react";
+import { Loading } from "@/components/page-state";
 import { ReceiptSheet } from "@/components/receipt-sheet";
 import { useRpcRead } from "@/components/use-rpc-read";
 import { isUuid, type ReceiptDocument } from "@/lib/documents";
@@ -24,12 +25,7 @@ const NotFound = () => (
 
 function Receipt({ id }: { id: string }) {
   const read = useRpcRead<ReceiptDocument | null>("receipt_document", { p_receipt_id: id }, id);
-  if (read.loading)
-    return (
-      <p className="muted" aria-busy="true">
-        Loading…
-      </p>
-    );
+  if (read.loading) return <Loading />;
   if (read.error)
     return (
       <p className="error" role="alert">

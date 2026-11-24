@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { InvoiceSheet } from "@/components/invoice-sheet";
+import { Loading } from "@/components/page-state";
 import { type InvoiceDocument, isUuid } from "@/lib/documents";
 import { rpc } from "@/lib/rpc";
 
@@ -41,11 +42,7 @@ export default function SalonInvoice({ params }: { params: Promise<{ id: string 
           {error}
         </p>
       )}
-      {doc === undefined && !error && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {doc === undefined && !error && <Loading />}
       {doc === null && (
         <p className="error" role="alert">
           This invoice does not exist, or it is not yours.

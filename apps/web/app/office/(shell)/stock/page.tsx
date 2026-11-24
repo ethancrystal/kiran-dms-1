@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import type { Approval } from "@/lib/approvals";
 import { rupees, toPaisa } from "@/lib/money";
 import { db, rows, rpc } from "@/lib/rpc";
@@ -163,7 +164,7 @@ export default function Stock() {
       <p>
         <Link href="/office/stock/levels">Availability, low stock, reorder points and counts</Link>
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       <ListState loading={loading} error={error} empty={false} emptyText="" />
 
       {!loading && (

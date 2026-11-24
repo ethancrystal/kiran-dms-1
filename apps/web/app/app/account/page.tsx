@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { Loading } from "@/components/page-state";
 import { RepSignOut } from "@/components/rep-sign-out";
 import { mySession, type Session } from "@/lib/rpc";
 
@@ -40,11 +41,7 @@ export default function MyAccount() {
         <a href="/app">← Today</a>
       </p>
       <h1>My account</h1>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {error && (
         <p className="error" role="alert">
           {error}

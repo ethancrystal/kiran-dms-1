@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { db, mySession, type Role, rows, rpc, type Session } from "@/lib/rpc";
 
 type Person = {
@@ -83,7 +84,7 @@ export default function Team() {
           <Link href="/office/settings">Company settings: name, bank accounts and limits</Link>
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {isOwner && (
         <AddPerson
           onAdded={async (name) => {

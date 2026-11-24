@@ -2,6 +2,7 @@
 import type { AuditEventRow } from "@kiran/shared";
 import { useCallback, useEffect, useState } from "react";
 import { ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { mySession, rpc, type Session } from "@/lib/rpc";
 import { when } from "@/lib/time";
 
@@ -91,7 +92,7 @@ export default function AuditAndRemindersPage() {
           <button type="button" className="inline" disabled={busyReminder} onClick={() => void runReminders()}>
             {busyReminder ? "Running reminder pass…" : "Run due approval reminders now"}
           </button>
-          {notice && <output className="ok">{notice}</output>}
+          {notice && <Notice>{notice}</Notice>}
         </section>
       )}
 

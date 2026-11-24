@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { karachiToday } from "@/lib/commission";
 import { db, rows, rpc } from "@/lib/rpc";
 import { label } from "@/lib/salons";
@@ -237,7 +238,7 @@ export default function OfficeRoutes() {
         <label htmlFor="route-day">Route day</label>
         <input id="route-day" type="date" value={day} onChange={(e) => e.target.value && setDay(e.target.value)} />
       </div>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       <ListState
         loading={loading || loadingReps}
         error={error}

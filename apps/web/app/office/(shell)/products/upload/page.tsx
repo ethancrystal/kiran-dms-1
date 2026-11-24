@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { rupees } from "@/lib/money";
 import { db, messageOf, mySession, rows, rpc, type Session } from "@/lib/rpc";
 import {
@@ -248,7 +249,7 @@ export default function UploadSheet() {
           Only the owner or a manager uploads a sheet.
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {fileError && (
         <p className="error" role="alert">
           {fileError}

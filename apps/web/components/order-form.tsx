@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { FormErrorSummary } from "@/components/form-error-summary";
+import { type FieldError, generalError, orderErrors } from "@/lib/form-validation";
 import { rupees, toPaisa } from "@/lib/money";
 import { signedImageUrls } from "@/lib/product-images";
 import { db, rows, rpc } from "@/lib/rpc";
@@ -173,7 +175,8 @@ export function OrderForm({
   const [plan, setPlan] = useState("CASH");
   const [lines, setLines] = useState<Line[]>(() => linesOf(card));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldError[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
   // A failed read of the catalogue, salons or reps: kept apart from the submit error, so a submit
   // does not hide it.
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -273,14 +276,20 @@ export function OrderForm({
 
   return (
     <form
+      ref={formRef}
       className="card"
       aria-label="New order"
       onSubmit={async (e) => {
         e.preventDefault();
         setBusy(true);
-        setError(null);
+        const problems = orderErrors(lines);
+        if (!salonId) problems.unshift({ field: "order-salon", message: "Salon: choose the salon." });
+        setErrors(problems);
+        if (problems.length > 0) {
+          setBusy(false);
+          return;
+        }
         try {
-          if (!salonId) throw new Error("Choose the salon.");
           const order = await rpc<CreatedOrder>("office_create_order", {
             p_client_id: clientId,
             p_salon_id: salonId,
@@ -298,7 +307,7 @@ export function OrderForm({
           setClientId(crypto.randomUUID());
           await onDone(order, salonName);
         } catch (err) {
-          setError((err as Error).message);
+          setErrors([generalError((err as Error).message)]);
         } finally {
           setBusy(false);
         }
@@ -435,11 +444,7 @@ export function OrderForm({
           {loadError}
         </p>
       )}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormErrorSummary errors={errors} id="order-errors" />
       <div className="row">
         <button type="submit" className="inline" disabled={busy}>
           {busy ? "Saving…" : "Create order"}

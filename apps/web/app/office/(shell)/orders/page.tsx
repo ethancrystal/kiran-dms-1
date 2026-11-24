@@ -2,6 +2,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
 import { ListCapNote } from "@/components/list-cap-note";
+import { Notice } from "@/components/notice";
 import { type CreatedOrder, type OrderCard, OrderForm, orderSummary, requestFrom } from "@/components/order-form";
 import { Timeline } from "@/components/timeline";
 import { rupees } from "@/lib/money";
@@ -191,7 +192,7 @@ export default function Orders() {
       <p className="muted">
         Reps and salons do not place orders: they send requests, and the office makes the order (D-30, D-34).
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
 
       {form.kind === "closed" ? (
         <button

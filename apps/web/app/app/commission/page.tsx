@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Loading } from "@/components/page-state";
 import { type CommissionStatement, karachiToday, monthStart, when } from "@/lib/commission";
 import { percent, rupees } from "@/lib/money";
 import { rpc } from "@/lib/rpc";
@@ -54,11 +55,7 @@ export default function MyCommission() {
           <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} required />
         </label>
       </form>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {error && (
         <p className="error" role="alert">
           {error}
