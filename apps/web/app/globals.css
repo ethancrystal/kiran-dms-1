@@ -13,6 +13,15 @@
   --warning: #b54708;
   --warning-bg: #fffcf5;
   --warning-border: #fedf89;
+  /* Spacing, radius and elevation scale (Phase C, audit F11). */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 1rem;
+  --space-4: 1.5rem;
+  --radius-s: 8px;
+  --radius: 12px;
+  --shadow: 0 1px 2px rgba(29, 26, 25, 0.08), 0 1px 3px rgba(29, 26, 25, 0.06);
+  --shadow-lg: 0 8px 24px rgba(29, 26, 25, 0.18);
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -27,6 +36,8 @@
     --warning: #f79009;
     --warning-bg: #2b1f14;
     --warning-border: #78350f;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 1px 3px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.5);
   }
 }
 * { box-sizing: border-box; }
@@ -36,16 +47,36 @@ body {
   line-height: 1.5;
 }
 main { max-width: 28rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
-h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
+h1 { font-size: 1.5rem; line-height: 1.2; margin: 0 0 var(--space-2); }
 .muted { color: var(--muted); }
-.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 1rem; margin: 1rem 0; }
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: var(--space-3);
+  margin: 1rem 0;
+}
 label { display: block; font-weight: 600; margin: 0.75rem 0 0.25rem; }
 input, textarea { width: 100%; font-size: 1rem; padding: 0.7rem; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--fg); }
 button, .btn {
   display: inline-block; width: 100%; margin-top: 1rem; padding: 0.8rem; font-size: 1rem; font-weight: 600;
-  border: 0; border-radius: 8px; background: var(--accent); color: var(--accent-fg); text-align: center; text-decoration: none; cursor: pointer;
+  border: 0;
+  border-radius: var(--radius-s);
+  background: var(--accent);
+  color: var(--accent-fg);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: var(--shadow);
 }
+button:hover:not(:disabled), .btn:hover:not(:disabled) { filter: brightness(1.06); }
+button:active:not(:disabled), .btn:active:not(:disabled) { transform: translateY(1px); }
 button:disabled { opacity: 0.6; cursor: wait; }
+input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
 button.link { background: none; color: var(--accent); font-weight: 500; padding: 0.4rem; }
 .error { color: var(--danger); }
 .ok { color: var(--ok); }
@@ -71,7 +102,20 @@ dt { color: var(--muted); }
 
 /* Office shell (execution map, slice 1): wider than the rep screens, still plain. */
 .office main { max-width: 64rem; min-width: 0; flex: 1; }
-.topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); background: var(--card); }
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: var(--shadow);
+}
+.page-title { font-weight: 600; color: var(--muted); }
 .topbar strong { flex: 1; }
 .topbar .who { font-size: 0.9rem; }
 .office-body { display: flex; align-items: flex-start; }
