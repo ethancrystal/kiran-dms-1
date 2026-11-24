@@ -161,6 +161,15 @@ describe("Operational completion (Phases 1-3)", () => {
     expect(alerts.some((a) => a.lot_code === lotCode && Number(a.qty) === 15)).toBe(true);
   });
 
+  it("order closure is office-only and validates the idempotency key and reason", async () => {
+    // B-45: the full happy path (delivered, fully paid order -> closed, replay with the same client id)
+    // needs an invoiced order fixture; these are the guards that can be proven without one.
+    expect(await sqlstate(REP_A, "select app.office_close_order($1, $2, 'Synthetic close')", [id(), id()])).toBe(DENIED);
+    expect(await sqlstate(MANAGER, "select app.office_close_order(null, $1, 'Synthetic close')", [id()])).toBe(BAD_INPUT);
+    expect(await sqlstate(MANAGER, "select app.office_close_order($1, $2, 'x')", [id(), id()])).toBe(BAD_INPUT);
+    expect(await sqlstate(MANAGER, "select app.office_close_order($1, $2, 'Synthetic close')", [id(), id()])).toBe(BAD_INPUT); // unknown order
+  });
+
   it("receivable write-off requires owner role and rejects unknown/manager calls", async () => {
     expect(
       await sqlstate(MANAGER, "select app.owner_writeoff_receivable($1, $2, 1000, 'Manager cannot write off')", [id(), id()]),

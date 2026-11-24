@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { use, useCallback, useEffect, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import { Acknowledgement, type AckResult } from "@/components/acknowledgement";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
 import { Notice } from "@/components/notice";
@@ -42,6 +42,7 @@ const RECEIVER_MIN = 2;
 const RECEIVER_MAX = 80;
 const DELIVERABLE = ["confirmed", "partially_delivered"];
 const CANCELLABLE = ["draft", "confirmed"];
+const CLOSEABLE = ["delivered"]; // B-45: app.office_close_order closes a delivered, fully paid order.
 
 // One order for the office (owner or manager at AAL2; D-30, D-32, A-18, ORD-02, ORD-03). Its lines,
 // what is left to deliver and its invoices, as the database holds them. Actions, each the existing
@@ -65,6 +66,9 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reload, setReload] = useState(0);
+  // One client id per close attempt, kept until the database answers so a lost reply replays
+  // instead of creating a second closure (H-08). Cleared on success; reused on a refusal.
+  const closeClient = useRef<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
@@ -276,8 +280,26 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
               }}
             />
           )}
+          {CLOSEABLE.includes(order.status) && (
+            <ConfirmAction
+              label="Close order"
+              confirmLabel="Close this order"
+              reasonLabel="Why close the order (optional)"
+              reasonRequired={false}
+              onConfirm={async (reason) => {
+                if (!closeClient.current) closeClient.current = crypto.randomUUID();
+                const o = await rpc<Order>("office_close_order", {
+                  p_client_id: closeClient.current,
+                  p_order_id: order.id,
+                  p_reason: reason || null,
+                });
+                closeClient.current = null;
+                await done(`Order closed; the order is ${label(o.status)}.`);
+              }}
+            />
+          )}
         </div>
-        {!DELIVERABLE.includes(order.status) && !CANCELLABLE.includes(order.status) && (
+        {!DELIVERABLE.includes(order.status) && !CANCELLABLE.includes(order.status) && !CLOSEABLE.includes(order.status) && (
           <p className="muted">No action: the order is {label(order.status)}.</p>
         )}
       </section>
