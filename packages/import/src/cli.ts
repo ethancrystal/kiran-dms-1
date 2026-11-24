@@ -88,7 +88,7 @@ async function main() {
   if (json) {
     await mkdir(REPORT_DIR, { recursive: true });
     const out = join(REPORT_DIR, `dry-run-${new Date().toISOString().replace(/[:.]/g, "-")}.json`);
-    await writeFile(out, reportJson(report) + "\n", "utf8");
+    await writeFile(out, `${reportJson(report)}\n`, "utf8");
     console.log(`\nJSON report: ${relative(REPO_ROOT, out)} (git-ignored; masked; never commit it)`);
   }
   process.exit(report.clean ? 0 : 1);

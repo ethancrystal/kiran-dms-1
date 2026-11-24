@@ -56,7 +56,7 @@ function position(): Promise<{ lat: number; lng: number } | null> {
 // page shows what it says.
 export function RepDay() {
   const [day, setDay] = useState<Day | null>(null);
-  const [bag, setBag] = useState<BagLine[]>([]);
+  const [_bag, setBag] = useState<BagLine[]>([]);
   const [route, setRoute] = useState<Stop[]>([]);
   const [due, setDue] = useState<Due[]>([]);
   const [areas, setAreas] = useState<AreaRow[]>([]);

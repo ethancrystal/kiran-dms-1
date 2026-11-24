@@ -24,7 +24,7 @@ const MAILPIT = process.env.KIRAN_STACK_MAILPIT_URL ?? "http://127.0.0.1:54324";
 const MAIL_TRIES = 20;
 const MAIL_POLL_MS = 1_000;
 const MAIL_CLOCK_SLACK_MS = 5_000;
-const CODE_LENGTH = 6;
+const _CODE_LENGTH = 6;
 const JOURNEY_TIMEOUT = 180_000;
 
 // RFC 6238 TOTP (SHA-1, 6 digits, 30 s), the authenticator's arithmetic (as office.spec.ts).

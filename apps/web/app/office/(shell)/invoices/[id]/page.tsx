@@ -79,6 +79,9 @@ function Invoice({ id }: { id: string }) {
         <Link href="/office/invoices">Back to invoices</Link>
         {refs && <Link href={`/office/orders/${refs.order_id}`}>Open the order</Link>}
         {refs && <Link href={`/office/salons/${refs.salon_id}`}>Open the salon</Link>}
+        <a className="btn inline" href={`/api/invoices/${id}/pdf`} download>
+          Download PDF
+        </a>
         {sigId && !picture && (
           <button type="button" className="inline" onClick={() => void showSignature()}>
             Show the customer&apos;s signature on this copy

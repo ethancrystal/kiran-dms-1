@@ -22,6 +22,8 @@ const withSerwist = withSerwistInit({
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Webpack must not bundle pdfkit. Its AFM loader then passes a URL into Node's path API and the invoice PDF route fails page-data collection.
+  serverExternalPackages: ["pdfkit"],
   transpilePackages: ["@kiran/shared"],
   // Agent instructions live only in the repo-root AGENTS.md / CLAUDE.md (ACTIVITY.md P0-09);
   // stop `next dev` from writing its own apps/web/AGENTS.md (L-0035 Q4).

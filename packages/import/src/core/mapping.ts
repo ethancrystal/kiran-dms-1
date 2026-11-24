@@ -108,7 +108,7 @@ export function resolveMapping(headers: string[], explicit: Record<string, strin
         const hit = [...byKey.entries()].find(([k, h]) => !used.has(h) && (
           pass === "exact" ? k === alias
           : pass === "phone" ? isPhoneHeader(h)
-          : k.startsWith(alias + " ") && (field === "phone" || !isPhoneHeader(h))));
+          : k.startsWith(`${alias} `) && (field === "phone" || !isPhoneHeader(h))));
         if (hit) { mapping[field] = hit[1]; matchedBy[field] = pass; used.add(hit[1]); break; }
       }
     }
