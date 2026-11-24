@@ -116,6 +116,24 @@ dt { color: var(--muted); }
   box-shadow: var(--shadow);
 }
 .page-title { font-weight: 600; color: var(--muted); }
+
+.surface-header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0.6rem 1rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  box-shadow: var(--shadow);
+}
+.surface-header strong { color: var(--accent); }
+
 .topbar strong { flex: 1; }
 .topbar .who { font-size: 0.9rem; }
 .office-body { display: flex; align-items: flex-start; }
