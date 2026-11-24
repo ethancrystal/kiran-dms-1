@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { InvoiceSheet } from "@/components/invoice-sheet";
+import { Loading } from "@/components/page-state";
 import { useRpcRead } from "@/components/use-rpc-read";
 import { type InvoiceDocument, isUuid, type ReceiptRow } from "@/lib/documents";
 import { rupees } from "@/lib/money";
@@ -49,12 +50,7 @@ function Invoice({ id }: { id: string }) {
     void load();
   }, [id]);
 
-  if (read.loading)
-    return (
-      <p className="muted" aria-busy="true">
-        Loading…
-      </p>
-    );
+  if (read.loading) return <Loading />;
   if (read.error)
     return (
       <p className="error" role="alert">

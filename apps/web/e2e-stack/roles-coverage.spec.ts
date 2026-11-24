@@ -508,7 +508,10 @@ test("rep field operations, phone reveal audit and salon portal edits", async ({
     .first();
   await expect(pendingRow).toBeVisible();
   await pendingRow.getByRole("button", { name: "Approve" }).click();
-  await office.getByRole("button", { name: "Approve" }).last().click();
+  // Confirm inside this row. The page lists every pending phone, newest first, so a page-level
+  // last() Approve is an older phone's button and never submits this one. Same shape as
+  // office.spec.ts "owner approves a rep's phone".
+  await pendingRow.getByRole("button", { name: "Approve" }).click();
   await expect(office.getByText(`Approved ${seed.people.journeyRep.name}'s phone.`)).toBeVisible();
 
   await repPage.goto("/app/day");

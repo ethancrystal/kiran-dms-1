@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Notice } from "@/components/notice";
 import { karachiToday } from "@/lib/commission";
 import { mySession, rpc } from "@/lib/rpc";
 import { label, type Salon, salonPage } from "@/lib/salons";
@@ -12,6 +13,8 @@ type Stop = {
   area_name: string;
   stage: string;
   reason: string;
+  lat: number | null;
+  lng: number | null;
   next_due_on: string | null;
   visited: boolean;
   last_outcome: string | null;
@@ -30,6 +33,77 @@ type Mine = { id: string; name: string | null; area_name: string };
 // app.my_salons returns at most 50 rows a page.
 const SALON_PAGE = 50;
 const nameOf = (name: string | null) => name ?? "Unnamed salon";
+
+function RouteMap({ stops }: { stops: Stop[] }) {
+  const pinned = stops.filter((s) => typeof s.lat === "number" && typeof s.lng === "number");
+  if (pinned.length === 0) {
+    return (
+      <section className="card" aria-labelledby="route-map-h">
+        <h2 id="route-map-h">Route Map</h2>
+        <p className="muted">No GPS pins recorded on today&apos;s stops yet. Pins captured during rep visits appear here.</p>
+      </section>
+    );
+  }
+
+  const lats = pinned.map((s) => s.lat as number);
+  const lngs = pinned.map((s) => s.lng as number);
+  const minLat = Math.min(...lats);
+  const maxLat = Math.max(...lats);
+  const minLng = Math.min(...lngs);
+  const maxLng = Math.max(...lngs);
+  const latSpan = Math.max(0.005, maxLat - minLat);
+  const lngSpan = Math.max(0.005, maxLng - minLng);
+
+  const project = (lat: number, lng: number) => ({
+    x: 40 + ((lng - minLng) / lngSpan) * 520,
+    y: 260 - ((lat - minLat) / latSpan) * 220,
+  });
+
+  const orderedPoints = pinned.map((s) => project(s.lat as number, s.lng as number));
+  const polylinePoints = orderedPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
+
+  return (
+    <section className="card" aria-labelledby="route-map-h">
+      <h2 id="route-map-h">
+        Route Map ({pinned.length} of {stops.length} pinned)
+      </h2>
+      <p className="muted">Daily sequence connecting recorded salon visit pins.</p>
+      <svg className="route-map-svg" viewBox="0 0 600 300" role="img" aria-label="Daily stop sequence map">
+        {orderedPoints.length > 1 && (
+          <polyline fill="none" stroke="var(--accent)" strokeWidth="2.5" strokeDasharray="6 4" points={polylinePoints} />
+        )}
+        {pinned.map((s, idx) => {
+          const { x, y } = project(s.lat as number, s.lng as number);
+          const stopNum = s.sequence || idx + 1;
+          return (
+            <g key={s.stop_id}>
+              <title>{`${stopNum}. ${nameOf(s.salon_name)}`}</title>
+              <circle
+                cx={x}
+                cy={y}
+                r={14}
+                fill={s.visited ? "var(--ok, #067647)" : "var(--accent)"}
+                stroke="var(--card)"
+                strokeWidth="2"
+              />
+              <text
+                x={x}
+                y={y + 4}
+                fill="#fff"
+                fontSize="11"
+                fontWeight="700"
+                textAnchor="middle"
+                fontFamily="var(--font-mono), monospace"
+              >
+                {stopNum}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </section>
+  );
+}
 
 // My route (rep, approved phone; PIP-03, doc 08 section 2; 360 px first). The rep's stops for a day in
 // order (app.my_route: own route and salons the rep holds under R4, nothing else), a new order
@@ -134,7 +208,7 @@ export default function MyRoute() {
         value={day}
         onChange={(e) => e.target.value && setDay(e.target.value)}
       />
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -152,6 +226,7 @@ export default function MyRoute() {
       )}
       {!loading && !denied && (
         <>
+          <RouteMap stops={route} />
           <section aria-labelledby="my-stops-h">
             <h2 id="my-stops-h">Stops ({route.length})</h2>
             {route.length === 0 ? (

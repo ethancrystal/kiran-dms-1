@@ -3,6 +3,7 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { Acknowledgement, type AckResult } from "@/components/acknowledgement";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { OrderSteps } from "@/components/order-steps";
 import { Timeline } from "@/components/timeline";
 import { rupees } from "@/lib/money";
@@ -139,7 +140,7 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
           <Link href={`/office/orders/${id}/invoice`}>Prepare the invoice</Link>
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {error && (
         <p className="error" role="alert">
           {error}

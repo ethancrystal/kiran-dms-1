@@ -1,6 +1,8 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Loading } from "@/components/page-state";
+import { PageTitle } from "@/components/page-title";
 import { RepSignOut } from "@/components/rep-sign-out";
 import { heldSession } from "@/lib/outbox";
 import { type Asked, checkAccount, type Gate, readGateMemory, writeGateMemory } from "@/lib/outbox/gate";
@@ -62,17 +64,23 @@ export default function RepPages({ children }: { children: React.ReactNode }) {
     };
   }, [open, path]);
 
-  if (open || gate.kind === "ok") return <>{children}</>;
+  if (open || gate.kind === "ok")
+    return (
+      <>
+        <PageTitle />
+        {children}
+      </>
+    );
   if (gate.kind === "checking")
     return (
       <main>
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
+        <PageTitle />
+        <Loading />
       </main>
     );
   return (
     <main>
+      <PageTitle />
       <p>
         <a href="/app">← Today</a>
       </p>

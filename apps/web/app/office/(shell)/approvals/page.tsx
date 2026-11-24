@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import type { Approval, RefusedApproval } from "@/lib/approvals";
 import { rupees } from "@/lib/money";
 import { mySession, type Role, rpc } from "@/lib/rpc";
@@ -131,7 +132,7 @@ export default function Approvals() {
         Requests that need a second office user: discounts below list price and stock adjustments. Nobody decides their own
         request; some need the owner.
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       <ListState loading={loading} error={error} empty={pending.length === 0} emptyText="Nothing is waiting for a decision." />
       {!loading && !error && pending.length > 0 && (
         <ul className="plain">

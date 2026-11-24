@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { rupees, toPaisa } from "@/lib/money";
 import { IMAGE_ACCEPT, signedImageUrls, uploadProductImage } from "@/lib/product-images";
 import { db, mySession, rows, rpc, type Session } from "@/lib/rpc";
@@ -123,7 +124,7 @@ export default function Products() {
       <p className="muted">
         Adding many products at once? <Link href="/office/products/upload">Upload a sheet</Link> (CSV).
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {!loading && !error && <ProductGroups groups={groups} isOwner={me?.role === "owner"} onDone={done} />}
       <AddProduct groups={groups.filter((g) => g.active)} onDone={done} />
       {!loading && !error && <ShopCategories products={products} shop={shop} shopError={shopError} onDone={done} />}

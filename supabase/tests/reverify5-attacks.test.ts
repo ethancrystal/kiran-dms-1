@@ -135,13 +135,14 @@ function probe(scenario: string, opts: { store?: Record<string, string>; visible
       transpile(${JSON.stringify(join(WEB, "lib", "supabase", "browser.ts"))},
         [['"@/lib/env"', ${JSON.stringify(url(join(dir, "env.mjs")))}], ['"@supabase/ssr"', ${JSON.stringify(url(SSR))}]],
         ${JSON.stringify(join(dir, "browser.mjs"))});
+      transpile(${JSON.stringify(join(WEB, "components", "page-state.tsx"))}, [], ${JSON.stringify(join(dir, "page-state.mjs"))}, true);
       const browserUrl = ${url(join(dir, "browser.mjs"))};
       globalThis.browserUrl = browserUrl;
       let pageN = 0;
       globalThis.loadPage = async (bUrl = browserUrl) => {
         const f = ${JSON.stringify(join(dir, "page"))} + (++pageN) + ".mjs";
         transpile(${JSON.stringify(join(WEB, "app", "app", "page.tsx"))},
-          [['"@/lib/supabase/browser"', JSON.stringify(bUrl)], ['"react"', ${JSON.stringify(url(join(dir, "react.mjs")))}], ['import { RepMonth } from "@/components/rep-month";', "const RepMonth = () => null;"], ['import { RepSignOut } from "@/components/rep-sign-out";', "const RepSignOut = () => null;"]], f, true);
+          [['"@/lib/supabase/browser"', JSON.stringify(bUrl)], ['"react"', ${JSON.stringify(url(join(dir, "react.mjs")))}], ['import { RepMonth } from "@/components/rep-month";', "const RepMonth = () => null;"], ['import { RepSignOut } from "@/components/rep-sign-out";', "const RepSignOut = () => null;"], ['"@/components/page-state"', ${JSON.stringify(url(join(dir, "page-state.mjs")))}]], f, true);
         return (await import(new URL("file:///" + f.replace(/\\\\/g, "/").replace(/^\\/+/, "")).href)).default;
       };
       globalThis.runPage = async (Page, runs, waitMs = 10000) => {

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { db, rows, rpc } from "@/lib/rpc";
 import { label, SALON_TYPES } from "@/lib/salons";
 import { when } from "@/lib/time";
@@ -85,7 +86,7 @@ export default function People() {
         Invite reps and salons here. The owner adds managers and offboards people on Team. A person&apos;s role cannot be changed
         in the app.
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       <InviteForm onInvited={load} />
 
       <section aria-labelledby="inv-h">

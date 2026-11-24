@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { MonthPicker } from "@/components/month-picker";
+import { Loading } from "@/components/page-state";
 import { useRpcRead } from "@/components/use-rpc-read";
 import { rupees } from "@/lib/money";
 import { type RepMonthRow, thisMonth } from "@/lib/overview";
@@ -26,11 +27,7 @@ export default function RepPerformance() {
         month the delivery is approved. To pay a rep, use the <Link href="/office/commission">commission page</Link>.
       </p>
       <MonthPicker month={month} onChange={setMonth} />
-      {read.loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {read.loading && <Loading />}
       {!read.loading && read.error && (
         <p className="error" role="alert">
           {read.error}

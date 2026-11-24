@@ -2,6 +2,8 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { InvoiceSheet } from "@/components/invoice-sheet";
+import { Notice } from "@/components/notice";
+import { Loading } from "@/components/page-state";
 import { SubmissionSignature } from "@/components/submission-signature";
 import { type InvoiceDocument, isUuid } from "@/lib/documents";
 import { rpc } from "@/lib/rpc";
@@ -110,17 +112,13 @@ function ComposerFor({ orderId }: { orderId: string }) {
         This is a draft. It is not an invoice and has no number. You can change the words the customer reads. The quantities,
         prices and discounts come from the order and the approval and cannot be changed here.
       </p>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {doc && live && (
         <>
           <section className="card no-print" aria-labelledby="sign-h">

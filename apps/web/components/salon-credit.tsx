@@ -1,6 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
+import { Loading } from "@/components/page-state";
 import { rupees, rupeesInput, toPaisa } from "@/lib/money";
 import { when } from "@/lib/overview";
 import { db, mySession, type Role, rows, rpc } from "@/lib/rpc";
@@ -107,17 +109,13 @@ export function SalonCredit({ salonId, stageBlocked }: { salonId: string; stageB
   return (
     <section className="card" aria-labelledby="credit-h">
       <h2 id="credit-h">Credit</h2>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {status && (
         <dl className="facts" data-testid="credit-status">
           <dt>Plan allowed</dt>

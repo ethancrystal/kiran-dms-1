@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Loading } from "@/components/page-state";
 import { label, type Salon, salonPage } from "@/lib/salons";
 
 // The rep's salons (execution map slice 3; SAL-01, SAL-02, MAP-12): own territories only, 50 at a
@@ -68,11 +69,7 @@ export default function Salons() {
           </li>
         ))}
       </ul>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {more && !loading && (
         <button type="button" className="inline" onClick={() => void load(salons[salons.length - 1])}>
           Show more

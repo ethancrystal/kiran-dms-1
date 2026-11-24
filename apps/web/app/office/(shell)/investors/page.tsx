@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ListState } from "@/components/confirm-action";
 import { InvestorMonth } from "@/components/investor-month";
+import { Notice } from "@/components/notice";
 import { type InvestorRow, LEDGER_NOTE } from "@/lib/investors";
 import { rupees } from "@/lib/money";
 import { rpc } from "@/lib/rpc";
@@ -40,7 +41,7 @@ export default function Investors() {
       <p className="muted" data-testid="ledger-note">
         {LEDGER_NOTE}
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {totals && (
         <section className="card" aria-labelledby="totals-h">
           <h2 id="totals-h">All investors</h2>

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ListCapNote } from "@/components/list-cap-note";
+import { Loading } from "@/components/page-state";
 import { rupees } from "@/lib/money";
 import { PLAN_TEXT, REP_HOLD_TEXT, STATUS_TEXT } from "@/lib/overview";
 import { rpc } from "@/lib/rpc";
@@ -69,11 +70,7 @@ export default function TerritoryOrders() {
         Orders are made by the office, often from your order cards. To ask for one, save New Order Details on the salon&apos;s
         page.
       </p>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {error && (
         <p className="error" role="alert">
           {error}

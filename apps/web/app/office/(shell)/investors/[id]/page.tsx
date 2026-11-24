@@ -3,6 +3,8 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
 import { InvestorMonth } from "@/components/investor-month";
+import { Notice } from "@/components/notice";
+import { Loading } from "@/components/page-state";
 import {
   type InvestmentRow,
   type InvestorRow,
@@ -69,12 +71,7 @@ export default function InvestorPage({ params }: { params: Promise<{ id: string 
     await load();
   };
 
-  if (loading)
-    return (
-      <p className="muted" aria-busy="true">
-        Loading…
-      </p>
-    );
+  if (loading) return <Loading />;
   if (!investor)
     return (
       <>
@@ -102,7 +99,7 @@ export default function InvestorPage({ params }: { params: Promise<{ id: string 
         {investor.note && <> · {investor.note}</>}
       </p>
       <p className="muted">{LEDGER_NOTE}</p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {error && (
         <p className="error" role="alert">
           {error}

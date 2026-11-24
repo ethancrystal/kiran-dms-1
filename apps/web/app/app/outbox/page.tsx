@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Loading } from "@/components/page-state";
 import { discardItem, listItems, retryItem, subscribe, sync, syncHistory, syncState } from "@/lib/outbox";
 import type { AttemptResult, OutboxItem, SyncAttempt } from "@/lib/outbox/types";
 import { when } from "@/lib/time";
@@ -75,11 +76,7 @@ export default function OutboxPage() {
         <a href="/app">← Today</a>
       </p>
       <h1>Waiting to send</h1>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {error && (
         <p className="error" role="alert">
           {error}

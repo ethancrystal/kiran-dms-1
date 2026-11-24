@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { ReminderLog } from "@/components/reminder-log";
 import { rupees, rupeesInput, toPaisa } from "@/lib/money";
 import { when } from "@/lib/overview";
@@ -151,7 +152,7 @@ export default function Settings() {
           Only the owner changes settings.
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {!loading && role === "owner" && (
         <>
           <p className="muted">Each change needs a reason and is kept in the audit log.</p>

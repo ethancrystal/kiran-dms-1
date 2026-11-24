@@ -349,10 +349,11 @@ describe("the rep order path is closed (D-30)", () => {
     expect(await failureOf(who, sql)).toEqual({ code: DENIED, message: REP_PATH_CLOSED });
   });
 
-  it("anon is refused 42501 before the function body runs (no EXECUTE, so not the D-30 message)", async () => {
-    // D-52 grants anon USAGE on schema app so the two catalogue reads resolve. EXECUTE on
-    // create_order stays revoked, so Postgres stops before the function body and the D-30 text.
-    expect(await failureOf("anon", repPath())).toEqual({ code: DENIED, message: "permission denied for function create_order" });
+  it("anon is refused 42501 before the function body runs (no USAGE on schema app, so not the D-30 message)", async () => {
+    // 20261122010000 moved the two public catalogue reads to schema storefront and revoked anon's USAGE
+    // on schema app, so Postgres stops at the schema before the function or its body and the D-30 text.
+    // The catalogue reads stay reachable through storefront (D-52).
+    expect(await failureOf("anon", repPath())).toEqual({ code: DENIED, message: "permission denied for schema app" });
   });
 
   // The call is caught inside a block (a savepoint) that swallows only the D-30 refusal and re-raises
