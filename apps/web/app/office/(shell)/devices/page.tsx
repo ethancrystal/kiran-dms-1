@@ -29,6 +29,7 @@ export default function Devices() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const { notify } = useNotice();
+  const [notice, setNotice] = useState<string | null>(null);
   const [showRevoked, setShowRevoked] = useState(false);
 
   const load = useCallback(async () => {
@@ -59,7 +60,11 @@ export default function Devices() {
   const act = async (fn: "approve_device" | "revoke_device", d: Device, reason: string) => {
     await rpc(fn, { p_device_id: d.id, p_reason: reason });
     const who = people[d.user_id]?.full_name ?? "this person";
-    notify(fn === "approve_device" ? `Approved ${who}'s phone.` : `Revoked ${who}'s phone.`);
+    const message = fn === "approve_device" ? `Approved ${who}'s phone.` : `Revoked ${who}'s phone.`;
+    // Keep the inline result as well as the notice: a reload must not erase what just happened,
+    // and the inline output is what the screen reader announces after the action.
+    setNotice(message);
+    notify(message);
     await load();
   };
 
@@ -71,6 +76,11 @@ export default function Devices() {
   return (
     <>
       <h1>Devices</h1>
+      {notice && (
+        <output className="ok" data-testid="device-notice">
+          {notice}
+        </output>
+      )}
       <p className="muted">
         A phone can take orders or payments only after you approve it. Approving a new phone retires the person&apos;s previous
         one.
