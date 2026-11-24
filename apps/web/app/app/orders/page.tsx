@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ListCapNote } from "@/components/list-cap-note";
+import { Loading } from "@/components/page-state";
 import { rupees } from "@/lib/money";
 import { PLAN_TEXT, REP_HOLD_TEXT, STATUS_TEXT } from "@/lib/overview";
 import { rpc } from "@/lib/rpc";
@@ -24,37 +25,26 @@ type Order = {
   hold_discount: string | null;
   cancel_reason: string | null;
 };
-type Submission = { order_id: string; status: string };
-
-// An order the rep may hand over: confirmed, or partly delivered (ORD-03).
-const DELIVERABLE = ["confirmed", "partially_delivered"];
-
 // The orders of the salons in the rep's territories (D-30): app.my_territory_orders, newest 50 (the rep's
 // own open assigned orders first, P1-30 REP-03), with the reason an order is held or cancelled (FLOW-18),
 // read-only. Reps do not create orders; there is no control for it here, and the database refuses the
 // old rep path (app.create_order) for everyone. A rep reads only its own profile, so another rep's
-// name is not shown. An order assigned to the rep links to its Deliver page (D-32: the delivery is a
-// submission the office approves); while one waits for the office the row says so instead.
+// name is not shown. MJ 2026-11-20 (ruling 1): the rep does not deliver, so no row links to a Deliver
+// page (it is retired behind a redirect, P1-47, slice C3); the list stays read-only territory information.
 export default function TerritoryOrders() {
   const [list, setList] = useState<Order[]>([]);
   const [me, setMe] = useState<string | null>(null);
-  const [waiting, setWaiting] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [o, u, s] = await Promise.all([
-        rpc<Order[]>("my_territory_orders"),
-        supabaseBrowser().auth.getUser(),
-        rpc<Submission[]>("my_submissions"),
-      ]);
+      const [o, u] = await Promise.all([rpc<Order[]>("my_territory_orders"), supabaseBrowser().auth.getUser()]);
       // Without the rep's own id the page cannot tell "Assigned to you" from another rep: show the error.
       if (u.error || !u.data.user) throw new Error("Could not read your sign-in. Reload the page or sign in again.");
       setList(o ?? []);
       setMe(u.data.user.id);
-      setWaiting(new Set((s ?? []).filter((x) => x.status === "pending").map((x) => x.order_id)));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -80,11 +70,7 @@ export default function TerritoryOrders() {
         Orders are made by the office, often from your order cards. To ask for one, save New Order Details on the salon&apos;s
         page.
       </p>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -119,16 +105,6 @@ export default function TerritoryOrders() {
               <span className="muted">
                 {deliverer(o)} · {when(o.created_at)}
               </span>
-              {o.assigned_rep_id === me && DELIVERABLE.includes(o.status) && (
-                <>
-                  <br />
-                  {waiting.has(o.order_id) ? (
-                    <span className="muted">Waiting for approval</span>
-                  ) : (
-                    <a href={`/app/orders/${o.order_id}/deliver`}>Deliver this order</a>
-                  )}
-                </>
-              )}
             </li>
           ))}
         </ul>

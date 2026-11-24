@@ -2,6 +2,8 @@
 import { useRouter } from "next/navigation";
 import { use, useCallback, useEffect, useState } from "react";
 import { EmailCode } from "@/components/email-code";
+import { useNotice } from "@/components/notice";
+import { Loading } from "@/components/page-state";
 import { rpc } from "@/lib/rpc";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { when } from "@/lib/time";
@@ -38,6 +40,7 @@ export default function Invite({ params }: { params: Promise<{ token: string }> 
   const { token } = use(params);
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
+  const { notify } = useNotice();
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
@@ -64,11 +67,7 @@ export default function Invite({ params }: { params: Promise<{ token: string }> 
   return (
     <main>
       <h1>Your Kiran invitation</h1>
-      {state.kind === "loading" && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {state.kind === "loading" && <Loading />}
       {state.kind === "error" && (
         <p className="error" role="alert">
           {state.message}
@@ -91,7 +90,14 @@ export default function Invite({ params }: { params: Promise<{ token: string }> 
         </div>
       )}
       {state.kind === "ready" && (
-        <Details preview={state.preview} token={token} onAccepted={(kind) => router.replace(HOME[kind])} />
+        <Details
+          preview={state.preview}
+          token={token}
+          onAccepted={(kind) => {
+            notify("Invitation accepted.", { persist: true });
+            router.replace(HOME[kind]);
+          }}
+        />
       )}
     </main>
   );

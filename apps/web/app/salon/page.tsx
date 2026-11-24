@@ -1,9 +1,14 @@
 "use client";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
+import { FormErrorSummary } from "@/components/form-error-summary";
+import { Notice } from "@/components/notice";
 import { SalonSteps } from "@/components/order-steps";
+import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, picksPayload } from "@/components/request-lines";
 import { SalonInvoices } from "@/components/salon-invoices";
+import { basketErrors, type FieldError, generalError } from "@/lib/form-validation";
 import { rupees } from "@/lib/money";
 import { SALON_WAITING_TEXT } from "@/lib/overview";
 import { signedImageUrls } from "@/lib/product-images";
@@ -29,6 +34,8 @@ type Item = {
   own_price: boolean;
   /** INV-12 (MJ ruling 3): availability only; the database never sends the salon a unit count. */
   in_stock: boolean;
+  /** Qualitative low-stock indicator: true when stock is positive but at or below reorder threshold. Unit counts are never exposed to salons. */
+  is_low_stock?: boolean;
 };
 type RequestLine = {
   line_no: number;
@@ -127,6 +134,7 @@ const itemText = (i: Item) => `${i.code} · ${i.product_name} ${i.variant} · ${
 // database's: the salon's own price, else the list price. A request may be edited or cancelled until
 // the office acts on it; then the database refuses and the page says why.
 export default function SalonHome() {
+  const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [pictures, setPictures] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -163,17 +171,14 @@ export default function SalonHome() {
   const done = async (message: string) => {
     setNotice(message);
     await load();
+    router.refresh();
   };
 
   return (
     <main>
       <h1>Your salon account</h1>
-      {notice && <output className="ok">{notice}</output>}
-      {state.kind === "loading" && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {notice && <Notice>{notice}</Notice>}
+      {state.kind === "loading" && <Loading />}
       {state.kind === "error" && (
         <p className="error" role="alert">
           {state.message}
@@ -294,21 +299,25 @@ function Shop({
   const [adding, setAdding] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldError[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
   // One key per attempt: a retry after a lost answer is the same request (H-08).
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
+  const [filter, setFilter] = useState<"all" | "low_stock">("all");
   const item = (skuId: string) => catalogue.find((i) => i.sku_id === skuId);
   const estimate = basket.reduce((sum, b) => sum + Number(item(b.skuId)?.price_paisa ?? 0) * Number(b.qty || 0), 0);
+  const lowStockCount = catalogue.filter((i) => i.in_stock && Boolean(i.is_low_stock)).length;
+  const displayed = filter === "low_stock" ? catalogue.filter((i) => i.in_stock && Boolean(i.is_low_stock)) : catalogue;
 
   const add = (i: Item) => {
     const qty = adding[i.sku_id] ?? "1";
-    setError(null);
+    setErrors([]);
     if (!i.in_stock) {
-      setError(`${i.code} is not available right now.`);
+      setErrors([generalError(`${i.code} is not available right now.`)]);
       return;
     }
     if (!Number.isInteger(Number(qty)) || Number(qty) < 1 || Number(qty) > QTY_MAX) {
-      setError(`Enter a whole quantity from 1 to ${QTY_MAX}.`);
+      setErrors([generalError(`Enter a whole quantity from 1 to ${QTY_MAX}.`)]);
       return;
     }
     setBasket((all) =>
@@ -321,57 +330,108 @@ function Shop({
   return (
     <>
       <section className="card" aria-labelledby="catalogue-h">
-        <h2 id="catalogue-h">Products</h2>
+        <div className="row spread">
+          <h2 id="catalogue-h">Products</h2>
+          {lowStockCount > 0 && (
+            <span className="badge warning" title={`${lowStockCount} items have limited stock`}>
+              {lowStockCount} low stock
+            </span>
+          )}
+        </div>
         <p className="muted">Prices are your prices, set by the office. The office confirms every order.</p>
-        {catalogue.length === 0 && <p className="muted">No products are listed yet.</p>}
+
+        {lowStockCount > 0 && (
+          <div className="row" style={{ margin: "0.5rem 0 1rem", gap: "0.5rem" }}>
+            <button
+              type="button"
+              className={filter === "all" ? "inline btn" : "inline link"}
+              style={{ width: "auto" }}
+              onClick={() => setFilter("all")}
+            >
+              All products ({catalogue.length})
+            </button>
+            <button
+              type="button"
+              className={filter === "low_stock" ? "inline btn" : "inline link"}
+              style={filter === "low_stock" ? { width: "auto", background: "var(--warning)", color: "#fff" } : { width: "auto" }}
+              onClick={() => setFilter("low_stock")}
+              data-testid="filter-low-stock"
+            >
+              Low stock only ({lowStockCount})
+            </button>
+          </div>
+        )}
+
+        {displayed.length === 0 && <p className="muted">No products match the selected view.</p>}
         <ul className="plain">
-          {catalogue.map((i) => (
-            <li key={i.sku_id} data-testid="catalogue-item">
-              {i.image_path && pictures[i.image_path] && (
-                <img className="thumb small" src={pictures[i.image_path]} alt={i.product_name} />
-              )}
-              <strong>
-                {i.brand_label} {i.product_name}
-              </strong>{" "}
-              {i.variant} <span className="muted">({i.code})</span>
-              <br />
-              <span data-testid={`price-${i.code}`}>{rupees(Number(i.price_paisa))}</span>
-              {i.own_price && <span className="badge">Your price</span>}
-              <span className={i.in_stock ? "badge" : "badge muted"} data-testid={`stock-${i.code}`}>
-                {i.in_stock ? "In stock" : "Not available"}
-              </span>
-              {i.description && <p className="muted">{i.description}</p>}
-              {canOrder && basket.length < MAX_LINES && (
-                <div className="inline-form">
-                  <label htmlFor={`add-${i.sku_id}`}>Quantity of {i.code} to add</label>
-                  <input
-                    id={`add-${i.sku_id}`}
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={QTY_MAX}
-                    step={1}
-                    value={adding[i.sku_id] ?? "1"}
-                    disabled={!i.in_stock}
-                    onChange={(e) => setAdding((all) => ({ ...all, [i.sku_id]: e.target.value }))}
-                  />
-                  <button type="button" className="inline" disabled={!i.in_stock} onClick={() => add(i)}>
-                    Add {i.code} to the basket
-                  </button>
-                </div>
-              )}
-            </li>
-          ))}
+          {displayed.map((i) => {
+            const isLow = Boolean(i.in_stock && i.is_low_stock);
+            return (
+              <li
+                key={i.sku_id}
+                className={isLow ? "catalogue-item-low-stock" : ""}
+                data-testid="catalogue-item"
+                data-low-stock={isLow ? "true" : undefined}
+              >
+                {i.image_path && pictures[i.image_path] && (
+                  <img className="thumb small" src={pictures[i.image_path]} alt={i.product_name} />
+                )}
+                <strong>
+                  {i.brand_label} {i.product_name}
+                </strong>{" "}
+                {i.variant} <span className="muted">({i.code})</span>
+                <br />
+                <span data-testid={`price-${i.code}`}>{rupees(Number(i.price_paisa))}</span>
+                {i.own_price && <span className="badge">Your price</span>}
+                <span className={i.in_stock ? "badge" : "badge muted"} data-testid={`stock-${i.code}`}>
+                  {i.in_stock ? "In stock" : "Not available"}
+                </span>
+                {isLow && (
+                  <span className="badge warning" data-testid={`low-stock-${i.code}`} style={{ marginLeft: "0.35rem" }}>
+                    Low stock
+                  </span>
+                )}
+                {isLow && <span className="low-stock-callout">· Limited stock at warehouse</span>}
+                {i.description && <p className="muted">{i.description}</p>}
+                {canOrder && basket.length < MAX_LINES && (
+                  <div className="inline-form">
+                    <label htmlFor={`add-${i.sku_id}`}>Quantity of {i.code} to add</label>
+                    <input
+                      id={`add-${i.sku_id}`}
+                      type="number"
+                      inputMode="numeric"
+                      min={1}
+                      max={QTY_MAX}
+                      step={1}
+                      value={adding[i.sku_id] ?? "1"}
+                      disabled={!i.in_stock}
+                      onChange={(e) => setAdding((all) => ({ ...all, [i.sku_id]: e.target.value }))}
+                    />
+                    <button type="button" className="inline" disabled={!i.in_stock} onClick={() => add(i)}>
+                      Add {i.code} to the basket
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </section>
 
       <form
+        ref={formRef}
         className="card"
         aria-labelledby="basket-h"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
-          setError(null);
+          const problems = basketErrors(basket);
+          if (basket.length === 0) problems.unshift(generalError("Add at least one product to the basket."));
+          setErrors(problems);
+          if (problems.length > 0) {
+            setBusy(false);
+            return;
+          }
           try {
             const lines = picksPayload(basket.map((b) => newPick(b.skuId, b.qty)));
             if (!lines) throw new Error("Add at least one product to the basket.");
@@ -381,7 +441,7 @@ function Shop({
             setClientId(crypto.randomUUID());
             await onSent();
           } catch (err) {
-            setError((err as Error).message);
+            setErrors([generalError((err as Error).message)]);
           } finally {
             setBusy(false);
           }
@@ -423,11 +483,7 @@ function Shop({
         )}
         <label htmlFor="basket-note">A note for the office (optional)</label>
         <textarea id="basket-note" rows={NOTE_ROWS} value={note} onChange={(e) => setNote(e.target.value)} maxLength={NOTE_MAX} />
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormErrorSummary errors={errors} id="basket-errors" />
         <button type="submit" disabled={busy || !canOrder || basket.length === 0}>
           {busy ? "Sending…" : "Send request"}
         </button>

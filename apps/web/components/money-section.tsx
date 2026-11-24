@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { Loading } from "@/components/page-state";
 import { rupees, toPaisa } from "@/lib/money";
 import { rpc } from "@/lib/rpc";
 import { position } from "@/lib/salons";
@@ -101,11 +102,7 @@ export function MoneySection({
   return (
     <section className="card" aria-labelledby="money-h">
       <h2 id="money-h">Account</h2>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {error && (
         <p className="error" role="alert">
           {error}

@@ -23,14 +23,10 @@ export async function rpc<T = unknown>(fn: string, args: Record<string, unknown>
   return data as T;
 }
 
-/**
- * Calls a vault_api function (P1-05). The vault is read no other way: the schema has no grant for any
- * application role, and each function checks the vault grant and AAL2 before it answers (doc 07 §2).
- * The database's refusal is shown as it comes, never replaced with an empty list.
- */
-export async function vaultRpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await supabaseBrowser().schema("vault_api").rpc(fn, args);
-  if (error) throw new Error(messageOf(error, "The vault refused this request."));
+/** Calls a storefront.* function (B-62: the anonymous catalogue reads live in their own schema). */
+export async function storefrontRpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabaseBrowser().schema("storefront").rpc(fn, args);
+  if (error) throw new Error(messageOf(error, "Could not load the shop catalogue."));
   return data as T;
 }
 

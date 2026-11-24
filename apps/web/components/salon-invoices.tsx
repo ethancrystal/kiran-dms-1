@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Loading } from "@/components/page-state";
 import { fullDay } from "@/lib/documents";
 import { rupees } from "@/lib/money";
 import { rpc } from "@/lib/rpc";
@@ -37,11 +38,7 @@ export function SalonInvoices() {
           {error}
         </p>
       )}
-      {!list && !error && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {!list && !error && <Loading />}
       {list && list.length === 0 && <p className="muted">You have no invoices yet. One is issued when a delivery is approved.</p>}
       {list && list.length > 0 && (
         <table>

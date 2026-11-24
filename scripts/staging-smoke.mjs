@@ -61,7 +61,7 @@ for (const [name, run, ok] of checks) {
   try { r = await run(); } catch (e) { r = { status: "ERR", code: null, message: String(e.message ?? e) }; }
   const pass = r.status !== "ERR" && ok(r);
   if (!pass) failed++;
-  console.log(`${pass ? "PASS" : "FAIL"}  ${name}  [${r.status}${r.code ? " " + r.code : ""}${r.message ? ": " + r.message.slice(0, 90) : ""}]`);
+  console.log(`${pass ? "PASS" : "FAIL"}  ${name}  [${r.status}${r.code ? ` ${r.code}` : ""}${r.message ? `: ${r.message.slice(0, 90)}` : ""}]`);
 }
 console.log(failed ? `\n${failed} check(s) failed.` : "\nAll checks passed.");
 process.exit(failed ? 1 : 0);

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { MonthPicker } from "@/components/month-picker";
+import { Loading } from "@/components/page-state";
 import type { CommissionStatement } from "@/lib/commission";
 import { rupees } from "@/lib/money";
 import { type MyMonthOrders, thisMonth } from "@/lib/overview";
@@ -46,11 +47,7 @@ export function RepMonth() {
     <section className="card rep-month" aria-labelledby="rep-month-h" data-testid="rep-month">
       <h2 id="rep-month-h">My month</h2>
       <MonthPicker month={month} onChange={setMonth} />
-      {state.loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {state.loading && <Loading />}
       {!state.loading && state.error && (
         <p className="error" role="alert">
           {state.error}

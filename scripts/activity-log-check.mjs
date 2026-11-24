@@ -89,8 +89,8 @@ const SECRET_PATTERNS = [
 ];
 // name = value / name: value. The value is either a quoted string (measured in full) or a bare token.
 const NAME = String.raw`([\w.-]*(?:secret|passw(?:or)?d|pass|pwd|token|api[_-]?key|private[_-]?key|secret[_-]?key|access[_-]?key|service[_-]?role[_-]?key))`;
-const VALUE = String.raw`(?:String\(|Buffer\.from\(|encodeURIComponent\()?\s*(?:"([^"]*)"|'([^']*)'|` + "`([^`]*)`" + String.raw`|([^\s"'` + "`" + String.raw`,;)]+))`;
-const ASSIGN_RE = new RegExp(String.raw`\b` + NAME + String.raw`\b["'` + "`" + String.raw`]?\s*[:=]\s*` + VALUE, "gi");
+const VALUE = `${String.raw`(?:String\(|Buffer\.from\(|encodeURIComponent\()?\s*(?:"([^"]*)"|'([^']*)'|`}\`([^\`]*)\`${String.raw`|([^\s"'`}\`${String.raw`,;)]+))`}`;
+const ASSIGN_RE = new RegExp(`${String.raw`\b` + NAME + String.raw`\b["'`}\`${String.raw`]?\s*[:=]\s*`}${VALUE}`, "gi");
 // Upper-case env-style *_KEY names (SUPABASE_KEY=...); case-sensitive so idempotency_key / data-key do not trip it.
 const ENV_KEY_RE = new RegExp(String.raw`\b([A-Z][A-Z0-9_]*_KEY)\s*[:=]\s*` + VALUE, "g");
 // References, not secrets. Quoted values: only <placeholder>, a whole ${...} template, or
@@ -528,7 +528,7 @@ for (const e of changedEntries) {
   if ([...e.sig].some((ch) => ch.charCodeAt(0) > 0x7e && ch !== "·")) fail(`${e.file}: signature must be plain ASCII (apart from the · separators), so look-alike letters cannot impersonate another signer.`);
   if (!/\*\*Task:\*\*/.test(body)) fail(`${e.file}: missing **Task:** line.`);
   const odd = [...taskLine(body)].filter((ch) => ch.charCodeAt(0) > 0x7e && !TASK_LINE_ALLOWED.has(ch));
-  if (odd.length) fail(`${e.file}: Task line contains disallowed characters (${[...new Set(odd)].map((c) => "U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")).join(", ")}).`);
+  if (odd.length) fail(`${e.file}: Task line contains disallowed characters (${[...new Set(odd)].map((c) => `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(", ")}).`);
   if (["TASK", "VERIFIED"].includes(e.type) && !hasEvidence(e)) fail(`${e.file}: a ${e.type} entry needs a non-empty **Evidence:** section.`);
   if (e.type === "VERIFIED") {
     if (!hasChecklist(e)) fail(`${e.file}: a VERIFIED entry lacks the security checklist block.`);
@@ -639,7 +639,7 @@ if (baseActivity && headActivity) {
     // D1: a changed Status cell is plain text: ASCII plus the Task-line allowlist, no Markdown
     // emphasis, code or escapes, so no rendering of VERIFIED can differ from the text tested here.
     const odd = [...status].filter((ch) => ch.charCodeAt(0) > 0x7e && !TASK_LINE_ALLOWED.has(ch));
-    if (odd.length) { fail(`Section 12 board: ${task} has a changed Status cell with disallowed characters (${[...new Set(odd)].map((c) => "U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")).join(", ")}); write statuses in plain ASCII (L-0116 D1).`); continue; }
+    if (odd.length) { fail(`Section 12 board: ${task} has a changed Status cell with disallowed characters (${[...new Set(odd)].map((c) => `U+${c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`).join(", ")}); write statuses in plain ASCII (L-0116 D1).`); continue; }
     if (MD_MARKS_RE.test(status)) { fail(`Section 12 board: ${task} has a changed Status cell with Markdown emphasis, code or escape characters; write statuses as plain text (L-0116 D1).`); continue; }
     const ref = status.match(VERIFIED_CELL);
     if (!ref) {
@@ -676,7 +676,7 @@ for (const f of untracked) {
     diff += `\ndiff --git a/${f} b/${f}\n+++ b/${f}\n@@ -0,0 +1 @@\n${body}`;
   } catch (e) { fail(`${f}: cannot read untracked file (${e.code ?? e.message}); refusing to pass.`); }
 }
-const unquote = (p) => (p.startsWith('"') && p.endsWith('"') ? JSON.parse(p.replace(/\\([0-7]{3})/g, (_, o) => "\\u00" + parseInt(o, 8).toString(16).padStart(2, "0"))) : p);
+const unquote = (p) => (p.startsWith('"') && p.endsWith('"') ? JSON.parse(p.replace(/\\([0-7]{3})/g, (_, o) => `\\u00${parseInt(o, 8).toString(16).padStart(2, "0")}`)) : p);
 // History pass (finding 3): every added line of every commit in the range gets the hard checks
 // only (secret patterns and owner terms). The supplier-wording and name heuristics stay on the
 // net diff, so a fixed false positive in an earlier commit cannot block a PR forever.
@@ -810,7 +810,7 @@ if (commitRange) {
   if (shas.length) {
     const out = (() => {
       try {
-        return execFileSync("git", ["cat-file", "--batch-check"], { input: shas.join("\n") + "\n", encoding: "utf8", stdio: ["pipe", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+        return execFileSync("git", ["cat-file", "--batch-check"], { input: `${shas.join("\n")}\n`, encoding: "utf8", stdio: ["pipe", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
       } catch (e) { fail(`git cat-file --batch-check failed (${e.code ?? e.message}); refusing to pass (fails closed).`); return ""; }
     })();
     for (const line of out.split("\n")) {
@@ -824,7 +824,7 @@ if (commitRange) {
     if (!chunk.length) return;
     let out;
     try {
-      out = execFileSync("git", ["cat-file", "--batch"], { input: chunk.join("\n") + "\n", stdio: ["pipe", "pipe", "ignore"], maxBuffer: 512 * 1024 * 1024 });
+      out = execFileSync("git", ["cat-file", "--batch"], { input: `${chunk.join("\n")}\n`, stdio: ["pipe", "pipe", "ignore"], maxBuffer: 512 * 1024 * 1024 });
     } catch (e) { fail(`git cat-file --batch failed (${e.code ?? e.message}); refusing to pass (fails closed).`); chunk = []; chunkBytes = 0; return; }
     let pos = 0;
     while (pos < out.length) {
@@ -859,7 +859,7 @@ if (commitRange) {
 }
 
 if (errors.length) {
-  console.error("activity-log-check FAILED:\n - " + [...new Set(errors)].join("\n - "));
+  console.error(`activity-log-check FAILED:\n - ${[...new Set(errors)].join("\n - ")}`);
   process.exit(1);
 }
 const plural = changedEntries.length === 1 ? "entry" : "entries";

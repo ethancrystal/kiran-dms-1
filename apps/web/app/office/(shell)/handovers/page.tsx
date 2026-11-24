@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { rupees, toPaisa } from "@/lib/money";
 import { db, mySession, type Role, rows, rpc } from "@/lib/rpc";
 import { when } from "@/lib/time";
@@ -140,7 +141,7 @@ export default function Handovers() {
           </span>
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       <CountForm
         reps={reps}
         onDone={async (m) => {

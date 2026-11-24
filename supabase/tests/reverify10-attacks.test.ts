@@ -38,7 +38,7 @@ const HYG = readFileSync(join(import.meta.dirname, "schema-hygiene.test.ts"), "u
 const MATRIX_SRC = readFileSync(join(import.meta.dirname, "rls-matrix.test.ts"), "utf8");
 const SCHEMAS = (HYG.match(/const SCHEMAS = "([^"]+)";/) ?? [])[1] ?? "";
 const guard = (name: string) => {
-  const m = HYG.match(new RegExp("const " + name + " = `([\\s\\S]*?)`;"));
+  const m = HYG.match(new RegExp(`const ${name} = \`([\\s\\S]*?)\`;`));
   if (!m) throw new Error(`guard ${name} not found in schema-hygiene.test.ts`);
   const q = m[1].replaceAll("${SCHEMAS}", SCHEMAS);
   if (q.includes("${")) throw new Error(`guard ${name} has an interpolation this harness does not know`);
@@ -281,10 +281,10 @@ describe("activity-log-check P0-09 board rule 4b (re-verifier-10)", { timeout: 9
   it("DEFECT CHECK (rule 4b): other valid table-row shapes hide a move to VERIFIED", () => {
     const v = (fn: (l: string) => string) => check({ mutate: row("P0-09", (l) => fn(withStatus("VERIFIED")(l))) }).status;
     const res = {
-      leadingSpace: v((l) => " " + l),
+      leadingSpace: v((l) => ` ${l}`),
       noSpace: v((l) => l.replace("| P0-09 |", "|P0-09 |")),
       boldId: v((l) => l.replace("| P0-09 |", "| **P0-09** |")),
-      extraCell: v((l) => l + " x |"),
+      extraCell: v((l) => `${l} x |`),
       noTrailingPipe: v((l) => l.replace(/ \|$/, "")),
       escapedPipe: v((l) => l.replace(/\| C-001 \|$/, "| C-001 \\| x |")),
     };

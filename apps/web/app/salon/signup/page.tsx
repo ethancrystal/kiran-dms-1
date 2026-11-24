@@ -1,8 +1,11 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmailCode } from "@/components/email-code";
+import { type FieldError, FormErrorSummary } from "@/components/form-error-summary";
+import { useNotice } from "@/components/notice";
+import { Loading } from "@/components/page-state";
 import { rpc } from "@/lib/rpc";
 import { label, SALON_TYPES } from "@/lib/salons";
 import { supabaseBrowser } from "@/lib/supabase/browser";
@@ -44,11 +47,7 @@ export default function SalonSignup() {
   return (
     <main>
       <h1>Sign up your salon</h1>
-      {state.kind === "loading" && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {state.kind === "loading" && <Loading />}
       {state.kind === "error" && (
         <p className="error" role="alert">
           {state.message}
@@ -74,6 +73,9 @@ function Details({ onDone }: { onDone: () => void }) {
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<string | null>(null);
+  const errors = useMemo<FieldError[]>(() => (error ? [{ field: errorField, message: error }] : []), [error, errorField]);
+  const { notify } = useNotice();
   // One key per attempt; a retry after a lost answer is the same application (H-08).
   const [clientId] = useState(() => crypto.randomUUID());
 
@@ -92,8 +94,10 @@ function Details({ onDone }: { onDone: () => void }) {
             p_type: type,
             p_address: address,
           });
+          notify("Application sent. The office will review it.", { persist: true });
           onDone();
         } catch (err) {
+          setErrorField(null);
           setError((err as Error).message);
           setBusy(false);
         }
@@ -139,11 +143,7 @@ function Details({ onDone }: { onDone: () => void }) {
         value={address}
         onChange={(e) => setAddress(e.target.value)}
       />
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormErrorSummary errors={errors} id="salon-apply-errors" />
       <button type="submit" disabled={busy}>
         {busy ? "Sending…" : "Send application"}
       </button>

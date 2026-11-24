@@ -1,5 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Notice } from "@/components/notice";
+import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
 import { rpc } from "@/lib/rpc";
 import { when } from "@/lib/time";
@@ -85,7 +87,7 @@ export default function OrderNotes() {
         Write down what a salon client wants, even one the office has not approved yet. The office makes the order from your note.
         Check in first, then add a note.
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -102,11 +104,7 @@ export default function OrderNotes() {
       />
 
       <h2>Saved notes</h2>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {!loading && list.length === 0 && <p className="muted">No order notes yet.</p>}
       {list.length > 0 && (
         <ul className="plain">

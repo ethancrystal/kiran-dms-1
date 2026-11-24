@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
+import { useCodeResend } from "@/lib/use-code-resend";
 
 const CODE_LENGTH = 6;
 const DIGITS = "0123456789";
@@ -17,6 +18,7 @@ export function EmailCode({ intro, onSignedIn }: { intro: string; onSignedIn: ()
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const address = () => email.trim().toLowerCase();
+  const { resend, cooldown, busy: resending, error: resendError } = useCodeResend(address(), true);
 
   if (!sent) {
     return (
@@ -67,11 +69,12 @@ export function EmailCode({ intro, onSignedIn }: { intro: string; onSignedIn: ()
         setError(null);
         const { error: refused } = await supabaseBrowser().auth.verifyOtp({ email: address(), token: code, type: "email" });
         setBusy(false);
-        if (refused) return setError("Wrong or expired code.");
+        if (refused) return setError("Wrong or expired code. Send a new one if it has been a while.");
         await onSignedIn();
       }}
     >
       <p>We emailed a 6-digit code to {email.trim()}.</p>
+      <p className="muted">Check your inbox and spam folder for the 6-digit code. If it does not arrive, send a new one.</p>
       <label htmlFor="code">Code</label>
       <input
         id="code"
@@ -91,6 +94,14 @@ export function EmailCode({ intro, onSignedIn }: { intro: string; onSignedIn: ()
       <button type="submit" disabled={busy}>
         {busy ? "Checking…" : "Sign in"}
       </button>
+      <button type="button" className="link" disabled={busy || resending || cooldown > 0} onClick={() => void resend()}>
+        {resending ? "Sending…" : cooldown > 0 ? `Resend code in ${cooldown}s` : "Resend code"}
+      </button>
+      {resendError && (
+        <p className="error" role="alert">
+          {resendError}
+        </p>
+      )}
       <button
         type="button"
         className="link"

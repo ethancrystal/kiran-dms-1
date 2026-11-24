@@ -82,4 +82,4 @@ if (hits.length || problems.length) {
   for (const p of problems) console.error(`  ${p}`);
   process.exit(1);
 }
-console.log(`service-role scan OK: ${scanned} files under ${[...roots, ...bundles.map((b) => b + " (bundle)")].join(", ")}.`);
+console.log(`service-role scan OK: ${scanned} files under ${[...roots, ...bundles.map((b) => `${b} (bundle)`)].join(", ")}.`);

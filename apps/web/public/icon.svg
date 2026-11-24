@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Kiran DMS">
+  <rect width="512" height="512" rx="96" fill="#7a2e4a" />
+  <path
+    d="M156 128v256h48V282l96 102h64L252 256l108-128h-62l-94 114V128h-48z"
+    fill="#faf7f5"
+  />
+</svg>

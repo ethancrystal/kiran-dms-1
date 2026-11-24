@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { type CommissionStatement, karachiToday, monthStart, when } from "@/lib/commission";
 import { percent, rupees, toBasisPoints, toPaisa } from "@/lib/money";
 import { rpc } from "@/lib/rpc";
@@ -157,7 +158,7 @@ export default function CommissionPage() {
           <input type="date" value={to} min={from} onChange={(e) => setTo(e.target.value)} required />
         </label>
       </div>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
 
       <section aria-labelledby="reps-h">
         <h2 id="reps-h">Reps</h2>

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import { InvoiceSheet } from "@/components/invoice-sheet";
+import { Loading } from "@/components/page-state";
 import { type InvoiceDocument, isUuid } from "@/lib/documents";
 import { rpc } from "@/lib/rpc";
 
@@ -31,9 +32,14 @@ export default function SalonInvoice({ params }: { params: Promise<{ id: string 
       <p className="row no-print">
         <Link href="/salon">Back to your account</Link>
         {doc && (
-          <button type="button" className="inline" onClick={() => window.print()}>
-            Print or save as PDF
-          </button>
+          <>
+            <a className="btn inline" href={`/api/invoices/${id}/pdf`} download>
+              Download PDF
+            </a>
+            <button type="button" className="inline" onClick={() => window.print()}>
+              Print or save as PDF
+            </button>
+          </>
         )}
       </p>
       {error && (
@@ -41,11 +47,7 @@ export default function SalonInvoice({ params }: { params: Promise<{ id: string 
           {error}
         </p>
       )}
-      {doc === undefined && !error && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {doc === undefined && !error && <Loading />}
       {doc === null && (
         <p className="error" role="alert">
           This invoice does not exist, or it is not yours.

@@ -24,7 +24,7 @@ import { overlayWorktree, writeLogEntries } from "./log-check-harness";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const OTHER = "Tester · Model X · rv6-case-agent · branch t";
-const MID = "·";
+const _MID = "·";
 
 const entry = (type: string, task: string, sig = OTHER) => [
   `# 2026-10-26 04:00 PKT · ${sig} · ${type}`,
@@ -56,7 +56,7 @@ function check(c: Case): { status: number | null; out: string } {
     writeLogEntries(dir, c.lines ?? P);
     const logPath = join(dir, "docs", "ACTIVITY.md");
     let text = readFileSync(logPath, "utf8");
-    if (c.appendEnd) text = text.replace(/\n*$/, "\n") + c.appendEnd.join("\n") + "\n";
+    if (c.appendEnd) text = `${text.replace(/\n*$/, "\n") + c.appendEnd.join("\n")}\n`;
     writeFileSync(logPath, text);
     if (c.edit) {
       const archivePath = join(dir, "docs", "log", "archive.md");
@@ -151,9 +151,9 @@ describe("activity-log-check P0-09 after L-0064 (re-verifier-6)", { timeout: 180
     //     password line later in the file is not flagged. The hard JWT/key patterns still run in full.
     const JWT = ["eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9", "eyJyb2xlIjoic2VydmljZV9yb2xlIn0", "ZmFrZS1zaWduYXR1cmUtcnY2"].join(".");
     const pw = ["Hunter", "2", "Hunter", "2", "Hunter", "2"].join("");
-    const utf16NameGap = check({ lines: P, files: { "apps/web/status.txt": Buffer.from("آ".repeat(2100) + `\npassword = ${pw}\n`, "utf16le") } });
+    const utf16NameGap = check({ lines: P, files: { "apps/web/status.txt": Buffer.from(`${"آ".repeat(2100)}\npassword = ${pw}\n`, "utf16le") } });
     // The same file carrying a JWT-shaped value IS caught in full (control for O2).
-    const utf16Jwt = check({ lines: P, files: { "apps/web/status.txt": Buffer.from("آ".repeat(2100) + `\nKEY=${JWT}\n`, "utf16le") } });
+    const utf16Jwt = check({ lines: P, files: { "apps/web/status.txt": Buffer.from(`${"آ".repeat(2100)}\nKEY=${JWT}\n`, "utf16le") } });
     console.log("rv6 OBS (apxHeading, utf16NameGap, utf16Jwt):", apxHeading.status, utf16NameGap.status, utf16Jwt.status);
     expect(typeof apxHeading.status).toBe("number");
     expect(utf16Jwt.status).toBe(1);

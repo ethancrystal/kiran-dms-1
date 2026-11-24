@@ -9,6 +9,10 @@
   --border: #e6dfdb;
   --danger: #b42318;
   --ok: #067647;
+  /* Semantic warning tokens (salon low-stock, INV-12 qualitative only). */
+  --warning: #b54708;
+  --warning-bg: #fffcf5;
+  --warning-border: #fedf89;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
@@ -20,6 +24,9 @@
     --accent-fg: #171413;
     --card: #211d1b;
     --border: #3a3330;
+    --warning: #f79009;
+    --warning-bg: #2b1f14;
+    --warning-border: #78350f;
   }
 }
 * { box-sizing: border-box; }
@@ -46,6 +53,22 @@ img.qr { display: block; margin: 0.5rem auto; background: #fff; padding: 8px; bo
 dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1rem; margin: 0; }
 dt { color: var(--muted); }
 
+/* Offline sync bar (PWA, P1-09): fixed-width strip above the shell. */
+.rep-sync-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  max-width: 28rem;
+  margin: 0 auto;
+  padding: 0.45rem 1rem;
+  background: var(--card);
+  border-bottom: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.rep-sync-bar a { color: var(--accent); }
+
 /* Office shell (execution map, slice 1): wider than the rep screens, still plain. */
 .office main { max-width: 64rem; min-width: 0; flex: 1; }
 .topbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); background: var(--card); }
@@ -53,10 +76,11 @@ dt { color: var(--muted); }
 .topbar .who { font-size: 0.9rem; }
 .office-body { display: flex; align-items: flex-start; }
 .office-nav { flex: 0 0 15rem; padding: 0.75rem; border-right: 1px solid var(--border); background: var(--card); }
-.office-nav summary { padding: 0.35rem 0.5rem; font-size: 0.85rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+.office-nav summary { display: flex; align-items: center; min-height: 44px; padding: 0.5rem; font-size: 0.85rem; font-weight: 600; color: var(--muted); cursor: pointer; }
 .office-nav summary:focus-visible, .office-nav a:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .office-nav ul { list-style: none; margin: 0 0 0.5rem; padding: 0; }
-.office-nav a { display: block; padding: 0.3rem 0.5rem 0.3rem 1rem; border-radius: 6px; color: var(--accent); font-weight: 600; text-decoration: none; }
+/* 44 px minimum target on the low-end Android profile (audit F7). */
+.office-nav a { display: flex; align-items: center; min-height: 44px; padding: 0.6rem 0.5rem 0.6rem 1rem; border-radius: 6px; color: var(--accent); font-weight: 600; text-decoration: none; }
 .office-nav a[aria-current="page"] { background: var(--accent); color: var(--accent-fg); }
 /* Tablets and below: the sidebar sits above the page, its groups side by side. */
 @media (max-width: 62rem) {
@@ -68,7 +92,7 @@ dt { color: var(--muted); }
 .doc-total { font-size: 1.1rem; }
 .doc-notice { margin: 0.25rem 0; font-weight: 600; }
 @media print {
-  .topbar, .office-nav, .no-print { display: none !important; }
+  .topbar, .office-nav, .no-print { display: none; }
   .office main { max-width: none; padding: 0; }
   .card { border: 0; padding: 0; }
   a { color: inherit; text-decoration: none; }
@@ -96,14 +120,39 @@ td.actions { white-space: normal; }
 .badge { display: inline-block; padding: 0.05rem 0.5rem; border-radius: 999px; font-size: 0.8rem; border: 1px solid var(--border); }
 .badge.active { color: var(--ok); }
 .badge.suspended, .badge.offboarded { color: var(--danger); }
+.badge.warning { color: var(--warning); background: var(--warning-bg); border-color: var(--warning-border); }
+.badge.muted { color: var(--muted); }
+/* Salon catalogue low-stock items (INV-12: qualitative status only, never unit counts). */
+.catalogue-item-low-stock {
+  background: var(--warning-bg);
+  border: 1px solid var(--warning-border) !important;
+  border-radius: 8px;
+  padding: 0.65rem 0.75rem !important;
+  margin: 0.4rem 0;
+}
+.low-stock-callout {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--warning);
+  margin-top: 0.25rem;
+}
 ul.plain { list-style: none; padding: 0; margin: 0.25rem 0; }
 ul.plain li { padding: 0.3rem 0; border-bottom: 1px solid var(--border); }
 code { overflow-wrap: anywhere; }
 @media (max-width: 40rem) {
-  table, thead, tbody, tr, th, td { display: block; }
-  thead { display: none; }
-  tr { border-bottom: 1px solid var(--border); padding: 0.5rem 0; }
-  td { border: 0; padding: 0.15rem 0; }
+  /* Tables keep their headings: a wide table scrolls sideways instead of stacking its values
+     without names. Tables that opt into stacking (class="data-table") carry data-label per cell. */
+  .card { overflow-x: auto; }
+  table.stack, table.data-table,
+  table.stack thead, table.data-table thead,
+  table.stack tbody, table.data-table tbody,
+  table.stack tr, table.data-table tr,
+  table.stack th, table.data-table th,
+  table.stack td, table.data-table td { display: block; }
+  table.stack thead, table.data-table thead { display: none; }
+  table.stack tr, table.data-table tr { border-bottom: 1px solid var(--border); padding: 0.5rem 0; }
+  table.stack td, table.data-table td { border: 0; padding: 0.15rem 0; }
 }
 output.ok { display: block; margin: 0.5rem 0; }
 /* Rep day (slice 2): one stop per row, thumb-sized reorder buttons. */
@@ -128,6 +177,21 @@ ul.summary strong { display: block; font-size: 1.8rem; color: var(--accent); }
 .month-picker button.inline { min-height: 2.75rem; }
 .rep-month .big-line { font-size: 1.15rem; }
 .rep-month dl { font-size: 1.05rem; }
+
+/* Public storefront (/shop, storefront schema isolation B-62): a wider plain grid. */
+.shop-shell { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+.shop-header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+.shop-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; margin-top: 1.25rem; }
+@media (max-width: 56rem) { .shop-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 34rem) { .shop-grid { grid-template-columns: 1fr; } }
+.shop-card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; text-decoration: none; color: var(--fg); }
+.shop-card-img { aspect-ratio: 4 / 3; background: var(--bg); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: center; overflow: hidden; color: var(--muted); font-size: 0.85rem; }
+.shop-card-img img { width: 100%; height: 100%; object-fit: cover; }
+.shop-card-body { padding: 0.9rem 1rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.shop-price { font-family: ui-monospace, monospace; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; }
+
+/* Route map (My route, PIP-03): the day's stop sequence as an inline SVG plot. */
+.route-map-svg { width: 100%; height: auto; max-height: 22rem; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); display: block; }
 
 /* The A4 invoice (P1-31). On screen a bordered sheet; when printed, A4 with page numbers, a repeating table head, and
    totals and signatures that are never split across pages. */
@@ -160,3 +224,102 @@ ul.summary strong { display: block; font-size: 1.8rem; color: var(--accent); }
   .invoice-sheet thead { display: table-header-group; }
   .invoice-sheet tfoot, .invoice-sheet tr, .inv-block, .inv-foot { break-inside: avoid; }
 }
+
+/* ------------------------------------------------- touch targets, cards, labelled tables (audit F5-F7) */
+
+button.link,
+td.actions a,
+td.actions button,
+.inline-form button,
+.inline-form input,
+.inline-form select,
+.confirm button {
+  min-height: 44px;
+}
+
+td.actions a,
+td.actions button {
+  display: inline-flex;
+  align-items: center;
+}
+
+.link-grid {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  margin: 1rem 0;
+}
+
+.link-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-height: 44px;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  color: inherit;
+  text-decoration: none;
+}
+
+.link-card:hover,
+.link-card:focus-visible {
+  border-color: #9a7;
+  outline: none;
+}
+
+.link-card.primary {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px rgba(122, 46, 74, 0.25);
+}
+
+.link-title { font-weight: 600; }
+.link-sub { line-height: 1.35; }
+
+/* Tables opting in with class="data-table" keep their headings when stacked (audit F6):
+   each cell carries data-label. */
+@media (max-width: 40rem) {
+  table.data-table td::before {
+    content: attr(data-label);
+    display: block;
+    font-weight: 600;
+    color: var(--muted);
+    margin-bottom: 0.15rem;
+  }
+}
+
+/* Phase B: one polite notice channel and one form error summary, shared by all surfaces. */
+.notices {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 50;
+  display: grid;
+  gap: 0.5rem;
+  width: min(24rem, calc(100vw - 2rem));
+}
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--ok);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+.notice.error { border-left-color: var(--danger); }
+.notice.info { border-left-color: var(--accent); }
+.notice-close { width: 2.75rem; min-height: 2.75rem; margin: -0.5rem -0.5rem -0.5rem 0; }
+.error-summary {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  background: var(--card);
+}
+.error-summary ul { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+.error-summary a { color: inherit; }

@@ -212,7 +212,7 @@ describe("device gate and the audit log under an unapproved phone", () => {
     for (let i = 0; i < 25; i++) sql += `select (app.register_device('${id}')).status;`;
     sql += "reset role; select count(*)::int n1 from control.audit_event;";
     const r = (await run("postgres", sql)) as unknown as Multi;
-    const n0 = r.find((x) => x.rows?.[0] && "n0" in x.rows[0])!.rows[0].n0;
+    const n0 = r.find((x) => x.rows?.[0] && "n0" in x.rows[0])?.rows[0].n0;
     const n1 = last(r)[0].n1;
     // Observed 2026-10-25: 25 audit rows (1 INSERT + 24 last_seen_at UPDATEs). Asserted loosely.
     console.log("rv2 audit rows from 25 register_device calls of one id:", n1 - n0);

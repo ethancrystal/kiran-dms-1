@@ -1,0 +1,18 @@
+{
+  "name": "@kiran/shared",
+  "private": true,
+  "type": "module",
+  "description": "Shared canonical domain types, validation schemas, and typed RPC contracts for Kiran DMS.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
+  }
+}

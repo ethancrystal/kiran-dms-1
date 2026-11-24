@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { db, rows, rpc } from "@/lib/rpc";
 
 type Territory = { id: string; name: string; active: boolean };
@@ -60,7 +61,7 @@ export default function Territories() {
   return (
     <>
       <h1>Territories</h1>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {actionError && (
         <p className="error" role="alert">
           {actionError}

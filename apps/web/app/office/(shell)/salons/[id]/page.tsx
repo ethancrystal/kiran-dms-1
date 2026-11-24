@@ -4,7 +4,9 @@ import { use, useCallback, useEffect, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { InvoiceList, ReceiptList } from "@/components/document-lists";
 import { MoneySection } from "@/components/money-section";
+import { Notice } from "@/components/notice";
 import { OpeningPurchase } from "@/components/opening-purchase";
+import { Loading } from "@/components/page-state";
 import { SalonContact } from "@/components/salon-contact";
 import { SalonCredit } from "@/components/salon-credit";
 import { SalonPayments } from "@/components/salon-payments";
@@ -102,12 +104,7 @@ export default function OfficeSalon({ params }: { params: Promise<{ id: string }
     setTick((t) => t + 1);
   };
 
-  if (loading)
-    return (
-      <p className="muted" aria-busy="true">
-        Loading…
-      </p>
-    );
+  if (loading) return <Loading />;
   if (!salon)
     return (
       <>
@@ -128,7 +125,7 @@ export default function OfficeSalon({ params }: { params: Promise<{ id: string }
         {label(salon.type)} · <span className="badge">{label(salon.stage)}</span> · {label(salon.verification_status)} · source{" "}
         {label(salon.source)} · <span className={`badge ${salon.approval_status}`}>{label(salon.approval_status)}</span>
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -450,13 +447,7 @@ function RepAssignment({
   return (
     <section className="card" aria-labelledby="rep-h">
       <h2 id="rep-h">Rep and commission rate</h2>
-      {loading ? (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      ) : (
-        <p data-testid="salon-rep">{now}</p>
-      )}
+      {loading ? <Loading /> : <p data-testid="salon-rep">{now}</p>}
       {!approved && <p className="muted">Decide this salon on Salon approvals first.</p>}
       {approved && !loading && (
         <form
@@ -578,11 +569,7 @@ function SalonPrices({
   return (
     <section className="card" aria-labelledby="prices-h">
       <h2 id="prices-h">Salon prices</h2>
-      {loading && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {loading && <Loading />}
       {loadError && (
         <p className="error" role="alert">
           {loadError}
