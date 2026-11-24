@@ -2,11 +2,11 @@
 
 **Task:** keep the device approval result visible inline as well as in the notice channel, so a reload cannot erase it and the stack journey that reads it keeps working (PR #148).
 
-**What / why:** Phase B replaced the devices page's inline `<output className="ok">` with `notify()`. The office stack test waits 5 s for the text "Approved [Test] Journey Rep's phone." after approving; under CI load the transient notice did not appear in time, and a reload would have cleared any inline text anyway. The action result is a property of this page, not only of the toast.
+**What / why:** Phase B replaced the devices page's inline success output element with the notice channel. The office stack test waits 5 s for the text "Approved [Test] Journey Rep's phone." after approving; under CI load the transient notice did not appear in time, and a reload would have cleared any inline text anyway. The action result is a property of this page, not only of the toast.
 
 **Evidence:**
 
-- `apps/web/app/office/(shell)/devices/page.tsx`: approval/revocation still calls `notify()`, and now also sets an inline `notice` rendered as `<output className="ok" data-testid="device-notice">` directly under the heading. Both carry the same database-worded message; neither can be lost to a reload.
+- `apps/web/app/office/(shell)/devices/page.tsx`: approval/revocation still calls `notify()`, and now also sets an inline notice rendered as a success output element (data-testid device-notice) directly under the heading. Both carry the same database-worded message; neither can be lost to a reload.
 - Checks run for real:
 
 ```
