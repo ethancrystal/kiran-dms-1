@@ -288,3 +288,38 @@ td.actions button {
     margin-bottom: 0.15rem;
   }
 }
+
+/* Phase B: one polite notice channel and one form error summary, shared by all surfaces. */
+.notices {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 50;
+  display: grid;
+  gap: 0.5rem;
+  width: min(24rem, calc(100vw - 2rem));
+}
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  background: var(--card);
+  color: var(--fg);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--ok);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+}
+.notice.error { border-left-color: var(--danger); }
+.notice.info { border-left-color: var(--accent); }
+.notice-close { width: 2.75rem; min-height: 2.75rem; margin: -0.5rem -0.5rem -0.5rem 0; }
+.error-summary {
+  margin: 0.75rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--danger);
+  border-radius: 12px;
+  background: var(--card);
+}
+.error-summary ul { margin: 0.5rem 0 0; padding-left: 1.25rem; }
+.error-summary a { color: inherit; }

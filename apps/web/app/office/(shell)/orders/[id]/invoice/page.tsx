@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { InvoiceSheet } from "@/components/invoice-sheet";
+import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
 import { SubmissionSignature } from "@/components/submission-signature";
 import { type InvoiceDocument, isUuid } from "@/lib/documents";
@@ -117,7 +118,7 @@ function ComposerFor({ orderId }: { orderId: string }) {
           {error}
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {doc && live && (
         <>
           <section className="card no-print" aria-labelledby="sign-h">

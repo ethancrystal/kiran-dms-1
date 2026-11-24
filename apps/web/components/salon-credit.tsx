@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
 import { rupees, rupeesInput, toPaisa } from "@/lib/money";
 import { when } from "@/lib/overview";
@@ -114,7 +115,7 @@ export function SalonCredit({ salonId, stageBlocked }: { salonId: string; stageB
           {error}
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {status && (
         <dl className="facts" data-testid="credit-status">
           <dt>Plan allowed</dt>

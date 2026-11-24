@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Notice } from "@/components/notice";
 import { karachiToday, day as shortDay } from "@/lib/overview";
 import { db, rows, rpc } from "@/lib/rpc";
 import { clock } from "@/lib/time";
@@ -131,7 +132,7 @@ export function RepDay() {
           {error}
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
 
       <section className="card" aria-labelledby="terr-h">
         <h2 id="terr-h">Your territory</h2>

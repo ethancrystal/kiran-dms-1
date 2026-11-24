@@ -3,7 +3,7 @@
 Date: 2026-11-24 · Branch: `feat/frontend-robustness-audit` (from `origin/main` `b3e59a2`) · Author: AutoClaw Agent (Hermes)
 Surfaces: office `/office` (32 pages), rep PWA `/app` (18 pages), salon portal `/salon` (4 pages).
 
-Status: Phase A implemented on this branch on 2026-11-24 (evidence in docs/log/2026-11-24-frontend-robustness-audit.md); Phases B–D remain. The counts below describe the pre-change tree.
+Status: Phases A and B implemented on this branch on 2026-11-24 (evidence in docs/log/2026-11-24-frontend-robustness-audit.md); Phases C–D remain. The counts below describe the pre-change tree.
 
 This is an audit and plan only. No product code was changed. Every count below was produced by reading or grepping the tree at the commit above.
 
@@ -80,6 +80,15 @@ Acceptance: screenshot diffs at 360 px and 1280 px for one page per surface; gzi
 ## Suggested order of execution
 
 A1–A6 first (one branch, small commits), then B, then C page-by-page starting with the office overview, rep home and salon portal — the three surfaces MJ sees daily. Stop after each phase for review; do not bundle a visual redesign with a behaviour fix.
+
+## Phase B implementation (2026-11-24, same branch)
+
+- **F8** — `components/notice.tsx` is the one polite channel. `NoticeProvider` lives in the root layout so a `notify()` before `router.replace()` is still on screen after the redirect; `persist: true` covers a full reload. Same-page writes use the inline `<Notice>` (a `role="status"` live region), replacing the 31 ad-hoc `<output className="ok">` sites. Devices, salon sign-up, salon application and the invitation flow moved to `notify()`.
+- **F12** — `lib/use-code-resend.ts` gives rep sign-in, salon sign-in, salon sign-up and the invitation page one resend path: a fresh `signInWithOtp` (the sign-in pages keep `shouldCreateUser: false`), a 30-second cooldown, a cleared error and a polite announcement. Every code step says which inbox to check, including spam, and a wrong code now points to a new one.
+- **F9** — `components/form-error-summary.tsx` plus the pure `lib/form-validation.ts`: New Order, salon request and salon application now show one summary, link each client mistake to the exact field, focus the first bad field and describe the field with the summary. A database refusal is shown verbatim with no invented field (`generalError`).
+- **F10 / item 10** — `router.refresh()` now runs on the auth redirects and after a salon write. See `docs/audit/2026-11-24/phase-b-refresh-policy.md` for which lists are client-owned and which need a server refresh.
+
+**Acceptance:** `apps/web/e2e/phase-b-workflows.spec.ts` covers the rep and salon login journeys (visible result, resend cooldown, error recovery). The office and salon mutation journeys need a real signed-in session and database: this e2e harness runs with placeholder Supabase settings and proxy gating, so those flows are verified by `lib/form-validation.test.ts` and code review, not by browser e2e. `test:e2e:stack` (Docker) remains the place for the browser-level approval/order/request journeys.
 
 ## Not in scope
 

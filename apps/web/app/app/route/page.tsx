@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Notice } from "@/components/notice";
 import { karachiToday } from "@/lib/commission";
 import { mySession, rpc } from "@/lib/rpc";
 import { label, type Salon, salonPage } from "@/lib/salons";
@@ -207,7 +208,7 @@ export default function MyRoute() {
         value={day}
         onChange={(e) => e.target.value && setDay(e.target.value)}
       />
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {error && (
         <p className="error" role="alert">
           {error}

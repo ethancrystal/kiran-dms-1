@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { SubmissionSignature } from "@/components/submission-signature";
 import { rupees } from "@/lib/money";
 import { db, mySession, type Role, rows, rpc } from "@/lib/rpc";
@@ -159,7 +160,7 @@ export default function DeliveryApprovals() {
         A rep&apos;s delivery becomes official only when you approve it: then the invoice and its installments appear for the
         office and the rep.
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {error && (
         <p className="error" role="alert">
           {error}

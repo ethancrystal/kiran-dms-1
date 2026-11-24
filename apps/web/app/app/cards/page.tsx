@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { ListCapNote } from "@/components/list-cap-note";
+import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
 import { rpc } from "@/lib/rpc";
@@ -80,7 +81,7 @@ export default function MyCards() {
       </p>
       <h1>My cards</h1>
       <p className="muted">What salons asked for. Save New Order Details on a salon&apos;s page; the office makes the order.</p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {loading && <Loading />}
       {error && (
         <p className="error" role="alert">

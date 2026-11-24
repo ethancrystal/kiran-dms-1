@@ -1,6 +1,8 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { type FieldError, FormErrorSummary } from "@/components/form-error-summary";
+import { useNotice } from "@/components/notice";
 import { PHONE } from "@/components/salon-contact";
 import { db, rows, rpc } from "@/lib/rpc";
 import { label, SALON_TYPES } from "@/lib/salons";
@@ -22,6 +24,9 @@ export function OfficeAddSalon() {
   const [key, setKey] = useState(() => crypto.randomUUID());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<string | null>(null);
+  const errors = useMemo<FieldError[]>(() => (error ? [{ field: errorField, message: error }] : []), [error, errorField]);
+  const { notify } = useNotice();
 
   useEffect(() => {
     if (!open) return;
@@ -33,6 +38,7 @@ export function OfficeAddSalon() {
           ),
         );
       } catch (e) {
+        setErrorField(null);
         setError((e as Error).message);
       }
     };
@@ -54,10 +60,16 @@ export function OfficeAddSalon() {
       onSubmit={async (e) => {
         e.preventDefault();
         setError(null);
-        if (!form.area) return setError("Choose the area.");
+        setErrorField(null);
+        if (!form.area) {
+          setErrorField("new-salon-area");
+          return setError("Choose the area.");
+        }
         const phone = form.phone.trim();
-        if (phone && !PHONE.test(phone))
+        if (phone && !PHONE.test(phone)) {
+          setErrorField("new-salon-phone");
           return setError("Enter the phone as digits only, 10 to 15 of them, for example 03001234567, or leave it empty.");
+        }
         setBusy(true);
         try {
           await rpc("create_salon", {
@@ -72,8 +84,10 @@ export function OfficeAddSalon() {
           });
           const made = key;
           setKey(crypto.randomUUID());
+          notify("Salon added.", { persist: true });
           router.push(`/office/salons/${made}`);
         } catch (err) {
+          setErrorField(null);
           setError((err as Error).message);
         } finally {
           setBusy(false);
@@ -109,11 +123,7 @@ export function OfficeAddSalon() {
       <input id="new-salon-contact" value={form.contact} onChange={set("contact")} maxLength={NAME_MAX} />
       <label htmlFor="new-salon-phone">Contact phone (optional)</label>
       <input id="new-salon-phone" type="tel" inputMode="tel" value={form.phone} onChange={set("phone")} />
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormErrorSummary errors={errors} id="add-salon-errors" />
       <div className="row">
         <button type="submit" disabled={busy}>
           {busy ? "Saving…" : "Add salon"}

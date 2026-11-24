@@ -57,3 +57,25 @@ Not run: `pnpm db:test` (no database change in this phase), `test:e2e:stack` (ne
 - [x] Evidence recorded from real commands/reads (H-23, H-24)
 
 **Next / needs:** Phase A is implemented and verified on this branch. MJ reviews the diff, then chooses Phase B (notices, resend-code, error summary, refresh) or a page-by-page visual pass (Phase C).
+
+
+**Phase B implementation (same day, same branch):**
+
+- Notice channel: `components/notice.tsx` `NoticeProvider` in the root layout plus an inline `Notice`. 31 mutation screens moved off the inline output element; devices, salon sign-up/application and the invitation flow use `notify()` so a redirect cannot lose the result.
+- Resend: `lib/use-code-resend.ts`, used by rep login, salon login, sign-up and invitation. 30-second cooldown, error reset, `shouldCreateUser` unchanged (false on the two sign-ins), inbox/spam guidance on every code step.
+- Error summary: `components/form-error-summary.tsx` and pure `lib/form-validation.ts` on New Order, salon request and salon application; field links, first-field focus, `aria-describedby`, database wording kept verbatim.
+- Refresh: `router.refresh()` on the auth/sign-up redirects and after a salon write; `docs/audit/2026-11-24/phase-b-refresh-policy.md` records why the other lists are client-owned.
+- Tests: `lib/form-validation.test.ts` (6), `apps/web/e2e/phase-b-workflows.spec.ts` (3 journeys).
+
+**Checks run for real (Phase B):**
+
+```
+pnpm typecheck                exit 0
+pnpm lint                     exit 0 (46 warnings, 39 infos — recorded baseline)
+pnpm -C apps/web test         30 passed
+pnpm -C apps/web test:e2e     123 passed (120 baseline + 3 new)
+```
+
+Not run: `pnpm db:test` (no database change), `test:e2e:stack` (needs Docker). The three DB-backed mutation journeys in the Phase B acceptance criteria cannot run in this harness: it uses placeholder Supabase settings, and `proxy.ts` gates the signed-in surfaces. They are covered by the pure validation tests and code review; the stack suite remains the place for a browser-level approval/order/request assertion.
+
+**Next / needs:** MJ reviews the Phase B diff, then chooses Phase C (visual pass) or a merge of A+B.

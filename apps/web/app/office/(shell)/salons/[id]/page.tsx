@@ -4,6 +4,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { InvoiceList, ReceiptList } from "@/components/document-lists";
 import { MoneySection } from "@/components/money-section";
+import { Notice } from "@/components/notice";
 import { OpeningPurchase } from "@/components/opening-purchase";
 import { Loading } from "@/components/page-state";
 import { SalonContact } from "@/components/salon-contact";
@@ -124,7 +125,7 @@ export default function OfficeSalon({ params }: { params: Promise<{ id: string }
         {label(salon.type)} · <span className="badge">{label(salon.stage)}</span> · {label(salon.verification_status)} · source{" "}
         {label(salon.source)} · <span className={`badge ${salon.approval_status}`}>{label(salon.approval_status)}</span>
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {error && (
         <p className="error" role="alert">
           {error}

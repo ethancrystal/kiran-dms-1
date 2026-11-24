@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
 import { db, rows, rpc } from "@/lib/rpc";
 import { label } from "@/lib/salons";
@@ -84,7 +85,7 @@ export function LostDemand({ salonId }: { salonId: string }) {
     <section aria-labelledby="lost-h">
       <h2 id="lost-h">Lost demand</h2>
       <p className="muted">The salon asked for something and you could not sell it.</p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {loading ? (
         <Loading />
       ) : (

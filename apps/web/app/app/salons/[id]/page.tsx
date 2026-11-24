@@ -3,6 +3,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { LostDemand } from "@/components/lost-demand";
 import { MyCollections } from "@/components/my-collections";
+import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
 import { rpc } from "@/lib/rpc";
@@ -121,7 +122,7 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
           {error}
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
 
       <section className="card" aria-labelledby="contact-h">
         <h2 id="contact-h">Contact</h2>

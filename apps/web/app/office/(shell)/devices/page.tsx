@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { useNotice } from "@/components/notice";
 import { db, rows, rpc } from "@/lib/rpc";
 import { whenOrDash } from "@/lib/time";
 
@@ -27,7 +28,7 @@ export default function Devices() {
   const [people, setPeople] = useState<Record<string, Person>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { notify } = useNotice();
   const [showRevoked, setShowRevoked] = useState(false);
 
   const load = useCallback(async () => {
@@ -58,7 +59,7 @@ export default function Devices() {
   const act = async (fn: "approve_device" | "revoke_device", d: Device, reason: string) => {
     await rpc(fn, { p_device_id: d.id, p_reason: reason });
     const who = people[d.user_id]?.full_name ?? "this person";
-    setNotice(fn === "approve_device" ? `Approved ${who}'s phone.` : `Revoked ${who}'s phone.`);
+    notify(fn === "approve_device" ? `Approved ${who}'s phone.` : `Revoked ${who}'s phone.`);
     await load();
   };
 
@@ -74,7 +75,6 @@ export default function Devices() {
         A phone can take orders or payments only after you approve it. Approving a new phone retires the person&apos;s previous
         one.
       </p>
-      {notice && <output className="ok">{notice}</output>}
       <ListState loading={loading} error={error} empty={false} emptyText="" />
 
       {!loading && !error && (

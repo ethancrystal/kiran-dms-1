@@ -1,10 +1,14 @@
 "use client";
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
+import { FormErrorSummary } from "@/components/form-error-summary";
+import { Notice } from "@/components/notice";
 import { SalonSteps } from "@/components/order-steps";
 import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, picksPayload } from "@/components/request-lines";
 import { SalonInvoices } from "@/components/salon-invoices";
+import { basketErrors, type FieldError, generalError } from "@/lib/form-validation";
 import { rupees } from "@/lib/money";
 import { SALON_WAITING_TEXT } from "@/lib/overview";
 import { signedImageUrls } from "@/lib/product-images";
@@ -130,6 +134,7 @@ const itemText = (i: Item) => `${i.code} · ${i.product_name} ${i.variant} · ${
 // database's: the salon's own price, else the list price. A request may be edited or cancelled until
 // the office acts on it; then the database refuses and the page says why.
 export default function SalonHome() {
+  const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [pictures, setPictures] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
@@ -166,12 +171,13 @@ export default function SalonHome() {
   const done = async (message: string) => {
     setNotice(message);
     await load();
+    router.refresh();
   };
 
   return (
     <main>
       <h1>Your salon account</h1>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {state.kind === "loading" && <Loading />}
       {state.kind === "error" && (
         <p className="error" role="alert">
@@ -293,7 +299,8 @@ function Shop({
   const [adding, setAdding] = useState<Record<string, string>>({});
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<FieldError[]>([]);
+  const formRef = useRef<HTMLFormElement>(null);
   // One key per attempt: a retry after a lost answer is the same request (H-08).
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
   const [filter, setFilter] = useState<"all" | "low_stock">("all");
@@ -304,13 +311,13 @@ function Shop({
 
   const add = (i: Item) => {
     const qty = adding[i.sku_id] ?? "1";
-    setError(null);
+    setErrors([]);
     if (!i.in_stock) {
-      setError(`${i.code} is not available right now.`);
+      setErrors([generalError(`${i.code} is not available right now.`)]);
       return;
     }
     if (!Number.isInteger(Number(qty)) || Number(qty) < 1 || Number(qty) > QTY_MAX) {
-      setError(`Enter a whole quantity from 1 to ${QTY_MAX}.`);
+      setErrors([generalError(`Enter a whole quantity from 1 to ${QTY_MAX}.`)]);
       return;
     }
     setBasket((all) =>
@@ -412,12 +419,19 @@ function Shop({
       </section>
 
       <form
+        ref={formRef}
         className="card"
         aria-labelledby="basket-h"
         onSubmit={async (e) => {
           e.preventDefault();
           setBusy(true);
-          setError(null);
+          const problems = basketErrors(basket);
+          if (basket.length === 0) problems.unshift(generalError("Add at least one product to the basket."));
+          setErrors(problems);
+          if (problems.length > 0) {
+            setBusy(false);
+            return;
+          }
           try {
             const lines = picksPayload(basket.map((b) => newPick(b.skuId, b.qty)));
             if (!lines) throw new Error("Add at least one product to the basket.");
@@ -427,7 +441,7 @@ function Shop({
             setClientId(crypto.randomUUID());
             await onSent();
           } catch (err) {
-            setError((err as Error).message);
+            setErrors([generalError((err as Error).message)]);
           } finally {
             setBusy(false);
           }
@@ -469,11 +483,7 @@ function Shop({
         )}
         <label htmlFor="basket-note">A note for the office (optional)</label>
         <textarea id="basket-note" rows={NOTE_ROWS} value={note} onChange={(e) => setNote(e.target.value)} maxLength={NOTE_MAX} />
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormErrorSummary errors={errors} id="basket-errors" />
         <button type="submit" disabled={busy || !canOrder || basket.length === 0}>
           {busy ? "Sending…" : "Send request"}
         </button>
