@@ -284,7 +284,7 @@ describe("internal functions are not callable by app roles", () => {
       "rep_reorder_route", "rep_respond_handover", "rep_submit_delivery", "request_approval", "request_device_id", "reveal_phone", "revoke_device", "salon_apply", "salon_balance",
       "salon_cancel_request", "salon_catalogue", "salon_credit_status", "salon_edit_request", "salon_installments", "salon_invoice_document", "salon_login_status",
       "salon_me", "salon_my_account", "salon_my_invoices", "salon_my_orders", "salon_my_requests", "salon_notes", "salon_order_steps", "salon_stages", "salon_submit_request", "salon_visits",
-      "self_ok", "stock_on_hand", "storefront_image_published", "update_salon", "user_role",
+      "self_ok", "stock_on_hand", "storefront_image_published", "supplier_grant_set", "supplier_list", "supplier_upsert", "update_salon", "user_role",
       "warehouse_availability",
       // supplier_list, supplier_upsert and supplier_grant_set: migration 20261121150000 (P1-05 first
       // slice). The first two require the vault grant and AAL2 (app.has_vault_grant); the third is

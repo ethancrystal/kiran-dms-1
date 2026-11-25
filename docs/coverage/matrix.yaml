@@ -1141,14 +1141,14 @@ rows:
     domain: Vault
     requirement: Supplier records in a separate schema, no direct API exposure, readable only via role-checked functions
     refs: 03; 07; audit:mcv
-    backend: none found (schemas created and locked only)
-    database: supplier_vault (empty), vault_api (empty)
-    frontend: none
-    roles: O/Mg would read
+    backend: vault_api.supplier_list and vault_api.supplier_upsert (vault grant + AAL2 checked in the database), vault_api.supplier_grant_set (owner only)
+    database: supplier_vault (supplier, supplier_grant), vault_api (grant-checked functions only)
+    frontend: apps/web/app/office/(shell)/vault/suppliers/page.tsx
+    roles: O/Mg read and write behind the grant; O toggles the grant
     calculations: n/a
     evidence: supabase/tests/schema-hygiene.test.ts | supplier_vault is unreachable for every application role; supabase/tests/verifier-attacks.test.ts | vault isolation
-    status: NOT STARTED
-    notes: Status cell: NOT STARTED (P1-05). Doc 07 encryption gap recorded (alignment §2); worktree in flight (C0)
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-05 first slice on the branch; B-63 encryption decision open, so nothing here is VERIFIED). Frontend cell: the suppliers screen on the same branch, which only reports the database's answer
   - id: VLT-02
     domain: Vault
     requirement: POs and goods receipts in the vault; receipt creates the public movement without cost or supplier reference

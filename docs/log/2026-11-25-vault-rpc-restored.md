@@ -25,3 +25,21 @@
 - [x] Evidence recorded from real commands (H-23, H-24)
 
 **Next / needs:** CI re-run on the pushed head. PR #137 stays a snapshot awaiting MJ's encryption decision (B-63); this only removes the red check, it does not decide anything.
+
+---
+
+**Second pass (same task, same head):** the other two red jobs on #137.
+
+- `agent-policy-files` → `coverage matrix violation: uncovered route: apps/web/app/office/(shell)/vault/suppliers/page.tsx (no row's frontend cites this page.tsx)`. Fixed by making VLT-01 the row that cites the screen: its backend, database, frontend and status cells now describe what the branch actually contains (`vault_api.supplier_list`, `supplier_upsert`, `supplier_grant_set`; `supplier_vault.supplier`, `supplier_grant`; the suppliers page). Status stays IN PROGRESS, because B-63 is open and the matrix has no PARTIALLY IMPLEMENTED word (the checker rejected it with the legal list).
+- `migrations + RLS matrix` → `verifier-attacks.test.ts:259` expected 210 executable function names, received 213: `supplier_grant_set`, `supplier_list`, `supplier_upsert`. They are the vault slice's own functions and the file already carried a comment describing them, but the names were never added to the expected list. Added in name order; no assertion relaxed, and the comment that explains the grant/AAL2/owner checks stays.
+
+**Evidence (second pass):**
+
+```
+node scripts/coverage/check.mjs
+  -> coverage matrix OK: rows 120, doc 03 ids 179, excluded 59, routes covered 60, uncovered 0
+pnpm lint
+  -> Checked 314 files. No fixes applied. 39 warnings, 2 infos (baseline), exit 0
+```
+
+**Not run here:** the full `pnpm db:test` against a throwaway Postgres — it is the CI job's business, and the local Windows run of that suite is the known stall (B-64).
