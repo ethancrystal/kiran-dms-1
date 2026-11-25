@@ -25,6 +25,8 @@ exit 0, two pre-existing img warnings on the shop pages
 
 Not run: pnpm db:test, the Playwright suites, and a browser pass of the two new screens. No migration, policy or grant changed. node_modules was reinstalled from the lockfile because pdfkit was missing; the lockfile was not changed.
 
+The coverage checker refused the first push because the two new pages were not cited in docs/coverage/matrix.yaml. CTL-04 now cites the deposit page and is IN PROGRESS. PAY-07 cites the write-off page. Slip photos, the two-day deposit alert, and a second person on the write-off are still absent.
+
 **Next / needs:** An independent check of the two screens on a real stack, including a manager refused by the write-off function and a deposit larger than office cash. Bulk catalogue import is still the per-row upload. The write-off function does not yet match the 2026-11-20 ruling that an owner or a manager may decide, with maker not equal to checker. Do not widen the function in the page.
 
 Security checklist:
