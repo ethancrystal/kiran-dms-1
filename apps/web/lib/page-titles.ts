@@ -14,6 +14,8 @@ const EXACT: Record<string, string> = {
   "/office/stock": "Stock",
   "/office/stock/levels": "Stock levels",
   "/office/receivables": "Receivables",
+  "/office/writeoffs": "Write-offs",
+  "/office/deposits": "Bank deposits",
   "/office/handovers": "Handovers",
   "/office/commission": "Commission",
   "/office/investors": "Investors",

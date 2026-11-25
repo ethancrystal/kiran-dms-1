@@ -410,25 +410,30 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
   // The login page replaces its URL with /salon once the code verifies, and the account RPCs then
   // load async: a first paint racing the session cookie lands the terminal "no active salon
   // account" state, which the page has no recovery of its own (CI runs 44935095247 and 45020066925
-  // both lost that race). The journey reloads while that state is showing and then asserts the real
-  // account. The assertion is unchanged: the salon must end on its ready portal.
+  // both lost that race). Reload that state once. Reloading on every poll aborted the retry
+  // (office browser job on main 45479247532 and on pull request 155).
+  await expect(salon.getByRole("heading", { name: "Your salon account" })).toBeVisible();
+  let recovered = false;
   await expect
     .poll(
       async () => {
-        if (
-          await salon
-            .getByTestId("salon-account-state")
-            .isVisible()
-            .catch(() => false)
-        ) {
+        const ready = await salon
+          .getByText(/Waiting for the office|Send request|cannot order/)
+          .first()
+          .isVisible()
+          .catch(() => false);
+        if (ready) return true;
+        const stuck = await salon
+          .getByTestId("salon-account-state")
+          .isVisible()
+          .catch(() => false);
+        if (stuck && !recovered) {
+          recovered = true;
           await salon.reload();
         }
-        return salon
-          .getByText(/Waiting for the office|Send request|order/i)
-          .first()
-          .isVisible();
+        return false;
       },
-      { timeout: 30_000, intervals: [1_000, 2_000, 4_000, 8_000] },
+      { timeout: 45_000, intervals: [1_000, 2_000, 4_000, 8_000] },
     )
     .toBe(true);
 });
@@ -512,7 +517,7 @@ test("rep field operations, phone reveal audit and salon portal edits", async ({
   // last() Approve is an older phone's button and never submits this one. Same shape as
   // office.spec.ts "owner approves a rep's phone".
   await pendingRow.getByRole("button", { name: "Approve" }).click();
-  await expect(office.getByText(`Approved ${seed.people.journeyRep.name}'s phone.`)).toBeVisible();
+  await expect(office.getByTestId("device-notice")).toHaveText(`Approved ${seed.people.journeyRep.name}'s phone.`);
 
   await repPage.goto("/app/day");
   await repPage

@@ -137,7 +137,7 @@ export default function Handovers() {
           Office cash: <strong data-testid="office-cash">{rupees(office.balance_paisa)}</strong>{" "}
           <span className="muted">
             (cash reps handed over, once acknowledged or settled, plus cash the office collected itself, less cash payments that
-            were reversed. Bank deposits are not recorded here yet, so this figure does not go down when cash is banked.)
+            were reversed and less bank deposits.)
           </span>
         </p>
       )}
