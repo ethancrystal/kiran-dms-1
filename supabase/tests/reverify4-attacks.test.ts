@@ -337,9 +337,10 @@ describe("activity-log-check after L-0046 (re-verifier-4)", { timeout: 120_000 }
   }
   const P = entry("TASK", "P0-04");
 
-  it("control: a legitimate code change with a valid entry passes; a code change without one fails", () => {
+  // MJ, 2026-11-25 (2026-11-25-grok-drop-log-entry-rule): a missing entry no longer fails the job.
+  it("control: a legitimate code change with a valid entry passes; a code change without one is accepted (rule dropped by MJ, 2026-11-25)", () => {
     expect(check(P, { "apps/web/lib/rv4.ts": "export const a = 1;\n" }).status).toBe(0);
-    expect(check([], { "apps/web/lib/rv4.ts": "export const a = 1;\n" }).status).toBe(1);
+    expect(check([], { "apps/web/lib/rv4.ts": "export const a = 1;\n" }).status).toBe(0);
   });
 
   it("DEFECT CHECK (rule 2): a code fence opened inside a list item hides a forged, rendered VERIFIED header and raw HTML", () => {
