@@ -26,8 +26,6 @@
 
 **Next / needs:** CI re-run on the pushed head. PR #137 stays a snapshot awaiting MJ's encryption decision (B-63); this only removes the red check, it does not decide anything.
 
----
-
 **Second pass (same task, same head):** the other two red jobs on #137.
 
 - `agent-policy-files` → `coverage matrix violation: uncovered route: apps/web/app/office/(shell)/vault/suppliers/page.tsx (no row's frontend cites this page.tsx)`. Fixed by making VLT-01 the row that cites the screen: its backend, database, frontend and status cells now describe what the branch actually contains (`vault_api.supplier_list`, `supplier_upsert`, `supplier_grant_set`; `supplier_vault.supplier`, `supplier_grant`; the suppliers page). Status stays IN PROGRESS, because B-63 is open and the matrix has no PARTIALLY IMPLEMENTED word (the checker rejected it with the legal list).
