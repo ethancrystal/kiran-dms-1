@@ -176,7 +176,7 @@ test("owner approves a rep's phone (SEC-03), and it moves to Approved", async ({
   await expect(row).toBeVisible();
   await row.getByRole("button", { name: "Approve" }).click();
   await row.getByRole("button", { name: "Approve" }).click();
-  await expect(page.getByText(`Approved ${rep2.name}'s phone.`)).toBeVisible();
+  await expect(page.getByTestId("device-notice")).toHaveText(`Approved ${rep2.name}'s phone.`);
   await expect(page.getByRole("heading", { name: "Waiting for approval (0)" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Approved (1)" })).toBeVisible();
 });
@@ -288,7 +288,7 @@ test("a rep signs in with an email code, waits for approval, then checks in and 
   const row = office.getByRole("row", { name: new RegExp(rep.name.replace(/[[\]]/g, "\\$&")) });
   await row.getByRole("button", { name: "Approve" }).click();
   await row.getByRole("button", { name: "Approve" }).click();
-  await expect(office.getByText(`Approved ${rep.name}'s phone.`)).toBeVisible();
+  await expect(office.getByTestId("device-notice")).toHaveText(`Approved ${rep.name}'s phone.`);
 
   await page.reload();
   await expect(page.getByText("This phone is approved.")).toBeVisible();

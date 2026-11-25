@@ -27,6 +27,8 @@ Not run: pnpm db:test, the Playwright suites, and a browser pass of the two new 
 
 The coverage checker refused the first push because the two new pages were not cited in docs/coverage/matrix.yaml. CTL-04 now cites the deposit page and is IN PROGRESS. PAY-07 cites the write-off page. Slip photos, the two-day deposit alert, and a second person on the write-off are still absent.
 
+The office browser job then failed on two tests that already fail on main (run 45479247532). The device approval sentence is shown twice, inline and in the notice, so a page-wide text lookup is ambiguous. Those assertions now read the inline device-notice. The salon portal poll reloaded on every pass and aborted its own retry; it now reloads the no-account state once.
+
 **Next / needs:** An independent check of the two screens on a real stack, including a manager refused by the write-off function and a deposit larger than office cash. Bulk catalogue import is still the per-row upload. The write-off function does not yet match the 2026-11-20 ruling that an owner or a manager may decide, with maker not equal to checker. Do not widen the function in the page.
 
 Security checklist:
