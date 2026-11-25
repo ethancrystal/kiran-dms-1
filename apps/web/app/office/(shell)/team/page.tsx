@@ -102,7 +102,7 @@ export default function Team() {
       )}
       <ListState loading={loading} error={error} empty={people.length === 0} emptyText="No people yet." />
       {!loading && !error && people.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>Name</th>
@@ -115,14 +115,14 @@ export default function Team() {
           <tbody>
             {people.map((p) => (
               <tr key={p.id}>
-                <td>{p.full_name}</td>
-                <td>{p.role}</td>
-                <td>
+                <td data-label="Name">{p.full_name}</td>
+                <td data-label="Role">{p.role}</td>
+                <td data-label="Status">
                   <span className={`badge ${p.status}`}>{p.status}</span>
                 </td>
-                <td>{p.phone ?? "—"}</td>
+                <td data-label="Phone">{p.phone ?? "—"}</td>
                 {isOwner && (
-                  <td className="actions">
+                  <td className="actions" data-label="Action">
                     {p.role !== "owner" && p.status === "active" && (
                       <ConfirmAction
                         label="Suspend"

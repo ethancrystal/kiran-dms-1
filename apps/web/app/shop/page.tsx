@@ -94,7 +94,7 @@ export default function ShopPage() {
                   <div className="row spread">
                     <span className="shop-price">{minPrice !== null ? `From ${rupees(minPrice)}` : "List price on inquiry"}</span>
                     <span className={`badge ${anyInStock ? "active" : "suspended"}`}>
-                      {anyInStock ? "In stock" : "Out of stock"}
+                      {anyInStock ? "In stock" : "Not available"}
                     </span>
                   </div>
                 </div>

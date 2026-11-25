@@ -86,7 +86,7 @@ export default function ShopProductPage({ params }: { params: Promise<{ slug: st
                     {currentSku.list_price_paisa !== null ? rupees(currentSku.list_price_paisa) : "Price on inquiry"}
                   </p>
                   <span className={`badge ${currentSku.in_stock ? "active" : "suspended"}`}>
-                    {currentSku.in_stock ? "In stock" : "Out of stock"}
+                    {currentSku.in_stock ? "In stock" : "Not available"}
                   </span>
                 </div>
               )}

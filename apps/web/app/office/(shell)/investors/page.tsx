@@ -66,7 +66,7 @@ export default function Investors() {
       <h2>Investors</h2>
       <ListState loading={loading} error={error} empty={investors.length === 0} emptyText="No investors yet." />
       {!loading && !error && investors.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>Investor</th>

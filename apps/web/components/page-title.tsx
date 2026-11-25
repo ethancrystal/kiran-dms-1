@@ -12,3 +12,11 @@ export function PageTitle() {
   }, [pathname]);
   return null;
 }
+
+/** The current page name, for the shell header (audit F10/C12). */
+export function CurrentPage() {
+  const pathname = usePathname();
+  const full = titleFor(pathname);
+  const name = full.endsWith(" · Kiran DMS") ? full.slice(0, -" · Kiran DMS".length) : full;
+  return <span className="page-title">{name}</span>;
+}

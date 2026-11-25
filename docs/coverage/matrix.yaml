@@ -692,7 +692,7 @@ rows:
     calculations: ledger-derived balance
     evidence: supabase/tests/handovers.test.ts | handovers; supabase/tests/audit-fixes.test.ts | M7 suspended-rep cash
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-07 L-0359). Office cash = handovers in − deposits out; deposits absent
+    notes: Status cell: IN PROGRESS (P1-07 L-0359). Office cash is the ledger. A bank deposit writes an office out. The screen is /office/deposits (2026-11-25).
   - id: PAY-05
     domain: Payments, cash and handovers
     requirement: Daily handover: counted cash, computed variance, reason, append-only, reversal only
@@ -711,12 +711,12 @@ rows:
     refs: 03; 09; A-14; audit:mcv
     backend: office_receivables_ageing (20261103154528)
     database: installment, payment, invoice, rep_territory
-    frontend: apps/web/app/office/(shell)/receivables/page.tsx
+    frontend: apps/web/app/office/(shell)/receivables/page.tsx; apps/web/app/office/(shell)/writeoffs/page.tsx
     roles: O/Mg
     calculations: buckets by days past due (Karachi); rep attribution per A-14 (confirmed L-0361)
     evidence: supabase/tests/receivables-ageing.test.ts | receivables ageing
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-07 part a L-0353/L-0355). A-14 confirmed; per-bucket equality in e2e unverified (verification-infra §5)
+    notes: Status cell: IN PROGRESS (P1-07 part a L-0353/L-0355). A-14 confirmed; per-bucket equality in e2e unverified (verification-infra section 5). The write-off screen calls owner_writeoff_receivable, which still requires the owner in one step (2026-11-25).
   - id: PAY-08
     domain: Payments, cash and handovers
     requirement: Overdue escalation ladder: manual flags P1 (block), timers/auto P2
@@ -793,14 +793,14 @@ rows:
     domain: Payments, cash and handovers
     requirement: Cash in office is a tracked balance; deposits recorded with slip photo and matched; >2 working days triggers owner alert
     refs: 03; 13; audit:mcv
-    backend: none found (office_cash_position assumes deposits)
-    database: cash_ledger_entry (partial)
-    frontend: none
+    backend: office_record_bank_deposit, office_bank_deposits, office_cash_position (20261122020000)
+    database: bank_deposit, cash_ledger_entry
+    frontend: apps/web/app/office/(shell)/deposits/page.tsx
     roles: O/Mg
-    calculations: office_cash_position = handovers in − deposits out (deposits absent)
+    calculations: a deposit cannot exceed office cash; the ledger records office out and bank in
     evidence: none
-    status: NOT STARTED
-    notes: Status cell: NOT STARTED (P1-07 note deposits not started; slice C7). office_cash.max_age_working_days unread; no storage for slips. Evidence cell: none found
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (screen 2026-11-25, log 2026-11-25-office-deposits-writeoffs). Slip photo and the two-working-day owner alert are not built. No new database test in this slice.
   - id: CTL-17
     domain: Payments, cash and handovers
     requirement: Intraday cash cap: new cash collections refused above the threshold until handover/deposit; manager notified

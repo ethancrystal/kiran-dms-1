@@ -127,7 +127,7 @@ export default function StockLevels() {
             {low.length === 0 ? (
               <p className="muted">Nothing is at or below its reorder point.</p>
             ) : (
-              <table>
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th>SKU</th>
@@ -158,7 +158,7 @@ export default function StockLevels() {
             {skus.length === 0 ? (
               <p className="muted">No active SKU yet.</p>
             ) : (
-              <table>
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th>SKU</th>

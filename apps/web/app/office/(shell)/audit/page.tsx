@@ -136,7 +136,7 @@ export default function AuditAndRemindersPage() {
 
         {!loading && !error && events.length > 0 && (
           <>
-            <table>
+            <table className="data-table">
               <thead>
                 <tr>
                   <th>Seq</th>
