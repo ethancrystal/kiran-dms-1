@@ -230,11 +230,30 @@ test("sidebar: grouped, collapsible by keyboard, the current page marked, and us
     "Inventory and Stock",
     "Money and Collections",
     "Field Team",
+    "Classified",
   ]);
   // No page that does not exist is listed; Routes exists since slice 11 (P1-29), Settings is owner-only, so this manager's sidebar has no Settings link.
   await expect(nav.getByRole("link", { name: "Routes", exact: true })).toHaveCount(1);
   await expect(nav.getByRole("link", { name: "Settings" })).toHaveCount(0);
   await expect(navLink(page, "Overview")).toHaveAttribute("aria-current", "page");
+
+  // The vault is a grant, not a role (VLT-06, P1-05): this manager holds it by default, revoking it removes
+  // the group on the next request, and granting it back restores it. Hiding is convenience: vault_api refuses
+  // the page for anyone without the grant and AAL2 whatever the sidebar shows.
+  await expect(navLink(page, "Supplier vault")).toHaveCount(1);
+  await sql(OWNER, "select app.owner_set_vault_grant($1, false, $2)", [
+    manager.id,
+    "[Test] revoke the vault grant for the sidebar check",
+  ]);
+  await page.reload();
+  await expect(navLink(page, "Supplier vault")).toHaveCount(0);
+  await expect(nav.locator("summary")).toHaveCount(6);
+  await sql(OWNER, "select app.owner_set_vault_grant($1, true, $2)", [
+    manager.id,
+    "[Test] restore the vault grant after the sidebar check",
+  ]);
+  await page.reload();
+  await expect(navLink(page, "Supplier vault")).toHaveCount(1);
 
   // Folding a group hides its links; the keyboard opens it again.
   const group = nav.locator("summary", { hasText: "Orders and Deliveries" });

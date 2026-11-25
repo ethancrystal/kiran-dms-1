@@ -181,7 +181,8 @@ export const ACCEPTANCE: Entry[] = [
   },
   {
     // 07.5.1 With a rep token, every vault_api function returns permission denied; no vault table appears in the REST
-    // schema. (vault_api has no functions yet, so that half holds trivially until P1-05.)
+    // schema. (vault_api's three functions exist since P1-05; the verifier-attacks test checks that
+    // set and its grants, and reverify2 §7.2 re-checks the gate from the catalog.)
     criterion: "07.5.1",
     evidence: [
       ...tests("schema-hygiene.test.ts", ["supplier_vault is unreachable for every application role (doc 07 §5.1)"]),

@@ -232,11 +232,28 @@ describe("§7 sweep, written independently by re-verifier-2", () => {
     ["owner", OWNER], ["ownerAal1", OWNER_AAL1], ["suspended", SUSPENDED],
   ];
 
-  it("§7.2 vault: no app role can use supplier_vault; vault_api has no functions; only granted AAL2 office has the grant", async () => {
+  // Re-verified 2026-11-25 against P1-05: the earlier form of this check asserted that vault_api held no
+  // functions, which was true only while the schema was an empty container. The invariant is the set, not
+  // emptiness: exactly the three vault RPCs, executable by authenticated alone, each calling a gate.
+  it("§7.2 vault: no app role can use supplier_vault; vault_api exposes only the three gated vault RPCs; only granted AAL2 office has the grant", async () => {
     const { rows } = await run("postgres", `
       select r, has_schema_privilege(r, 'supplier_vault', 'usage') u from unnest(array['anon','authenticated','service_role']) r`);
     expect(rows.every((x) => x.u === false)).toBe(true);
-    expect((await run("postgres", "select count(*)::int n from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'vault_api'")).rows[0].n).toBe(0);
+    const fns = (
+      await run<{ name: string; anon_ok: boolean; auth_ok: boolean; svc_ok: boolean; body: string }>("postgres", `
+        select p.proname as name,
+               has_function_privilege('anon', p.oid, 'execute') as anon_ok,
+               has_function_privilege('authenticated', p.oid, 'execute') as auth_ok,
+               has_function_privilege('service_role', p.oid, 'execute') as svc_ok,
+               pg_get_functiondef(p.oid) as body
+        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+        where n.nspname = 'vault_api' order by 1`)
+    ).rows;
+    expect(fns.map((f) => f.name)).toEqual(["supplier_grant_set", "supplier_list", "supplier_upsert"]);
+    for (const f of fns) {
+      expect([f.name, f.anon_ok, f.auth_ok, f.svc_ok]).toEqual([f.name, false, true, false]);
+      expect(f.body, `${f.name} calls no gate`).toMatch(/app\.(has_vault_grant|assert_owner)\(/);
+    }
     const grants: Record<string, boolean | string> = {};
     for (const [k, who] of PERSONAS) {
       try { grants[k] = (await run(who, "select app.has_vault_grant() g")).rows[0].g; } catch (e) { grants[k] = (e as { code: string }).code; }

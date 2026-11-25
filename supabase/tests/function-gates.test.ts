@@ -424,9 +424,10 @@ describe("every function a client can call passes a gate (doc 06 10.3)", () => {
     // A sample of the three families (office write, rep write, rep read): all found, all gated.
     const sample = ["app.office_set_sku_price", "app.rep_record_payment", "app.owner_set_role", "app.my_day", "app.rep_check_in"];
     expect(sample.filter((n) => !rows.some((r) => r.name === n && r.gated))).toEqual([]);
-    // Two schemas carry callable functions: app (business RPCs and RLS helpers) and storefront (the two public
-    // catalogue reads moved there by 20261122010000, B-62). If another schema gains one, it is swept like the rest.
-    expect([...new Set(rows.map((r) => r.name.split(".")[0]))].sort()).toEqual(["app", "storefront"]);
+    // Three schemas carry callable functions: app (business RPCs and RLS helpers), storefront (the two public
+    // catalogue reads moved there by 20261122010000, B-62) and vault_api (the three vault RPCs added by
+    // 20261121150000, P1-05). If another schema gains one, it is swept like the rest.
+    expect([...new Set(rows.map((r) => r.name.split(".")[0]))].sort()).toEqual(["app", "storefront", "vault_api"]);
   });
 
   it("every function that authenticated or anon can execute calls a gate, or is on the allowlist with a reason", async () => {
