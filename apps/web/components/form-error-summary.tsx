@@ -47,8 +47,8 @@ export function FormErrorSummary({
     <div id={id} className="error-summary" role="alert" data-testid="form-error-summary">
       <strong>{title}</strong>
       <ul>
-        {errors.map((e, i) => (
-          <li key={`${e.field ?? "general"}-${i}`}>
+        {errors.map((e) => (
+          <li key={`${e.field ?? "general"}-${e.message}`}>
             {e.field ? (
               <a
                 href={`#${e.field}`}

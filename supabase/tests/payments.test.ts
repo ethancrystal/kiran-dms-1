@@ -956,13 +956,14 @@ describe("replay, server time and concurrency of a payment's client_id (H-08, H-
     ["bank name", "manager", { bank: "Other Bank" }],
     ["bank reference", "manager", { ref: "TRX-0015" }],
     ["actor", "owner", {}],
-  ] as Array<
-    [string, P, { amount?: number; bank?: string; ref?: string }]
-  >)("refuses an office replay whose %s alone changed", async (_name, who, over) => {
-    const p = id();
-    const message = await txError([...standard(), officeCall("manager", p), officeCall(who, p, over)]);
-    expect(message).toContain("client_id already used with different content");
-  });
+  ] as Array<[string, P, { amount?: number; bank?: string; ref?: string }]>)(
+    "refuses an office replay whose %s alone changed",
+    async (_name, who, over) => {
+      const p = id();
+      const message = await txError([...standard(), officeCall("manager", p), officeCall(who, p, over)]);
+      expect(message).toContain("client_id already used with different content");
+    },
+  );
 
   it("an exact office replay returns the same receipt", async () => {
     const p = id();

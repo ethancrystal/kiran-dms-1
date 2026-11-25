@@ -317,6 +317,10 @@ function BankForm({ row, onDone }: { row: ConfigRow; onDone: Done }) {
       <h2 id="banks-h">Bank accounts printed on invoices</h2>
       <Saved row={row} />
       {accounts.map((a, i) => (
+        // The two bank accounts are a fixed, positional pair: every handler reads and writes by index
+        // (set(i, k, v), filter(_, j) => j !== i) and the list is never reordered, so the position is
+        // the row's identity and there is no id to key on.
+        // biome-ignore lint/suspicious/noArrayIndexKey: positional bank-account rows, identity is the index
         <fieldset key={`account-${i + 1}`}>
           <legend>Account {i + 1}</legend>
           {BANK_FIELDS.map(([k, text]) => (
