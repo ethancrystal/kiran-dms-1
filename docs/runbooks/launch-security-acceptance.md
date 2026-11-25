@@ -116,13 +116,13 @@ Notes:
 
 - test: `supabase/tests/schema-hygiene.test.ts::supplier_vault is unreachable for every application role (doc 07 §5.1)`
 - test: `supabase/tests/schema-hygiene.test.ts::no public column name hints at supplier or cost data (H-01, H-27)`
-- test: `supabase/tests/verifier-attacks.test.ts::supplier_vault is unreachable for every app role; vault_api has no functions yet`
+- test: `supabase/tests/verifier-attacks.test.ts::supplier_vault is unreachable for every app role; vault_api exposes only the three vault RPCs`
 - blocked: `P1-05`
 
 Notes:
 
 - The first half is proven at the database: no application role can reach the vault schema, and no public column name hints at supplier or cost data. The tests check grants, not a live REST call.
-- Vault reads appearing in the access log and the digest need the vault itself, which is task P1-05. No vault migration exists yet.
+- The vault now exists (migration 20261121150000, P1-05): `supplier_vault.supplier` and `supplier_vault.vault_access_log`, reachable only through the three `vault_api` functions that check the grant and AAL2, each call writing an access-log row. What still waits on P1-05 is the digest of vault reads and the dump-ciphertext guarantee (B-63), which is why the criterion stays partial.
 
 ### 06.10.5 Audit chain verifies; mirror receives rows nightly
 
@@ -172,12 +172,12 @@ Notes:
 ### 07.5.1 Rep token cannot reach the vault
 
 - test: `supabase/tests/schema-hygiene.test.ts::supplier_vault is unreachable for every application role (doc 07 §5.1)`
-- test: `supabase/tests/verifier-attacks.test.ts::supplier_vault is unreachable for every app role; vault_api has no functions yet`
+- test: `supabase/tests/verifier-attacks.test.ts::supplier_vault is unreachable for every app role; vault_api exposes only the three vault RPCs`
 - test: `supabase/tests/reverify3-attacks.test.ts::§7.2 vault: no persona reaches supplier_vault; the grant is true only for granted office at AAL2, and an owner revoke bites at once`
 
 Notes:
 
-- `vault_api` has no functions yet, so "every `vault_api` function returns `permission denied`" holds because there is nothing to call. The schema-level tests above are the real evidence: no application role can use the vault schema, and no vault table is exposed. When P1-05 adds functions, they must be added to this check.
+- `vault_api` now holds exactly three functions (`supplier_list`, `supplier_upsert`, `supplier_grant_set`), each executable by `authenticated` only and gated on the vault grant plus AAL2; `anon` and `service_role` hold no execute privilege on any of them. The verifier-attacks test above checks that set, and the schema-level tests still prove no application role can use the `supplier_vault` schema.
 
 ### 07.5.2 Manager without grant refused; with grant and AAL2 allowed and logged
 

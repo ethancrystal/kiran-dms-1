@@ -1115,6 +1115,19 @@ const MATRIX: Row[] = [
       service_role: "true",
     },
   },
+  // P1-05 supplier vault (migration 20261121150000). The schema is revoked from anon, authenticated
+  // and service_role (20261024223304), and both tables carry RLS with no policy, so every persona is
+  // denied reads and direct writes; only a vault_api function that checks the grant and AAL2 gets in.
+  {
+    table: "supplier_vault.supplier",
+    writeCol: "name",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  {
+    table: "supplier_vault.vault_access_log",
+    writeCol: "action",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
 ];
 
 // The rows of a table that match a predicate, as a sorted list of whole-row text: row identity,
