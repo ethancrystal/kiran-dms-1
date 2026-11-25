@@ -211,22 +211,22 @@ afterAll(async () => {
 });
 
 describe("the office records investors and their money (CAP-01, CAP-02)", () => {
-  it.each([
-    ["manager"],
-    ["owner"],
-  ] as const)("%s adds an investor, an investment, a profit decision and payouts; the figures are derived from the rows", async (who) => {
-    const [i, m, d, p1, p2] = [uuid(), uuid(), uuid(), uuid(), uuid()];
-    const rows = await last([
-      [who, create(i, "[Dummy] Investor One", PHONE, "[Dummy] met at the office")],
-      [who, invest(m, investorOf(i), X1, D_X1, "[Dummy] first money")],
-      [who, decide(d, investmentOf(m), X1_PROFIT, D_X1_PROFIT)],
-      [who, pay(p1, investmentOf(m), "profit", X1_PAID, D_X1_PAID)],
-      [who, pay(p2, investmentOf(m), "principal", X1_RETURNED, D_X1_RETURNED, "bank", "[Dummy] TRX-0001")],
-      [who, investorRow(i)],
-    ]);
-    expect(rows[0]).toEqual({ ...figures(X1, X1_RETURNED, X1_PROFIT, X1_PAID), status: "active" });
-    expect(rows[0].owed).toBe(String(X1_PROFIT - X1_PAID));
-  });
+  it.each([["manager"], ["owner"]] as const)(
+    "%s adds an investor, an investment, a profit decision and payouts; the figures are derived from the rows",
+    async (who) => {
+      const [i, m, d, p1, p2] = [uuid(), uuid(), uuid(), uuid(), uuid()];
+      const rows = await last([
+        [who, create(i, "[Dummy] Investor One", PHONE, "[Dummy] met at the office")],
+        [who, invest(m, investorOf(i), X1, D_X1, "[Dummy] first money")],
+        [who, decide(d, investmentOf(m), X1_PROFIT, D_X1_PROFIT)],
+        [who, pay(p1, investmentOf(m), "profit", X1_PAID, D_X1_PAID)],
+        [who, pay(p2, investmentOf(m), "principal", X1_RETURNED, D_X1_RETURNED, "bank", "[Dummy] TRX-0001")],
+        [who, investorRow(i)],
+      ]);
+      expect(rows[0]).toEqual({ ...figures(X1, X1_RETURNED, X1_PROFIT, X1_PAID), status: "active" });
+      expect(rows[0].owed).toBe(String(X1_PROFIT - X1_PAID));
+    },
+  );
 
   it("the investor row keeps the name, phone and note as typed, trimmed, and who created it", async () => {
     const i = uuid();

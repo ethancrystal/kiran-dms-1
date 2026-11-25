@@ -955,37 +955,37 @@ describe("D-46: the owner settles a disputed handover; the office withdraws an u
     expect(await txCode([...base(hc), repCash(id(), UNIT), count(id())])).toBe(WRONG_STATE);
   });
 
-  it.each([
-    "counted",
-    "rep",
-  ])("the owner settles it (%s): the cash moves as an acknowledgment, the rep sees why, the next count goes ahead", async (outcome) => {
-    const hc = id();
-    const scid = id();
-    const r = await tx([
-      ...base(hc),
-      mark(
-        "b",
-        `${repBalance} as rep, ${officeCash} as office, (select expected_paisa from public.handover where client_id = '${hc}') as exp,
+  it.each(["counted", "rep"])(
+    "the owner settles it (%s): the cash moves as an acknowledgment, the rep sees why, the next count goes ahead",
+    async (outcome) => {
+      const hc = id();
+      const scid = id();
+      const r = await tx([
+        ...base(hc),
+        mark(
+          "b",
+          `${repBalance} as rep, ${officeCash} as office, (select expected_paisa from public.handover where client_id = '${hc}') as exp,
                    (select counted_paisa from public.handover where client_id = '${hc}') as cnt`,
-      ),
-      settle("owner", hc, scid, outcome),
-      settle("owner", hc, scid, outcome),
-      mark("a", `${repBalance} as rep, ${officeCash} as office`),
-      mark(
-        "mine",
-        `(select jsonb_build_object('status', status, 'settlement', settlement, 'why', settlement_reason) from app.my_handovers() where handover_id = ${h(hc)}) as x`,
-        "repA",
-      ),
-      repCash(id(), UNIT),
-      count(id()),
-      mark("next", "1 as ok"),
-    ]);
-    expect(r.set[0]).toMatchObject({ outcome, settled_by_role: "owner" });
-    expect(n(r.a[0].rep)).toBe(n(r.b[0].rep) - n(r.b[0].exp));
-    expect(n(r.a[0].office)).toBe(n(r.b[0].office) + n(r.b[0].cnt));
-    expect(r.mine[0].x).toEqual({ status: "settled", settlement: outcome, why: "checked the till roll" });
-    expect(r.next[0].ok).toBe(1);
-  });
+        ),
+        settle("owner", hc, scid, outcome),
+        settle("owner", hc, scid, outcome),
+        mark("a", `${repBalance} as rep, ${officeCash} as office`),
+        mark(
+          "mine",
+          `(select jsonb_build_object('status', status, 'settlement', settlement, 'why', settlement_reason) from app.my_handovers() where handover_id = ${h(hc)}) as x`,
+          "repA",
+        ),
+        repCash(id(), UNIT),
+        count(id()),
+        mark("next", "1 as ok"),
+      ]);
+      expect(r.set[0]).toMatchObject({ outcome, settled_by_role: "owner" });
+      expect(n(r.a[0].rep)).toBe(n(r.b[0].rep) - n(r.b[0].exp));
+      expect(n(r.a[0].office)).toBe(n(r.b[0].office) + n(r.b[0].cnt));
+      expect(r.mine[0].x).toEqual({ status: "settled", settlement: outcome, why: "checked the till roll" });
+      expect(r.next[0].ok).toBe(1);
+    },
+  );
 
   it("refusals: the manager (42501), a bad outcome (22023), a second settlement (55000), a handover not under dispute (55000)", async () => {
     const hc = id();

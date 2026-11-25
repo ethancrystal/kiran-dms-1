@@ -139,17 +139,17 @@ afterAll(async () => {
 });
 
 describe("the office records cash collected from a salon (PAY-02, L-0362)", () => {
-  it.each([
-    "manager",
-    "owner",
-  ] as const)("%s: the cash goes to the office, not to any rep, and pays the oldest installments", async (who) => {
-    const p = id();
-    const [before] = await tx([...delivered(), ["postgres", BALANCES]]);
-    const [after] = await tx([...delivered(), officeCash(p, COLLECTED, who), ["postgres", BALANCES]]);
-    expect(n(after.office) - n(before.office)).toBe(COLLECTED);
-    expect(n(after.rep_a)).toBe(n(before.rep_a));
-    expect(n(before.owed) - n(after.owed)).toBe(COLLECTED);
-  });
+  it.each(["manager", "owner"] as const)(
+    "%s: the cash goes to the office, not to any rep, and pays the oldest installments",
+    async (who) => {
+      const p = id();
+      const [before] = await tx([...delivered(), ["postgres", BALANCES]]);
+      const [after] = await tx([...delivered(), officeCash(p, COLLECTED, who), ["postgres", BALANCES]]);
+      expect(n(after.office) - n(before.office)).toBe(COLLECTED);
+      expect(n(after.rep_a)).toBe(n(before.rep_a));
+      expect(n(before.owed) - n(after.owed)).toBe(COLLECTED);
+    },
+  );
 
   it("the payment is the office's own, flagged office_collected, with a numbered receipt", async () => {
     const p = id();
