@@ -30,6 +30,13 @@ export async function storefrontRpc<T = unknown>(fn: string, args: Record<string
   return data as T;
 }
 
+/** Calls a vault_api.* function (P1-05: the classified compartment, doc 07). Every call is grant-checked and AAL2-checked in the database. */
+export async function vaultRpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+  const { data, error } = await supabaseBrowser().schema("vault_api").rpc(fn, args);
+  if (error) throw new Error(messageOf(error, "The vault refused this request."));
+  return data as T;
+}
+
 /** Reads rows of a public table through RLS. Throws the database's message on refusal. */
 export async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown }>): Promise<T[]> {
   const { data, error } = await query;
