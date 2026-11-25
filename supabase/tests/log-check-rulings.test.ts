@@ -386,10 +386,10 @@ describe("log check: merged entries are immutable", { timeout: LOG_CHECK_TIMEOUT
 });
 
 describe("log check: a pull request that changes code needs evidence", { timeout: LOG_CHECK_TIMEOUT_MS }, () => {
-  it("refuses code or docs with no entry at all", () => {
-    expect(check(CODE, [])).toBe(1);
-    expect(check({ "docs/runbooks/x.md": "notes\n" }, [])).toBe(1);
-    expect(check({}, [], (t) => t.replace("## 3. Claiming work\n", "## 3. Claiming work\n\nA note.\n"))).toBe(1);
+  it("accepts code or docs with no entry at all", () => {
+    expect(check(CODE, [])).toBe(0);
+    expect(check({ "docs/runbooks/x.md": "notes\n" }, [])).toBe(0);
+    expect(check({}, [], (t) => t.replace("## 3. Claiming work\n", "## 3. Claiming work\n\nA note.\n"))).toBe(0);
   });
 
   it("refuses a code change whose entry has an empty Evidence section or no checklist", () => {

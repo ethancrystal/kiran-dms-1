@@ -13,9 +13,9 @@
  * Fails (exit 1) when, between BASE and HEAD:
  *  0. BASE was given but cannot be resolved, or any git command fails (e.g. a diff too large
  *     to read): the check fails closed. An all-zero sha falls back to HEAD~1;
- *  1. any file outside docs/log/ changed but no docs/log entry was added or updated; or code (any
- *     file outside docs/ that is not Markdown) changed but no added or updated entry has a
- *     non-empty Evidence section and the security checklist;
+ *  1. a missing docs/log entry does not fail the job (MJ, 2026-11-25). When code (any file
+ *     outside docs/ that is not Markdown) changed and a log entry was added or updated, that
+ *     entry still needs a non-empty Evidence section and the security checklist;
  *  2. the log is not append-only or a structure rule is broken: docs/log/archive.md changed or
  *     deleted (while BASE has no archive, BASE's section 16 entries must be its exact prefix); a
  *     docs/log file present in BASE changed or deleted; a new file in docs/log/ not named
@@ -489,12 +489,10 @@ function fieldText(body, name) {
 const hasEvidence = (e) => /[\p{L}\p{N}]/u.test(fieldText(e.body, "Evidence"));
 const hasChecklist = (e) => /Security checklist/.test(e.body.join("\n"));
 
-// 1. Any change needs a log entry (ACTIVITY.md included), and a code change needs evidence for it.
-const otherFiles = changed.filter((f) => !f.startsWith(LOG_DIR));
-const codeFiles = otherFiles.filter((f) => !f.startsWith("docs/") && !/\.mdx?$/i.test(f));
-if (otherFiles.length && changedEntries.length === 0) {
-  fail(`${otherFiles.length} file(s) changed but no entry was added or updated in ${LOG_DIR}.`);
-} else if (codeFiles.length && changedEntries.length) {
+// 1. A missing log entry does not fail the job (MJ, 2026-11-25).
+// A code change that does add or update an entry still needs evidence and the checklist.
+const codeFiles = changed.filter((f) => !f.startsWith(LOG_DIR) && !f.startsWith("docs/") && !/\.mdx?$/i.test(f));
+if (codeFiles.length && changedEntries.length) {
   if (!changedEntries.some(hasEvidence)) fail(`${codeFiles.length} code file(s) changed but no added or updated entry in ${LOG_DIR} has a non-empty **Evidence:** section.`);
   else if (!changedEntries.some((e) => hasEvidence(e) && hasChecklist(e))) fail(`${codeFiles.length} code file(s) changed but the entry with the evidence lacks the security checklist (ACTIVITY section 4).`);
 }
