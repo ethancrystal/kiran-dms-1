@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ListState } from "@/components/confirm-action";
 import { rupees } from "@/lib/money";
@@ -67,7 +68,8 @@ export default function Receivables() {
     <>
       <h1>Receivables</h1>
       <p className="muted">
-        What salons still owe, by days past each installment's due date (Karachi date). Paid installments are not shown.
+        What salons still owe, by days past each installment's due date (Karachi date). Paid installments are not shown.{" "}
+        <Link href="/office/writeoffs">Write off</Link> an installment that will not be collected.
       </p>
       <fieldset className="inline-form">
         <legend>Group by</legend>

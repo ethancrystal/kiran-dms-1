@@ -25,6 +25,8 @@ Office gating, precisely (verified in `apps/web/proxy.ts:40-43` and the `(shell)
 | `/office/products` | `(shell)/products/page.tsx` | Products | `office_catalogue`, `office_upsert_product_group`, `office_upsert_product`, `office_upsert_sku`, `office_set_sku_price`, `office_storefront_sheet`; `online-shop.tsx`: `office_set_storefront_published`, `office_upsert_storefront_category`, `office_upsert_storefront_product` | BUILT (P1-19/33); product-group controls owner-only (B-41 follow-up) |
 | `/office/receipts/[id]` | `(shell)/receipts/[id]/page.tsx` | Receipt | `receipt_document` | BUILT (P1-28) |
 | `/office/receivables` | `(shell)/receivables/page.tsx` | Receivables | `office_receivables_ageing` | BUILT (P1-07, PAY-07) |
+| `/office/deposits` | `(shell)/deposits/page.tsx` | Bank deposits | `office_record_bank_deposit`, `office_bank_deposits`, `office_cash_position` | BUILT 2026-11-25, awaiting an independent check |
+| `/office/writeoffs` | `(shell)/writeoffs/page.tsx` | Write-offs | `owner_writeoff_receivable`, `office_writeoffs`, `office_salon_open_installments` | BUILT 2026-11-25, awaiting an independent check |
 | `/office/reps` | `(shell)/reps/page.tsx` | Rep performance | `office_rep_month` | BUILT (P1-26/30) |
 | `/office/reps/[id]` | `(shell)/reps/[id]/page.tsx` | Rep (name) | `office_rep_detail`, `office_rep_cash_position`, `office_commission` | BUILT (P1-28); partial: payments/collections, handover history and approving from this page not built (frontend plan §6) |
 | `/office/routes` | `(shell)/routes/page.tsx` | Routes | `office_set_route`, `due_list`; `route_stop` reads | BUILT (P1-29) |
