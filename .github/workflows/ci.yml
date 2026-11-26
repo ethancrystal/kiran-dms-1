@@ -4,6 +4,12 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      playwright_grep:
+        description: "Run only stack journeys whose title matches this; empty runs the whole suite"
+        required: false
+        default: ""
 
 permissions:
   contents: read
@@ -243,9 +249,16 @@ jobs:
       - name: Seed synthetic people
         run: node scripts/e2e-stack-seed.mjs apps/web/e2e-stack/.seed.json
       - run: pnpm -C apps/web exec playwright install --with-deps chromium
-      - run: pnpm -C apps/web exec playwright test -c playwright.stack.config.ts --reporter=github,line
+      - name: Run the office browser journeys
+        run: |
+          if [ -n "$PLAYWRIGHT_GREP" ]; then
+            pnpm -C apps/web exec playwright test -c playwright.stack.config.ts --reporter=github,line --grep "$PLAYWRIGHT_GREP"
+          else
+            pnpm -C apps/web exec playwright test -c playwright.stack.config.ts --reporter=github,line
+          fi
         env:
           CI: "true"
+          PLAYWRIGHT_GREP: ${{ inputs.playwright_grep }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
