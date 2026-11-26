@@ -315,7 +315,11 @@ const MARKED = (code: string, bare: string) =>
 const GATE_NAMES = `array[${GATES.map(lit).join(", ")}]::text[]`;
 
 // Every function in our schemas that authenticated or anon can execute (extension-owned ones excluded).
-const INVENTORY = `
+// `only` narrows which functions the sweep reads, never how one is judged: the same CODE/BARE/GATED/MARKED
+// regexes run over each row either way, and each caller keeps only the rows it asserts on. The planted checks
+// pin one function each, so reading all ~190 rows 25 times bought nothing and cost 22 s of that test's 30 s
+// budget on a 2-vCPU host; under load it crossed the budget and failed the suite.
+const inventoryOf = (only = "") => `
   with f as (
     select n.nspname || '.' || p.proname || '(' || oidvectortypes(p.proargtypes) || ')' sig,
            n.nspname || '.' || p.proname name,
@@ -324,6 +328,7 @@ const INVENTORY = `
            ${CODE("p.prosrc")} code
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace
     where n.nspname in ${SCHEMAS}
+      ${only}
       and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
       and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))),
   g as (select f.*, ${BARE("f.code")} bare from f),
@@ -333,11 +338,18 @@ const INVENTORY = `
          (dev_g and not full_g and not marked) device_only,
          name = any (${GATE_NAMES}) is_gate
   from h`;
+const INVENTORY = inventoryOf();
+// What the planted checks read: the same sweep, limited to the functions this file plants.
+const PLANTED_ONLY = "and p.proname ~ '^zz_planted'";
+const INVENTORY_PLANTED = inventoryOf(PLANTED_ONLY);
 
 // The functions the sweep reports before the allowlist: executable, not a gate itself, no gate called at all.
 const UNGATED = `select sig t from (${INVENTORY}) i where not gated and not device_only and not is_gate order by 1`;
 // Executable, not a gate itself, and passing only on a device-only gate with no rep-only marker.
 const DEVICE_ONLY = `select sig t from (${INVENTORY}) i where device_only and not is_gate order by 1`;
+// The same two guards over the planted functions only: the planted checks assert on those rows and no others.
+const UNGATED_PLANTED = `select sig t from (${INVENTORY_PLANTED}) i where not gated and not device_only and not is_gate order by 1`;
+const DEVICE_ONLY_PLANTED = `select sig t from (${INVENTORY_PLANTED}) i where device_only and not is_gate order by 1`;
 
 // Gates whose definition is missing, duplicated, or lacks one of the parts that makes it a gate.
 const GATE_VALUES = [...GATE_DEFS, ...MARKER_DEFS].flatMap((g) => g.needs.map((n) => `(${lit(g.fn)}, ${lit(n)})`)).join(", ");
@@ -370,8 +382,8 @@ const planted = async (setup: string, guard: string) => {
   return res[res.length - 1].rows.map((r) => r.t);
 };
 const onlyPlanted = (rows: string[]) => rows.filter((t) => t.includes("zz_planted"));
-const plantedUngated = async (setup: string) => onlyPlanted(await planted(setup, UNGATED));
-const plantedDeviceOnly = async (setup: string) => onlyPlanted(await planted(setup, DEVICE_ONLY));
+const plantedUngated = async (setup: string) => onlyPlanted(await planted(setup, UNGATED_PLANTED));
+const plantedDeviceOnly = async (setup: string) => onlyPlanted(await planted(setup, DEVICE_ONLY_PLANTED));
 
 /** What is wrong with the exception list: a function that is gone, or one that no longer passes on a device-only gate alone. */
 async function exceptionProblems(list: Array<{ fn: string }>): Promise<string[]> {
