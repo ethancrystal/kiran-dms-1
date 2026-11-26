@@ -700,15 +700,15 @@ describe("reads: the office catalogue; nothing from the vault, no cost or margin
 
 // ---------------------------------------------------------------------------------------------
 describe("append-only history (H-06)", () => {
-  it.each([
-    "public.sku_price_change",
-    "public.salon_sku_price",
-  ])("%s refuses UPDATE, DELETE and TRUNCATE even for its owner", async (t) => {
-    await run(OWNER, salonPriceSql(id(), SALON2, SKU2, LIST2 - 1), [], C);
-    expect(await sqlstate("postgres", `update ${t} set reason = reason`)).toBe(DENIED);
-    expect(await sqlstate("postgres", `delete from ${t}`)).toBe(DENIED);
-    expect(await sqlstate("postgres", `truncate ${t}`)).toBe(DENIED);
-  });
+  it.each(["public.sku_price_change", "public.salon_sku_price"])(
+    "%s refuses UPDATE, DELETE and TRUNCATE even for its owner",
+    async (t) => {
+      await run(OWNER, salonPriceSql(id(), SALON2, SKU2, LIST2 - 1), [], C);
+      expect(await sqlstate("postgres", `update ${t} set reason = reason`)).toBe(DENIED);
+      expect(await sqlstate("postgres", `delete from ${t}`)).toBe(DENIED);
+      expect(await sqlstate("postgres", `truncate ${t}`)).toBe(DENIED);
+    },
+  );
 
   it("the audit chain still verifies", async () => {
     const { rows } = await run("postgres", "select * from control.verify_audit_chain()");

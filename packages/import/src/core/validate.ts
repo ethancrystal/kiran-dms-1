@@ -166,7 +166,7 @@ export function dryRun(headers: string[], rows: string[][], opts: DryRunOptions 
     const byNameArea = new Map<string, number[]>();
     for (const c of candidates) {
       for (const p of c.phones) byPhone.set(p, [...(byPhone.get(p) ?? []), c.row]);
-      const k = keyOf(c.name) + "|" + keyOf(c.area);
+      const k = `${keyOf(c.name)}|${keyOf(c.area)}`;
       byNameArea.set(k, [...(byNameArea.get(k) ?? []), c.row]);
     }
     for (const [p, rs] of byPhone) if (rs.length > 1) for (const row of rs) warnings.push({ row, field: "phone", message: `phone ${maskPhone(p)} is on ${rs.length} salons (rows ${rs.join(", ")}); flagged per CTL-18` });

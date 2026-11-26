@@ -84,6 +84,14 @@
           "suspicious": { "useIterableCallbackReturn": "warn" }
         }
       }
+    },
+    {
+      // reverify9 defines its own `before(heading, lines)` string helper (line 102) and imports no hook of
+      // that name, so 2.6.8's noDuplicateTestHooks reads two calls inside one `it` as duplicate hooks. The
+      // file is verifier-authored and changes only with MJ's approval (H-23), so the rule is off here
+      // rather than renaming the helper underneath the verifier.
+      "includes": ["supabase/tests/reverify9-attacks.test.ts"],
+      "linter": { "rules": { "suspicious": { "noDuplicateTestHooks": "off" } } }
     }
   ]
 }

@@ -102,7 +102,7 @@ function check(c: Case): { status: number | null; out: string } {
 const before = (heading: string, lines: string[]) => (t: string) => {
   const i = t.indexOf(`\n${heading}`);
   if (i < 0) throw new Error(`heading not found: ${heading}`);
-  return t.slice(0, i + 1) + lines.join("\n") + "\n" + t.slice(i + 1);
+  return `${t.slice(0, i + 1) + lines.join("\n")}\n${t.slice(i + 1)}`;
 };
 
 describe("activity-log-check P0-09 after L-0082 (re-verifier-9)", { timeout: 300_000 }, () => {

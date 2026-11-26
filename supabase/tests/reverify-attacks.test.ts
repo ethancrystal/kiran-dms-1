@@ -93,7 +93,7 @@ describe("device gate on write paths (doc 04 invariant 7)", () => {
   it("QUESTION (not a defect): an unapproved-phone session can create unlimited pending devices", async () => {
     let sql = asUser(fx.repA.id, "aal1", "dev-not-approved-0000");
     for (let i = 0; i < 50; i++) sql += `select app.register_device('dev-flood-${randomUUID()}');`;
-    sql += "reset role; select count(*)::int n from public.device where user_id = '" + fx.repA.id + "' and status = 'pending';";
+    sql += `reset role; select count(*)::int n from public.device where user_id = '${fx.repA.id}' and status = 'pending';`;
     const n = last(await run("postgres", sql))[0].n;
     // Observed on 2026-10-25: all 50 accepted (no cap or rate limit). Asserted loosely so a future cap does not fail this test.
     expect(n).toBeGreaterThanOrEqual(1);
@@ -225,7 +225,7 @@ describe("upgrade path: a database that had devices before migration 0004", () =
     const migDir = join(root, "supabase", "migrations");
     const files = readdirSync(migDir).filter((f) => f.endsWith(".sql")).sort();
     const pre = files.filter((f) => f < "20261024232225");
-    const hardening = files.find((f) => f.startsWith("20261024232225"))!;
+    const _hardening = files.find((f) => f.startsWith("20261024232225"))!;
     const baseUrl = inject("databaseUrl");
     const dbName = `kiran_reverify_${randomUUID().replace(/-/g, "").slice(0, 12)}`;
     const admin = new pg.Client({ connectionString: baseUrl });

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { use } from "react";
+import { Loading } from "@/components/page-state";
 import { useRpcRead } from "@/components/use-rpc-read";
 import type { CommissionStatement } from "@/lib/commission";
 import { fullDay, isUuid } from "@/lib/documents";
@@ -127,12 +128,7 @@ export default function RepDetailPage({ params }: { params: Promise<{ id: string
 
 function RepView({ id }: { id: string }) {
   const read = useRpcRead<RepDetail>("office_rep_detail", { p_rep_id: id }, id);
-  if (read.loading)
-    return (
-      <p className="muted" aria-busy="true">
-        Loading…
-      </p>
-    );
+  if (read.loading) return <Loading />;
   if (read.error || !read.data) {
     return (
       <>
@@ -214,7 +210,7 @@ function Detail({ repId, d }: { repId: string; d: RepDetail }) {
       {d.orders.length === 0 ? (
         <p className="muted">No order has this rep yet.</p>
       ) : (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>Placed</th>
@@ -226,14 +222,14 @@ function Detail({ repId, d }: { repId: string; d: RepDetail }) {
           <tbody>
             {d.orders.map((o) => (
               <tr key={o.order_id} data-testid="rep-order">
-                <td>
+                <td data-label="Placed">
                   <Link href={`/office/orders/${o.order_id}`}>{when(o.created_at)}</Link>
                 </td>
-                <td>
+                <td data-label="Salon">
                   <Link href={`/office/salons/${o.salon_id}`}>{o.salon_name ?? UNNAMED}</Link>
                 </td>
-                <td>{plain(o.status)}</td>
-                <td>{rupees(o.total_paisa)}</td>
+                <td data-label="Status">{plain(o.status)}</td>
+                <td data-label="Amount">{rupees(o.total_paisa)}</td>
               </tr>
             ))}
           </tbody>
@@ -313,7 +309,7 @@ function Detail({ repId, d }: { repId: string; d: RepDetail }) {
       {d.days.length === 0 ? (
         <p className="muted">No day recorded yet.</p>
       ) : (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>Day</th>
@@ -327,15 +323,15 @@ function Detail({ repId, d }: { repId: string; d: RepDetail }) {
           <tbody>
             {d.days.map((x) => (
               <tr key={x.day} data-testid="rep-day">
-                <td>{fullDay(x.day)}</td>
-                <td>
+                <td data-label="Day">{fullDay(x.day)}</td>
+                <td data-label="Status">
                   {DAY_TEXT[x.status] ?? x.status}
                   {x.close_reason && <div className="muted">{x.close_reason}</div>}
                 </td>
-                <td>{when(x.check_in_at)}</td>
-                <td>{x.check_out_at ? when(x.check_out_at) : "Not yet"}</td>
-                <td>{x.visits}</td>
-                <td>{x.bag_variance_units}</td>
+                <td data-label="In">{when(x.check_in_at)}</td>
+                <td data-label="Out">{x.check_out_at ? when(x.check_out_at) : "Not yet"}</td>
+                <td data-label="Visits">{x.visits}</td>
+                <td data-label="Bag difference (units)">{x.bag_variance_units}</td>
               </tr>
             ))}
           </tbody>
@@ -364,7 +360,7 @@ function Detail({ repId, d }: { repId: string; d: RepDetail }) {
       {!d.has_bag && <p className="muted">This rep has no bag yet.</p>}
       {d.has_bag && d.bag.length === 0 && <p className="muted">The bag is empty.</p>}
       {d.bag.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>SKU</th>
@@ -375,9 +371,9 @@ function Detail({ repId, d }: { repId: string; d: RepDetail }) {
           <tbody>
             {d.bag.map((b) => (
               <tr key={b.code} data-testid="rep-bag">
-                <td>{b.code}</td>
-                <td>{b.variant}</td>
-                <td>{b.on_hand}</td>
+                <td data-label="SKU">{b.code}</td>
+                <td data-label="Variant">{b.variant}</td>
+                <td data-label="Units">{b.on_hand}</td>
               </tr>
             ))}
           </tbody>
@@ -401,11 +397,7 @@ function Money({ repId, month }: { repId: string; month: RepDetail["month"] }) {
   const inHand = cash.data?.[0];
   return (
     <>
-      {(commission.loading || cash.loading) && (
-        <p className="muted" aria-busy="true">
-          Loading…
-        </p>
-      )}
+      {(commission.loading || cash.loading) && <Loading />}
       {(commission.error || cash.error) && (
         <p className="error" role="alert">
           {commission.error ?? cash.error}

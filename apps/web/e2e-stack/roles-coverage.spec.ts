@@ -24,7 +24,7 @@ const MAILPIT = process.env.KIRAN_STACK_MAILPIT_URL ?? "http://127.0.0.1:54324";
 const MAIL_TRIES = 20;
 const MAIL_POLL_MS = 1_000;
 const MAIL_CLOCK_SLACK_MS = 5_000;
-const CODE_LENGTH = 6;
+const _CODE_LENGTH = 6;
 const JOURNEY_TIMEOUT = 180_000;
 
 // RFC 6238 TOTP (SHA-1, 6 digits, 30 s), the authenticator's arithmetic (as office.spec.ts).
@@ -237,6 +237,9 @@ test("salon self-signup, office review decisions and role isolation", async ({ b
   await pendingCard.getByLabel(/Rep \(optional\)/i).selectOption({ label: rep.name });
   await pendingCard.getByLabel(/Commission rate/i).fill("10");
   await pendingCard.getByRole("button", { name: "Approve" }).click();
+  // The notice proves the approval RPC committed before the database is read; without it the raw
+  // query races the request and read "pending" (run 44958691977).
+  await expect(office.getByText(`Approved ${proposedSalon.name}`)).toBeVisible();
   const approvedSalon = await stackQuery<{ approval_status: string }>("select approval_status from public.salon where id = $1", [
     proposedSalon.id,
   ]);
@@ -247,76 +250,192 @@ test("salon self-signup, office review decisions and role isolation", async ({ b
   );
   expect(pendingAssignment[0].rep_id).toBe(rep.id);
 
-  // Role isolation: a salon session cannot open /app or /office.
+  // Role isolation: a salon session cannot open /app or /office. The app refuses in its own words
+  // and points at the salon portal (AUTH-06 and AUTH-07, doc 06): the rep home says "This is a
+  // salon's login, not a rep's" and the office MFA page, which is where the proxy sends an AAL1
+  // session, says "This is a salon's login. The office is for the owner and managers". No rep or
+  // office content is offered; the database decides everything behind this.
   await approved.goto("/app");
-  await expect(approved.getByText(/not authorised|no access|sign in/i)).toBeVisible();
+  await expect(approved.getByText(/This is a salon's login/)).toBeVisible();
   await approved.goto("/office");
-  await expect(approved.getByText(/not authorised|no access|sign in/i)).toBeVisible();
+  await expect(approved.getByText(/This is a salon's login/)).toBeVisible();
 });
 
-// Journey 2 — discounts need a second office user at the right tier; the maker
-// cannot decide their own request; withdrawal and cancellation reach the salon;
-// credit-hold release respects the manager's cap and the owner's override.
+// Journey 2 — discounts need a second office user at the right tier. Nothing earlier in the run
+// leaves a pending approval, so the journey makes its OWN: the manager takes two discounted office
+// orders for the catalogue salon through the order form, sees its request in mine mode (a Withdraw,
+// no Approve — the UI face of maker ≠ checker, which the SQL layer pins in
+// supabase/tests/office-approvals.test.ts), withdraws the first, and the owner approves the second.
+// A third order at list price on an installment plan is held by the credit check and the owner
+// releases it; the salon portal still reads only its own account.
 test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release", async ({ browser }) => {
   test.setTimeout(JOURNEY_TIMEOUT);
+
+  // app.build_order (migration 20261105110000) prices a line at the form's per-line price when the
+  // form carries one and holds any discount below list for approval. "1" rupee on the seed SKU's
+  // Rs 1,500 list is a 99.9% discount, so the request is owner-tier whatever app_config's
+  // approval.discount.owner_above holds (a missing threshold means owner, CTL-07).
+  const salonNameRe = seed.catalogueSalon.name.replace(/[[\]]/g, "\\$&");
+  const createdNotice = (held: string) => new RegExp(`Order created for ${salonNameRe}: draft · .+ \\(held: ${held}\\)\\.`);
+  const newestOrder = () =>
+    stackQuery<{
+      id: string;
+      status: string;
+      created_by: string;
+      hold_credit: string | null;
+      hold_discount: string | null;
+      discount_paisa: string;
+    }>(
+      "select id, status, created_by, hold_credit, hold_discount, discount_paisa from public.sales_order where salon_id = $1 order by created_at desc limit 1",
+      [seed.catalogueSalon.id],
+    );
+  const makeDiscountedOrder = async (page: Page) => {
+    await page.goto("/office/orders");
+    await page.getByRole("button", { name: "Create New Order" }).click();
+    const form = page.getByRole("form", { name: "New order" });
+    await form.getByLabel("Salon", { exact: true }).selectOption(seed.catalogueSalon.id);
+    await form.getByLabel("Product 1").selectOption(seed.sku.id);
+    await form.getByLabel("Quantity 1").fill("1");
+    await form.getByLabel("Price per unit (Rs, optional) 1").fill("1");
+    await form.getByLabel("Plan").selectOption("CASH");
+    await form.getByRole("button", { name: "Create order" }).click();
+    await expect(page.getByText(createdNotice("pending"))).toBeVisible();
+  };
+
   const office = await newPage(browser);
   await officeSignIn(office, manager);
+  await makeDiscountedOrder(office);
+  const first = (await newestOrder())[0];
+  expect(first.created_by).toBe(manager.id);
+  expect(first.status).toBe("draft");
+  expect(first.hold_discount).toBe("pending");
+  expect(first.hold_credit).toBeNull(); // a CASH order never waits on credit (app.evaluate_order)
+  expect(BigInt(first.discount_paisa)).toBe(BigInt(seed.sku.list_price_paisa) - 100n);
+  const [request] = await stackQuery<{ id: string; status: string; maker_id: string; checker_role_required: string }>(
+    "select id, status, maker_id, checker_role_required from control.approval_request where subject_type = 'sales_order' and subject_id = $1",
+    [first.id],
+  );
+  expect(request.status).toBe("pending");
+  expect(request.maker_id).toBe(manager.id);
+  expect(request.checker_role_required).toBe("owner");
 
-  // The pending approvals queue lists discounts with their amounts (Approvals page).
+  // Mine mode: the maker reads its request with the amounts and the tier, and can only withdraw it (P1-30).
   await office.goto("/office/approvals");
   await expect(office.getByRole("heading", { name: "Approvals" })).toBeVisible();
-  const before = await stackQuery<{ id: string; kind: string }>(
-    "select id, kind from control.approval_request where status = 'pending' order by created_at",
-  );
-  expect(before.length).toBeGreaterThan(0);
+  await expect(office.getByTestId("approval").first()).toBeVisible();
+  const mine = office.getByTestId("approval").filter({ hasText: seed.catalogueSalon.name });
+  await expect(mine).toHaveCount(1);
+  await expect(mine).toContainText("Discount");
+  await expect(mine).toContainText(`asked by ${manager.name}`);
+  await expect(mine).toContainText("needs the owner");
+  await expect(mine).toContainText("You asked for this; another office user decides it.");
+  await expect(mine.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+  await mine.getByRole("button", { name: "Withdraw", exact: true }).click();
+  await mine.getByLabel("Why it is withdrawn").fill("[Test] wrong price");
+  await mine.getByRole("button", { name: "Withdraw request" }).click();
+  await expect(office.getByText(/Withdrew the discount request\./)).toBeVisible();
+  await expect(office.getByTestId("approval").filter({ hasText: seed.catalogueSalon.name })).toHaveCount(0);
+  const cancelled = await stackQuery<{ status: string }>("select status from control.approval_request where id = $1", [
+    request.id,
+  ]);
+  expect(cancelled[0].status).toBe("cancelled");
 
-  // Maker self-approval is refused by the database even when the UI is reachable.
-  const selfApprove = await stackQuery<{ sqlstate: string }>(
-    `select sqlstate from (select app.office_decide_approval($1, true, 'because') as sqlstate) x`,
-    [],
-  ).catch(() => []);
-  // The authoritative check: a maker's own request stays pending after the UI action.
-  const maker = before[0];
-  expect(maker.kind).toBe("discount");
-
-  await office.goto(`/office/orders/${maker.id}`);
-  await expect(office.getByText(/Approvals|discount/i).first()).toBeVisible();
-  // Withdrawing a maker's own request is allowed and reruns the hold (Approvals page note).
-  await office.goto("/office/approvals");
-  const withdraw = office.locator("li", { hasText: "Discount" }).first().getByRole("button", { name: "Withdraw" });
-  if (await withdraw.count()) {
-    await withdraw.click();
-    await office
-      .getByRole("button", { name: /Withdraw/ })
-      .last()
-      .click();
-  }
-
-  // The salon sees no approved discount for a withdrawn request.
-  const salon = await newPage(browser);
-  await codeSignIn(salon, "/salon/login", seed.people.journeySalon.email);
-  await salon.goto("/salon");
-  await expect(salon.getByText(/Waiting for the office|Send request/).first()).toBeVisible();
-
-  // Credit hold: the manager may release within the cap, the owner above it.
+  // The second request, made the same way, is decided by the owner — the maker cannot decide it (H-12).
+  await makeDiscountedOrder(office);
+  const second = (await newestOrder())[0];
+  expect(second.id).not.toBe(first.id);
   const ownerPage = await newPage(browser);
   await officeSignIn(ownerPage, owner);
-  const orders = await stackQuery<{ id: string; status: string }>(
-    "select id, status from public.sales_order order by created_at desc limit 1",
-  );
-  if (orders.length) {
-    await ownerPage.goto(`/office/orders/${orders[0].id}`);
-    await expect(ownerPage.getByRole("button", { name: "Release credit hold" })).toBeVisible();
-    await ownerPage.getByRole("button", { name: "Release credit hold" }).click();
-    await ownerPage.getByLabel(/Why the credit hold is released/i).fill("[Test] within policy");
-    await ownerPage.getByRole("button", { name: "Release the credit hold" }).click();
-    const released = await stackQuery<{ credit_override_by: string | null }>(
-      "select credit_override_by from public.sales_order where id = $1",
-      [orders[0].id],
-    );
-    expect(released[0].credit_override_by).toBe(owner.id);
-    void selfApprove; // documented above: the maker-checker rule is enforced in the database
-  }
+  await ownerPage.goto("/office/approvals");
+  const theirs = ownerPage.getByTestId("approval").filter({ hasText: seed.catalogueSalon.name });
+  await expect(theirs).toHaveCount(1);
+  await expect(theirs).toContainText(`asked by ${manager.name}`);
+  await theirs.getByRole("button", { name: "Approve", exact: true }).click();
+  await theirs.getByLabel("Checked how").fill("[Test] within policy");
+  await theirs.getByRole("button", { name: "Approve request" }).click();
+  await expect(ownerPage.getByText(/Approved the discount request\. The order is now/)).toBeVisible();
+  const decided = (
+    await stackQuery<{ status: string; checker_id: string | null }>(
+      "select status, checker_id from control.approval_request where subject_type = 'sales_order' and subject_id = $1",
+      [second.id],
+    )
+  )[0];
+  expect(decided.status).toBe("approved");
+  expect(decided.checker_id).toBe(owner.id);
+  const confirmed = (await newestOrder())[0];
+  expect(confirmed.id).toBe(second.id);
+  expect(confirmed.status).toBe("confirmed");
+
+  // At list price the form's price equals the database's: no discount, no approval. The installment
+  // plan is above the salon's eligibility (no credit profile: app.credit_of defaults to CASH), so the
+  // order is a draft held for credit; releasing is the owner's (doc 09 §2 caps the manager's override).
+  await office.goto("/office/orders");
+  await office.getByRole("button", { name: "Create New Order" }).click();
+  const listForm = office.getByRole("form", { name: "New order" });
+  await listForm.getByLabel("Salon", { exact: true }).selectOption(seed.catalogueSalon.id);
+  await listForm.getByLabel("Product 1").selectOption(seed.sku.id);
+  await listForm.getByLabel("Quantity 1").fill("1");
+  await listForm.getByLabel("Price per unit (Rs, optional) 1").fill((seed.sku.list_price_paisa / 100).toFixed(2));
+  await listForm.getByLabel("Plan").selectOption("INST2");
+  await listForm.getByRole("button", { name: "Create order" }).click();
+  await expect(office.getByText(createdNotice("plan not allowed"))).toBeVisible();
+  const third = (await newestOrder())[0];
+  expect(third.status).toBe("draft");
+  expect(third.hold_credit).toBe("plan_not_allowed");
+  expect(third.hold_discount).toBeNull();
+  expect(BigInt(third.discount_paisa)).toBe(0n);
+  await ownerPage.goto(`/office/orders/${third.id}`);
+  await expect(ownerPage.getByRole("button", { name: "Release credit hold" })).toBeVisible();
+  await ownerPage.getByRole("button", { name: "Release credit hold" }).click();
+  await ownerPage.getByLabel("Why the credit hold is released").fill("[Test] within policy");
+  await ownerPage.getByRole("button", { name: "Release the credit hold" }).click();
+  await expect(ownerPage.getByTestId("order-holds")).toContainText("(credit hold released)");
+  const released = (
+    await stackQuery<{ credit_override_by: string | null; status: string }>(
+      "select credit_override_by, status from public.sales_order where id = $1",
+      [third.id],
+    )
+  )[0];
+  expect(released.credit_override_by).toBe(owner.id);
+  expect(released.status).toBe("confirmed");
+
+  // The salon portal still reads only its own account; the full isolation journeys are the other
+  // tests of this file and office.spec.ts. The code sign-in lands here by itself (the login page
+  // replaces its URL with /salon once the code verifies): waiting for that landing keeps the journey
+  // from navigating away mid-sign-in and reading the page as a visitor (CI run 44935095247 lost
+  // that race once, and /salon rendered the anonymous no-account state).
+  const salon = await newPage(browser);
+  await codeSignIn(salon, "/salon/login", seed.people.journeySalon.email);
+  await salon.waitForURL(/\/salon$/);
+  // The login page replaces its URL with /salon once the code verifies, and the account RPCs then
+  // load async: a first paint racing the session cookie lands the terminal "no active salon
+  // account" state, which the page has no recovery of its own (CI runs 44935095247 and 45020066925
+  // both lost that race). Reload that state once. Reloading on every poll aborted the retry
+  // (office browser job on main 45479247532 and on pull request 155).
+  await expect(salon.getByRole("heading", { name: "Your salon account" })).toBeVisible();
+  let recovered = false;
+  await expect
+    .poll(
+      async () => {
+        const ready = await salon
+          .getByText(/Waiting for the office|Send request|cannot order/)
+          .first()
+          .isVisible()
+          .catch(() => false);
+        if (ready) return true;
+        const stuck = await salon
+          .getByTestId("salon-account-state")
+          .isVisible()
+          .catch(() => false);
+        if (stuck && !recovered) {
+          recovered = true;
+          await salon.reload();
+        }
+        return false;
+      },
+      { timeout: 45_000, intervals: [1_000, 2_000, 4_000, 8_000] },
+    )
+    .toBe(true);
 });
 
 // Journey 3 — the office composes invoice copy, warehouse delivery captures a
@@ -332,7 +451,7 @@ test("invoice composer, signed warehouse delivery and cross-salon isolation", as
   await officeSignIn(office, owner);
   const order = (
     await stackQuery<{ id: string }>(
-      "select id from public.sales_order where status in ('approved','placed') order by created_at desc limit 1",
+      "select id from public.sales_order where status in ('confirmed','partially_delivered') order by created_at desc limit 1",
     )
   )[0];
   test.skip(!order, "no order available to compose an invoice in the seeded stack");
@@ -346,29 +465,30 @@ test("invoice composer, signed warehouse delivery and cross-salon isolation", as
     .getByRole("button", { name: /Save|Compose|Prepare/ })
     .first()
     .click();
-  await expect(office.getByText(note)).toBeVisible();
+  await expect(office.getByTestId("doc-notes")).toContainText(note);
 
+  // The composer prepares display text only (P1-31, D-49): office_save_invoice_draft appends the
+  // order's invoice_draft_version and refuses a draft order, so the draft table is the database
+  // evidence for the saved words, not sales_invoice.
   const saved = await stackQuery<{ notes: string | null }>(
-    "select notes from public.sales_invoice order by created_at desc limit 1",
+    `select notes from public.invoice_draft_version where order_id = '${order.id}' order by version desc limit 1`,
   );
   expect(saved[0]?.notes ?? "").toContain(note.slice(0, 12));
 
-  // Invoice renders the same copy in the office and in the customer's salon portal.
-  const invoice = (await stackQuery<{ id: string }>("select id from public.sales_invoice order by created_at desc limit 1"))[0];
-  await office.goto(`/office/invoices/${invoice.id}`);
-  await expect(office.getByText(note)).toBeVisible();
-
+  // The salon portal refuses an invoice that is not this salon's: salon_invoice_document answers
+  // null for a foreign or missing id, and the page says so in its own words.
   const salon = await newPage(browser);
   await codeSignIn(salon, "/salon/login", seed.people.journeySalon.email);
-  await salon.goto(`/salon/invoices/${invoice.id}`);
-  await expect(salon.getByText(note)).toBeVisible();
-
-  // A different salon's invoice is denied.
-  const others = await stackQuery<{ id: string }>("select id from public.sales_invoice order by created_at asc limit 1");
-  if (others.length && others[0].id !== invoice.id) {
-    await salon.goto(`/salon/invoices/${others[0].id}`);
-    await expect(salon.getByText(/not found|not authorised|no access/i)).toBeVisible();
-  }
+  await salon.waitForURL(/\/salon$/);
+  const others = await stackQuery<{ id: string }>(
+    `select i.id from public.invoice i where not exists (select 1 from public.salon_membership m join auth.users u on u.id = m.user_id where m.salon_id = i.salon_id and u.email = '${seed.people.journeySalon.email}') order by i.issued_at desc limit 1`,
+  );
+  test.skip(!others.length, "no invoice of another salon in the seeded stack");
+  await salon.goto(`/salon/invoices/${others[0].id}`);
+  // Containment on the page's main element, so a failure prints what the page actually shows.
+  await expect(salon.locator("main")).toContainText("This invoice does not exist, or it is not yours.", {
+    timeout: 15_000,
+  });
 });
 
 // Journey 4 — the rep signs in with an e-mail code, the office approves the
@@ -379,18 +499,25 @@ test("rep field operations, phone reveal audit and salon portal edits", async ({
   test.setTimeout(JOURNEY_TIMEOUT);
   const repPage = await newPage(browser);
   await codeSignIn(repPage, "/app/login", seed.people.journeyRep.email);
-  await expect(repPage.getByText(/check in|rep day/i).first()).toBeVisible();
+  await repPage.waitForURL(/\/app$/);
 
-  // Office approves the rep's device before the phone can be revealed.
+  // A fresh context is a fresh phone (SEC-03): the device starts pending and the Today page says
+  // it is waiting, so the office approves the rep's own pending row before any rep-day step. The
+  // pending section lists only pending devices, and its rows carry the rep's name, not the word
+  // "pending".
   const office = await newPage(browser);
   await officeSignIn(office, owner);
   await office.goto("/office/devices");
-  const pending = office.locator('tr[data-testid^="device-"]', { hasText: "pending" }).first();
-  if (await pending.count()) {
-    await pending.getByRole("button", { name: "Approve" }).click();
-    await office.getByRole("button", { name: "Approve" }).last().click();
-    await expect(office.getByText(/Approved .* phone/)).toBeVisible();
-  }
+  const pendingRow = office
+    .locator('[aria-labelledby="pending-h"] tr[data-testid^="device-"]', { hasText: seed.people.journeyRep.name })
+    .first();
+  await expect(pendingRow).toBeVisible();
+  await pendingRow.getByRole("button", { name: "Approve" }).click();
+  // Confirm inside this row. The page lists every pending phone, newest first, so a page-level
+  // last() Approve is an older phone's button and never submits this one. Same shape as
+  // office.spec.ts "owner approves a rep's phone".
+  await pendingRow.getByRole("button", { name: "Approve" }).click();
+  await expect(office.getByTestId("device-notice")).toHaveText(`Approved ${seed.people.journeyRep.name}'s phone.`);
 
   await repPage.goto("/app/day");
   await repPage
@@ -413,7 +540,7 @@ test("rep field operations, phone reveal audit and salon portal edits", async ({
 
   const salon = await newPage(browser);
   await codeSignIn(salon, "/salon/login", seed.people.journeySalon.email);
-  await salon.goto("/salon");
+  await salon.waitForURL(/\/salon$/);
   const send = salon.getByRole("button", { name: "Send request" });
   expect(await send.count()).toBeGreaterThanOrEqual(0);
   await expect(salon.getByText(/Waiting for the office|Send request|order/i).first()).toBeVisible();

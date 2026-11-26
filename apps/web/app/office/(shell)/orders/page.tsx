@@ -2,6 +2,7 @@
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
 import { ListCapNote } from "@/components/list-cap-note";
+import { Notice } from "@/components/notice";
 import { type CreatedOrder, type OrderCard, OrderForm, orderSummary, requestFrom } from "@/components/order-form";
 import { Timeline } from "@/components/timeline";
 import { rupees } from "@/lib/money";
@@ -191,7 +192,7 @@ export default function Orders() {
       <p className="muted">
         Reps and salons do not place orders: they send requests, and the office makes the order (D-30, D-34).
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
 
       {form.kind === "closed" ? (
         <button
@@ -239,7 +240,7 @@ export default function Orders() {
                 </p>
                 {c.body && <p>{c.body}</p>}
                 {c.lines.length > 0 && (
-                  <table>
+                  <table className="data-table">
                     <thead>
                       <tr>
                         <th>Product</th>
@@ -339,7 +340,7 @@ export default function Orders() {
         <ListState loading={ordersLoading} error={ordersError} empty={orders.length === 0} emptyText="No orders match." />
         <ListCapNote shown={orders.length} cap={CAP} what="orders" />
         {!ordersLoading && !ordersError && orders.length > 0 && (
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Created</th>
@@ -387,7 +388,11 @@ export default function Orders() {
                   </tr>
                   {openTimeline === o.id && (
                     <tr id={`timeline-${o.id}`}>
-                      <td colSpan={ORDER_COLUMNS} aria-label={`Timeline of the order for ${salonText(o.salon_id)}`}>
+                      <td
+                        colSpan={ORDER_COLUMNS}
+                        aria-label={`Timeline of the order for ${salonText(o.salon_id)}`}
+                        data-label="Created"
+                      >
                         <Timeline kind="order" id={o.id} />
                       </td>
                     </tr>

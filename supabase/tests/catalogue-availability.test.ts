@@ -36,7 +36,7 @@ const RECEIVED = 9;
 const QUARANTINED = 4;
 
 // The catalogue row as the salon may read it: every column of migration 20261105150000, in order,
-// plus in_stock last. No quantity, location or movement key exists.
+// plus in_stock and is_low_stock. No quantity, location or movement key exists.
 const ROW_KEYS = [
   "product_id",
   "brand_label",
@@ -52,6 +52,7 @@ const ROW_KEYS = [
   "price_paisa",
   "own_price",
   "in_stock",
+  "is_low_stock",
 ];
 
 let login: Login;
@@ -130,7 +131,8 @@ describe("salon catalogue availability (INV-12)", () => {
     expect(empty).toBeDefined();
     expect(Object.keys(empty as object)).toEqual(ROW_KEYS);
     expect(empty?.in_stock).toBe(false);
-    // The declared OUT parameters: in_stock is the only stock-shaped column, and it is a boolean.
+    expect(empty?.is_low_stock).toBe(false);
+    // The declared OUT parameters: in_stock and is_low_stock are the stock-shaped columns, and both are booleans.
     const { rows: params } = await run(
       "postgres",
       `select parameter_name, data_type from information_schema.parameters
@@ -139,6 +141,7 @@ describe("salon catalogue availability (INV-12)", () => {
     );
     expect(params.map((p) => String(p.parameter_name))).toEqual(ROW_KEYS);
     expect(params.find((p) => p.parameter_name === "in_stock")?.data_type).toBe("boolean");
+    expect(params.find((p) => p.parameter_name === "is_low_stock")?.data_type).toBe("boolean");
     expect(params.filter((p) => /qty|quantity|on_hand|units|available/i.test(String(p.parameter_name)))).toEqual([]);
     // H-10: no table stores a stock figure for the salon to read.
     const { rows: stored } = await run(

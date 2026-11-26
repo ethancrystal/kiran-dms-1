@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { use } from "react";
+import { Loading } from "@/components/page-state";
 import { ReceiptSheet } from "@/components/receipt-sheet";
 import { useRpcRead } from "@/components/use-rpc-read";
 import { isUuid, type ReceiptDocument } from "@/lib/documents";
@@ -18,18 +19,13 @@ const NotFound = () => (
     <p className="error" role="alert">
       This receipt does not exist, or it is not one you recorded.
     </p>
-    <Link href="/app/handovers">Back to your payments</Link>
+    <Link href="/app">Back to your payments</Link>
   </>
 );
 
 function Receipt({ id }: { id: string }) {
   const read = useRpcRead<ReceiptDocument | null>("receipt_document", { p_receipt_id: id }, id);
-  if (read.loading)
-    return (
-      <p className="muted" aria-busy="true">
-        Loading…
-      </p>
-    );
+  if (read.loading) return <Loading />;
   if (read.error)
     return (
       <p className="error" role="alert">
@@ -40,7 +36,7 @@ function Receipt({ id }: { id: string }) {
   return (
     <article>
       <p className="row no-print">
-        <Link href="/app/handovers">Back to your payments</Link>
+        <Link href="/app">Back to your payments</Link>
       </p>
       <ReceiptSheet doc={read.data} />
     </article>

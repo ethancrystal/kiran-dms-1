@@ -129,7 +129,7 @@ export default function OfficeSalons() {
       </form>
       <ListState loading={loading} error={error} empty={list.length === 0} emptyText="No salons match." />
       {!loading && !error && list.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>Salon</th>

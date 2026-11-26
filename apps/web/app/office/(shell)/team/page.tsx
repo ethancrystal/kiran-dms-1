@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { db, mySession, type Role, rows, rpc, type Session } from "@/lib/rpc";
 
 type Person = {
@@ -15,10 +16,20 @@ type Person = {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+// The database's own roles: public.app_role (migration 20261024223304), mirrored by Role in
+// lib/rpc.ts. app.owner_set_role (same migration) accepts exactly these values, so the control
+// offers the enum and nothing else; the labels follow the page's existing wording (Sales rep).
+const ROLES: { value: Role; label: string }[] = [
+  { value: "owner", label: "Owner" },
+  { value: "manager", label: "Manager" },
+  { value: "rep", label: "Sales rep" },
+];
+
 // People and their status. Doc 06 §2: users are governance, owner-only at AAL2 (H-15); a manager
 // sees the list but no controls, and the database refuses the calls anyway. A person first signs
 // in once (office: password; rep: email code), sees their sign-in code, and gives it to the owner,
-// who adds their profile here (app.owner_create_user). Reps and salons are invited on People
+// who adds their profile here (app.owner_create_user) and can change a person's role
+// (app.owner_set_role). Reps and salons are invited on People
 // (D-39); a login that redeems no invitation has no profile and sees nothing (RLS).
 export default function Team() {
   const [me, setMe] = useState<Session | null>(null);
@@ -55,16 +66,25 @@ export default function Team() {
     await load();
   };
 
+  // app.owner_set_role(p_user_id uuid, p_role public.app_role, p_reason text), migration
+  // 20261024223304: owner and AAL2 enforced there, a reason of three characters or more required,
+  // an owner's own role refused. The database's refusal wording passes through untouched.
+  const setRole = async (p: Person, role: Role, reason: string) => {
+    await rpc("owner_set_role", { p_user_id: p.id, p_role: role, p_reason: reason });
+    setNotice(`${p.full_name} is now ${role}.`);
+    await load();
+  };
+
   return (
     <>
       <h1>Team</h1>
-      {!isOwner && me && <p className="muted">Only the owner adds people or changes their status (doc 06 §2).</p>}
+      {!isOwner && me && <p className="muted">Only the owner adds people or changes their status or role (doc 06 §2).</p>}
       {isOwner && (
         <p>
           <Link href="/office/settings">Company settings: name, bank accounts and limits</Link>
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       {isOwner && (
         <AddPerson
           onAdded={async (name) => {
@@ -73,9 +93,16 @@ export default function Team() {
           }}
         />
       )}
+      {isOwner && (
+        <p className="muted">
+          A person&apos;s role decides what the app lets them do (doc 06 §2). Only the owner changes it, through the database: it
+          requires a reason, keeps the reason with its audit entry, refuses a change to the owner&apos;s own role, and switches
+          the vault grant off when someone becomes a rep.
+        </p>
+      )}
       <ListState loading={loading} error={error} empty={people.length === 0} emptyText="No people yet." />
       {!loading && !error && people.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>Name</th>
@@ -88,14 +115,14 @@ export default function Team() {
           <tbody>
             {people.map((p) => (
               <tr key={p.id}>
-                <td>{p.full_name}</td>
-                <td>{p.role}</td>
-                <td>
+                <td data-label="Name">{p.full_name}</td>
+                <td data-label="Role">{p.role}</td>
+                <td data-label="Status">
                   <span className={`badge ${p.status}`}>{p.status}</span>
                 </td>
-                <td>{p.phone ?? "—"}</td>
+                <td data-label="Phone">{p.phone ?? "—"}</td>
                 {isOwner && (
-                  <td className="actions">
+                  <td className="actions" data-label="Action">
                     {p.role !== "owner" && p.status === "active" && (
                       <ConfirmAction
                         label="Suspend"
@@ -115,6 +142,7 @@ export default function Team() {
                         onConfirm={(r) => setStatus(p, "offboarded", r)}
                       />
                     )}
+                    {p.role !== "owner" && <RoleControl p={p} onSet={setRole} />}
                   </td>
                 )}
               </tr>
@@ -197,6 +225,87 @@ function AddPerson({ onAdded }: { onAdded: (name: string) => Promise<void> }) {
       <div className="row">
         <button type="submit" className="inline" disabled={busy}>
           {busy ? "Adding…" : "Add person"}
+        </button>
+        <button type="button" className="inline link" onClick={() => setOpen(false)} disabled={busy}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+// The per-person role control for app.owner_set_role (migration 20261024223304). Owner-only: the
+// page hides it from every other role and from owner rows, where the database refuses the call
+// anyway ("owners cannot change their own role"). The select offers the database's own app_role
+// values; the reason field asks for the same three-character minimum the function enforces, and a
+// refusal shows the database's words verbatim.
+function RoleControl({ p, onSet }: { p: Person; onSet: (p: Person, role: Role, reason: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState<Role>(p.role);
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!open) {
+    return (
+      <button
+        type="button"
+        className="inline"
+        onClick={() => {
+          setPicked(p.role);
+          setReason("");
+          setError(null);
+          setOpen(true);
+        }}
+      >
+        Change role
+      </button>
+    );
+  }
+  return (
+    <form
+      className="confirm"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setError(null);
+        setBusy(true);
+        try {
+          await onSet(p, picked, reason.trim());
+          setOpen(false);
+          setReason("");
+        } catch (err) {
+          setError((err as Error).message);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      <label htmlFor={`role-${p.id}`}>Role</label>
+      <select id={`role-${p.id}`} value={picked} onChange={(e) => setPicked(e.target.value as Role)}>
+        {ROLES.map((r) => (
+          <option key={r.value} value={r.value}>
+            {r.label}
+          </option>
+        ))}
+      </select>
+      <label htmlFor={`role-reason-${p.id}`}>Reason</label>
+      <input
+        id={`role-reason-${p.id}`}
+        value={reason}
+        onChange={(e) => setReason(e.target.value)}
+        required
+        minLength={3}
+        maxLength={300}
+        autoComplete="off"
+      />
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="row">
+        <button type="submit" className="inline" disabled={busy}>
+          {busy ? "Saving…" : "Change role"}
         </button>
         <button type="button" className="inline link" onClick={() => setOpen(false)} disabled={busy}>
           Cancel

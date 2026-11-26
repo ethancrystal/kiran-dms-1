@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { db, rows, rpc } from "@/lib/rpc";
 import { label, SALON_TYPES } from "@/lib/salons";
 import { when } from "@/lib/time";
@@ -85,14 +86,14 @@ export default function People() {
         Invite reps and salons here. The owner adds managers and offboards people on Team. A person&apos;s role cannot be changed
         in the app.
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       <InviteForm onInvited={load} />
 
       <section aria-labelledby="inv-h">
         <h2 id="inv-h">Invitations</h2>
         <ListState loading={loading} error={error} empty={invitations.length === 0} emptyText="No invitations yet." />
         {!loading && !error && invitations.length > 0 && (
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Name</th>
@@ -115,7 +116,7 @@ export default function People() {
                   </td>
                   <td data-label="Expires">{when(i.expires_at)}</td>
                   <td data-label="Invited by">{i.invited_by_name}</td>
-                  <td className="actions">
+                  <td className="actions" data-label="Name">
                     {(i.status === "pending" || i.status === "expired") && (
                       <ConfirmAction
                         label="Revoke"
@@ -141,7 +142,7 @@ export default function People() {
         <h2 id="reps-h">Reps</h2>
         <ListState loading={loading} error={error} empty={reps.length === 0} emptyText="No reps yet." />
         {!loading && !error && reps.length > 0 && (
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Name</th>
@@ -156,7 +157,7 @@ export default function People() {
                   <td data-label="Status">
                     <span className={`badge ${r.status}`}>{r.status}</span>
                   </td>
-                  <td className="actions">
+                  <td className="actions" data-label="Name">
                     {r.status === "active" && (
                       <ConfirmAction
                         label="Suspend"
@@ -183,7 +184,7 @@ export default function People() {
         <h2 id="members-h">Salon accounts</h2>
         <ListState loading={loading} error={error} empty={members.length === 0} emptyText="No salon accounts yet." />
         {!loading && !error && members.length > 0 && (
-          <table>
+          <table className="data-table">
             <thead>
               <tr>
                 <th>Salon</th>
@@ -202,7 +203,7 @@ export default function People() {
                   <td data-label="Status">
                     <span className={`badge ${m.status}`}>{m.status}</span>
                   </td>
-                  <td className="actions">
+                  <td className="actions" data-label="Salon">
                     {m.status === "active" && (
                       <ConfirmAction
                         label="Suspend"

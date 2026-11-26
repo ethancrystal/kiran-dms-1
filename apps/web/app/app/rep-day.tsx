@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { Notice } from "@/components/notice";
 import { karachiToday, day as shortDay } from "@/lib/overview";
 import { db, rows, rpc } from "@/lib/rpc";
 import { clock } from "@/lib/time";
@@ -55,7 +56,7 @@ function position(): Promise<{ lat: number; lng: number } | null> {
 // page shows what it says.
 export function RepDay() {
   const [day, setDay] = useState<Day | null>(null);
-  const [bag, setBag] = useState<BagLine[]>([]);
+  const [_bag, setBag] = useState<BagLine[]>([]);
   const [route, setRoute] = useState<Stop[]>([]);
   const [due, setDue] = useState<Due[]>([]);
   const [areas, setAreas] = useState<AreaRow[]>([]);
@@ -131,7 +132,7 @@ export function RepDay() {
           {error}
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
 
       <section className="card" aria-labelledby="terr-h">
         <h2 id="terr-h">Your territory</h2>

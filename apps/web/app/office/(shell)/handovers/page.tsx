@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { rupees, toPaisa } from "@/lib/money";
 import { db, mySession, type Role, rows, rpc } from "@/lib/rpc";
 import { when } from "@/lib/time";
@@ -136,11 +137,11 @@ export default function Handovers() {
           Office cash: <strong data-testid="office-cash">{rupees(office.balance_paisa)}</strong>{" "}
           <span className="muted">
             (cash reps handed over, once acknowledged or settled, plus cash the office collected itself, less cash payments that
-            were reversed. Bank deposits are not recorded here yet, so this figure does not go down when cash is banked.)
+            were reversed and less bank deposits.)
           </span>
         </p>
       )}
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       <CountForm
         reps={reps}
         onDone={async (m) => {
@@ -169,7 +170,7 @@ export default function Handovers() {
       <h2>Handovers</h2>
       <ListState loading={loading} error={error} empty={list.length === 0} emptyText="No handovers yet." />
       {!loading && !error && list.length > 0 && (
-        <table>
+        <table className="data-table">
           <thead>
             <tr>
               <th>Rep</th>

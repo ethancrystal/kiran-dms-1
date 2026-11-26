@@ -1031,6 +1031,103 @@ const MATRIX: Row[] = [
     writeCol: "last_no",
     select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
   },
+  // 20261122020000 operational completion: append-only office logs; every read is office-only (app.is_office(),
+  // AAL2), a rep sees nothing, and no role writes directly (H-08: the app.* functions write, then audit).
+  {
+    table: "public.receivable_writeoff",
+    writeCol: "reason",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  {
+    table: "public.order_closure",
+    writeCol: "reason",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  {
+    table: "public.bank_deposit",
+    writeCol: "bank_name",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  {
+    table: "public.catalogue_import_batch",
+    writeCol: "reason",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  {
+    // Phase 2/3 section of the same migration (reviewer: REJECT under H-22; removal is MJ's decision, recorded in
+    // docs/log/2026-11-23-gemini-port.md). It exists in the schema today, so the matrix must cover it.
+    table: "public.stock_lot",
+    writeCol: "lot_code",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  // P1-05 supplier vault (migration 20261121150000). The schema is revoked from anon, authenticated
+  // and service_role (20261024223304), and both tables carry RLS with no policy, so every persona is
+  // denied reads and direct writes; only a vault_api function that checks the grant and AAL2 gets in.
+  {
+    table: "supplier_vault.supplier",
+    writeCol: "name",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  {
+    table: "supplier_vault.vault_access_log",
+    writeCol: "action",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
 ];
 
 // The rows of a table that match a predicate, as a sorted list of whole-row text: row identity,

@@ -62,7 +62,7 @@ function check(c: Case): { status: number | null; out: string } {
     writeLogEntries(dir, c.lines ?? P);
     const logPath = join(dir, "docs", "ACTIVITY.md");
     let text = readFileSync(logPath, "utf8");
-    if (c.appendEnd) text = text.replace(/\n*$/, "\n") + c.appendEnd.join("\n") + "\n";
+    if (c.appendEnd) text = `${text.replace(/\n*$/, "\n") + c.appendEnd.join("\n")}\n`;
     writeFileSync(logPath, text);
     for (const [rel, content] of Object.entries(c.files ?? {})) {
       const p = join(dir, rel);

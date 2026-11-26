@@ -24,3 +24,5 @@ jobs:
         run: node --test scripts/agent-preflight.test.mjs
       - name: Test the backup manifest comparison
         run: node --test scripts/backup/manifest.test.mjs
+      - name: coverage matrix check
+        run: node scripts/coverage/check.mjs

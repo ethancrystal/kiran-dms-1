@@ -1,0 +1,1451 @@
+# Coverage matrix for Phase 1 requirements (P1-44, Phase B of the frontend-alignment plan).
+# Every cell is filled from docs/coverage/population-source.md (120 in-scope rows, 16 domains).
+# Status is normalized to exactly one ACTIVITY.md section 7 word; the full source status cell is kept at the head of notes.
+# Route names from the population source are mapped to repo-root page paths on disk; the plan's /app/rep-day is apps/web/app/app/day/page.tsx on disk.
+# Four pages exist on disk without a population-source name and are attributed in notes: apps/web/app/page.tsx and apps/web/app/app/account/page.tsx (SEC-03), apps/web/app/app/orders/page.tsx (ORD-04), apps/web/app/salon/login/page.tsx (SEC-13).
+version: 1
+generated: 2026-11-22
+sources: docs/coverage/population-source.md (row universe and cells); docs/03-requirements.md (requirement text); docs/16-project-completion-goal.md (roles); docs/ACTIVITY.md sections 7, 12, 14 (status words, board rows, blockers)
+status_words: NOT STARTED, IN PROGRESS, DONE (self-reported), VERIFIED, BLOCKED, DEFERRED — FUTURE PHASE, N/A
+excluded: SAL-06, SAL-07, SAL-08, PIP-04, PIP-08, PIP-10, PIP-11, PIP-12, PIP-13, MAP-04, MAP-05, MAP-06, MAP-07, MAP-08, MAP-09, MAP-10, MAP-11, MAP-13, ORD-06, ORD-08, ORD-09, ORD-10, PAY-06, PAY-09, INV-07, INV-08, INV-09, INV-10, VLT-07, SEC-09, CTL-10, CTL-12, CTL-14, FLD-02, FLD-04, FLD-05, RPT-03, RPT-04, RPT-05, MSG-01, MSG-02, MSG-04, AGT-05, AGT-07, OQ-17, OQ-19, OQ-20, OQ-22, OQ-23, OQ-26, OQ-27, OQ-28, OQ-31, OQ-32, OQ-33, OQ-34, FLOW-04, FLOW-14, REP-01
+rows:
+  - id: SEC-01
+    domain: Auth and devices
+    requirement: Roles owner/manager/rep; permission matrix in RLS + server checks; manager never creates or promotes an owner/manager
+    refs: 03; 06 §2; 16; audit:snw
+    backend: app.user_role, is_office, is_owner, is_rep, assert_office, assert_owner (20261024223304); app.owner_set_role
+    database: user_profile; RLS on 71 public + 6 control tables
+    frontend: apps/web/app/office/(shell)/team/page.tsx; apps/web/lib/office-nav.ts
+    roles: O, Mg, R
+    calculations: n/a
+    evidence: supabase/tests/rls-matrix.test.ts | role × table × op matrix, with coverage guard; supabase/tests/schema-hygiene.test.ts | RLS enabled and forced; supabase/tests/function-gates.test.ts | role gates
+    status: IN PROGRESS
+    notes: Status cell: VERIFIED for the P1-01 foundation part (P1-01, L-0116); screens IN PROGRESS (P1-30, merged PR 70). owner_set_role uncovered (backend §3A; slice C2); D-08 resolved L-0231 (B-01)
+  - id: SEC-02
+    domain: Auth and devices
+    requirement: Office login: email + password + mandatory TOTP
+    refs: 03; 06 §7; 16; audit:snw
+    backend: app.is_aal2, assert_actor_ready (20261024223304); Supabase Auth MFA
+    database: user_profile read; auth schema
+    frontend: apps/web/app/office/login/page.tsx; apps/web/app/office/mfa/page.tsx; apps/web/proxy.ts
+    roles: O, Mg
+    calculations: n/a
+    evidence: supabase/tests/foundation.test.ts | owner at AAL1 cannot create users; supabase/tests/function-gates.test.ts | TOTP enforced for office
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P0-05 IN PROGRESS; DB gate VERIFIED under P1-01, L-0116). e2e uses forged JWT claims, no real GoTrue enrol (audit:snw §3.12); hosted TOTP settings are MJ steps (B-53c)
+  - id: SEC-03
+    domain: Auth and devices
+    requirement: Rep login by email one-time code; device binding; new device needs office approval
+    refs: 03; 16; audit:snw
+    backend: app.register_device, approve_device, revoke_device, rep_device_ok (20261024223304; 20261024232225; 20261025123056)
+    database: device
+    frontend: apps/web/app/page.tsx; apps/web/app/app/login/page.tsx; apps/web/app/app/page.tsx; apps/web/app/app/account/page.tsx; apps/web/app/office/(shell)/devices/page.tsx
+    roles: R; O/Mg approve
+    calculations: n/a
+    evidence: supabase/tests/foundation.test.ts | device binding; supabase/tests/device-guard.test.ts | device guard; supabase/tests/verify-slices-1-3.test.ts | nobody approves own device
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-01 VERIFIED L-0116; devices screen BUILT per office-routes). Deviation: first device starts pending, not auto-approved (A-02 open); device id in localStorage (audit:snw defect 5). Matrix attribution: apps/web/app/app/account/page.tsx (rep session and device-status page) and apps/web/app/page.tsx (entry launcher linking the Field app) are on-disk pages not named in the population source
+  - id: SEC-04
+    domain: Auth and devices
+    requirement: Sessions: rep 14 days with re-auth on sensitive actions; O/Mg 12 h; immediate revoke
+    refs: 03; 06 §7; audit:snw
+    backend: app.owner_set_status (revokes devices), app.revoke_device, user_role status gate (20261024223304)
+    database: user_profile, device
+    frontend: apps/web/app/office/(shell)/team/page.tsx; apps/web/app/office/(shell)/devices/page.tsx
+    roles: O suspends; O/Mg revoke
+    calculations: n/a
+    evidence: supabase/tests/foundation.test.ts | suspended rep cannot act, devices revoked
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-01; P1-30 wording). Timebox not configured in supabase/config.toml (audit:snw defect 1); only owner can suspend, requirement says O/Mg
+  - id: ADM-01
+    domain: Admin, config and approvals
+    requirement: Configure installment templates, credit rules, product groups/cycles, outcome codes, territories, commission plans
+    refs: 03; 09; 10; audit:mcv
+    backend: app.owner_set_config (20261024223304); office_upsert_product_group (20261028050000); office_upsert_territory/_area (20261028060000); config_number
+    database: app_config, product_group, territory, area
+    frontend: apps/web/app/office/(shell)/settings/page.tsx; apps/web/app/office/(shell)/territories/page.tsx; apps/web/app/office/(shell)/products/page.tsx
+    roles: O; product groups manager per D-62
+    calculations: n/a
+    evidence: supabase/tests/foundation.test.ts | config defaults; owner-only config; supabase/tests/inventory.test.ts | manager structures catalogue
+    status: IN PROGRESS
+    notes: Status cell: VERIFIED for definitions (P0-08, L-0030); screens IN PROGRESS (P1-30). Seeded keys read by no function, [default-unconfirmed] (audit:mcv gap 6); D-62 groups manager-editable but page owner-only (B-41)
+  - id: ADM-02
+    domain: Admin, config and approvals
+    requirement: Company profile for documents (name, logo, address, phone)
+    refs: 03; audit:mcv
+    backend: app.owner_set_config (company.profile keys)
+    database: app_config
+    frontend: apps/web/app/office/(shell)/settings/page.tsx
+    roles: O
+    calculations: n/a
+    evidence: none
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-30 part); P1-11 NOT STARTED for the full row. B-46: logo absent, address/phone optional keys; server-side PDF decided, not built (C10). Evidence cell: none found (no company-profile assertion; settings journey covers city change only); the settings page cited here covers the built text-field part
+  - id: ADM-03
+    domain: Admin, config and approvals
+    requirement: Gapless invoice/receipt numbering per financial year from 1 July
+    refs: 03; 09 §8; audit:mcv
+    backend: app.next_doc_number, app.fiscal_year (20261024223304)
+    database: control.doc_counter, invoice.number
+    frontend: none
+    roles: n/a (system)
+    calculations: app.next_doc_number inside the issuing transaction
+    evidence: supabase/tests/foundation.test.ts | FY rolls over 1 July, sequential, rolled-back issue leaves no gap; supabase/tests/crm-attacks.test.ts | failed delivery consumes no number
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-06 parts a–c DONE self-reported, L-0165/L-0170/L-0199). R issued since payments (20261103154528); CN/WO have no issuer; 6-digit invoice regex ceiling (audit:mcv, theoretical). Frontend cell: none (system-side)
+  - id: SEC-11
+    domain: Admin, config and approvals
+    requirement: Maker-checker: initiator never approves; approver, time, reason recorded
+    refs: 03; 06 §2; 13 §9; audit:snw
+    backend: app.request_approval, decide_approval, cancel_approval, office_pending_approvals, office_refused_approvals (20261024223304; write-off checker 20261120020000)
+    database: control.approval_request, control.audit_event
+    frontend: apps/web/app/office/(shell)/approvals/page.tsx; apps/web/app/office/(shell)/deliveries/page.tsx; apps/web/app/office/(shell)/stock/page.tsx
+    roles: Maker ≠ checker; owner above per-kind thresholds
+    calculations: n/a
+    evidence: supabase/tests/foundation.test.ts | CHECK maker ≠ checker and direct postgres write refused; supabase/tests/office-approvals.test.ts | approvals; supabase/tests/orders.test.ts | discount approval consumed
+    status: IN PROGRESS
+    notes: Status cell: VERIFIED for the framework (P1-01, L-0116); queue screens IN PROGRESS (P1-30). B-39: MJ 2026-11-20 overrode write-off roles — owner or manager decide all write-offs, maker ≠ checker, AAL2 (migration 20261120020000)
+  - id: SAL-01
+    domain: Territories and salons
+    requirement: Create a salon (any Karachi hair-care business) with name, type, address, area, pin, phones, contact, size, photo, notes, source
+    refs: 03; 04; 16; audit:smr
+    backend: app.create_salon, app.update_salon (20261028060000)
+    database: salon, salon_contact, salon_note
+    frontend: apps/web/app/app/salons/new/page.tsx; apps/web/app/office/(shell)/salons/page.tsx; apps/web/app/office/(shell)/salons/[id]/page.tsx
+    roles: R proposes; O/Mg create approved
+    calculations: n/a
+    evidence: supabase/tests/salons.test.ts | a rep adds a salon only in its own territory, from field sources only — a replay returns the same row; supabase/tests/create-salon-blanks.test.ts | salon blanks
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02 parts a/b DONE self-reported L-0147/L-0153; screens DONE self-reported L-0282, awaiting re-verification). Photo deferred (no storage, L-0146); pin not enforced (B-30 open); replay ignores differing content (audit:smr defect 5; B-32 fixed migration 0017)
+  - id: SAL-02
+    domain: Territories and salons
+    requirement: Exactly one territory per salon; derived from area or set manually by Mg
+    refs: 03; 04; audit:smr
+    backend: app.update_salon (area), app.office_upsert_area; salon.area_id NOT NULL
+    database: salon, area, territory
+    frontend: apps/web/app/office/(shell)/territories/page.tsx; apps/web/app/office/(shell)/salons/[id]/page.tsx
+    roles: O/Mg set; R read
+    calculations: n/a (no geometry; derivation manual)
+    evidence: supabase/tests/salons.test.ts | a rep moves a salon only between areas of its own territories; supabase/tests/crm-attacks.test.ts | territory scoping
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02). No auto-derivation from a GPS pin (no area geometry); area re-parenting re-territories salons silently (audit:smr gap)
+  - id: SAL-03
+    domain: Territories and salons
+    requirement: System-maintained pipeline stage; Mg/O override with mandatory reason
+    refs: 03; 02; 13; audit:smr
+    backend: app.office_override_stage, app.rep_park_salon, internal app.move_stage; stage_event guard (20261028060000)
+    database: salon, stage_event, salon_credit (H7 credit event on override)
+    frontend: apps/web/app/office/(shell)/salons/[id]/page.tsx; apps/web/app/app/salons/[id]/page.tsx
+    roles: O/Mg override; R park
+    calculations: n/a
+    evidence: supabase/tests/salons.test.ts | the stage cannot change without a stage_event, for any role — the office overrides with a mandatory reason and the history shows every move
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02 part a; screens L-0282). Time/ageing transitions not built (At Risk/Dormant/Blocked by ageing); B-28 (rep park vs doc 06) PENDING
+  - id: SAL-04
+    domain: Territories and salons
+    requirement: Credit profile: plan eligibility (cash/2/4), limit PKR, current exposure, overdue status
+    refs: 03; 09; 13; audit:smr
+    backend: owner_set_credit, office_raise_limit, office_set_blocked, salon_credit_status, salon_exposure (20261028090000; exposure redefined 20261105230000 H4)
+    database: salon_credit, credit_event, installment, payment
+    frontend: apps/web/app/app/salons/[id]/page.tsx; apps/web/app/office/(shell)/salons/[id]/page.tsx; apps/web/components/salon-credit.tsx
+    roles: O sets plan/limit; M raises within cap; O/Mg block (cap)
+    calculations: app.salon_exposure = owed on installment invoices + undelivered value of open installment orders (H4); salon_credit_status renders terms
+    evidence: supabase/tests/orders.test.ts | only the owner sets plan and limit, with a reason — each change is a credit event; supabase/tests/audit-fixes.test.ts | H4 exposure falls as salon pays
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02 credit profile built in P1-06 part a, L-0165; P1-30). Overdue part now derivable via app.salon_balance (20261103154528); the exposure figure on screen is asserted by no test (verification-infra §5)
+  - id: SAL-05
+    domain: Territories and salons
+    requirement: One salon timeline (visits, orders, deliveries, payments, messages, notes, stages); office sees who did what from control.audit_event (D-39)
+    refs: 03; 13; audit:smr
+    backend: app.office_salon_timeline, app.office_order_timeline (20261028060000; slice 7 20261105160000)
+    database: salon + event tables; control.audit_event via scoped functions
+    frontend: apps/web/app/office/(shell)/salons/[id]/page.tsx; apps/web/components/timeline.tsx
+    roles: O/Mg (AAL2)
+    calculations: n/a
+    evidence: supabase/tests/audit-fixes.test.ts | timelines; supabase/tests/salons.test.ts | history shows every move
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-24 merged PR 64, awaiting independent check). Rep side is still three capped reads (salon_notes/salon_visits/salon_stages), no merged rep timeline (audit:smr gap)
+  - id: SAL-09
+    domain: Territories and salons
+    requirement: Rep sees only reachable salons, read-only; may add notes and propose (SAL-13); cannot edit, delete or export (D-35)
+    refs: 03; 16; D-35; audit:smr
+    backend: my_salons, my_salon, rep_can_reach_salon (R4); update_salon refuses reps (20261105160000)
+    database: salon, salon_note, stage_event, visit
+    frontend: apps/web/app/app/salons/page.tsx; apps/web/app/app/salons/[id]/page.tsx
+    roles: R read-only; O/Mg edit
+    calculations: n/a
+    evidence: supabase/tests/rep-readonly-timelines.test.ts | R3 and D-35; supabase/tests/salons.test.ts | reps read only through capped functions
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-24 merged PR 64, awaiting independent check). D-35 reconciles doc 16's see-and-edit; B-33 rules (L-0284) applied
+  - id: SAL-10
+    domain: Territories and salons
+    requirement: Bulk Excel import with field mapping and dry-run preview
+    refs: 03; 11; audit:smr
+    backend: none in DB (no loader; excel_import source value only); packages/import dry-run CLI writes nothing
+    database: none (dry run)
+    frontend: apps/web/app/office/(shell)/products/upload/page.tsx
+    roles: O/Mg (would be)
+    calculations: n/a
+    evidence: packages/import/tests/dry-run.test.ts | a clean file passes — an explicit mapping wins; apps/web/e2e-stack/sheet-upload.spec.ts | the office uploads the template: preview, apply, and the products, prices and stock land in the database
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P0-02 tool DONE self-reported; real-file run MJ, B-02). B-02 interim [Dummy] data; C0 sheet import is CSV-only pending the Excel ruling. Frontend cell: the products upload page built by slice C0 (P1-43, pull request 135) - template download, browser-side preview, apply through office_upsert_product, office_upsert_sku, office_set_sku_price and office_receive_stock. Evidence cell: outside the 63 DB suites
+  - id: SAL-13
+    domain: Territories and salons
+    requirement: Rep proposes a salon (offline like PIP-07); pending until office approves/rejects append-only; office may add approved
+    refs: 03; 16; D-35; audit:smr
+    backend: create_salon (rep → pending), office_decide_salon, office_pending_salons (20261105100000)
+    database: salon, salon_approval_decision, salon_rep_assignment
+    frontend: apps/web/app/app/salons/new/page.tsx; apps/web/app/office/(shell)/salons/approvals/page.tsx
+    roles: R propose; O/Mg decide
+    calculations: n/a
+    evidence: supabase/tests/salon-approval.test.ts | salon approval; supabase/tests/salon-self-signup.test.ts | salon self signup
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-18 merged PR 56; P1-24 rep proposals merged PR 64). Pending salon gets no order (salon-approval.test.ts); decision is append-only
+  - id: SAL-14
+    domain: Territories and salons
+    requirement: Assignment and reachability (D-36): direct assignment beats territory; office-only; append-only history
+    refs: 03; D-36; audit:smr
+    backend: office_assign_salon_rep, rep_can_reach_salon, rep_holds_salon (20261105100000)
+    database: salon_rep_assignment, salon
+    frontend: apps/web/app/office/(shell)/salons/[id]/page.tsx
+    roles: O/Mg assign; R reach per R4
+    calculations: n/a
+    evidence: supabase/tests/salon-approval.test.ts | direct assignment limits rep (R4) and later assignment; supabase/tests/verify-slices-1-3.test.ts | ending assignment takes salon away on every path
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-18/P1-24). B-33 (a,b) resolved L-0284: inactive territory refuses; no assignment to inactive
+  - id: PIP-01
+    domain: Territories and salons
+    requirement: Territories as named sets of areas; assign one or more to a rep
+    refs: 03; 04; audit:smr
+    backend: office_upsert_territory, office_upsert_area, office_assign_territory, office_end_territory, my_areas, my_territory_ids (20261028060000)
+    database: territory, area, rep_territory
+    frontend: apps/web/app/office/(shell)/territories/page.tsx; apps/web/app/app/page.tsx
+    roles: O/Mg define/assign; R read own
+    calculations: n/a
+    evidence: supabase/tests/salons.test.ts | only the office defines territories and assigns them, only to active reps — an assignment changes once, by being ended; supabase/tests/b33-decisions.test.ts | B-33 decisions
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02; screens L-0282; B-35 fix awaiting re-verification). P0-03 territory data NOT STARTED; B-09 interim [Dummy] pilot territory decided
+  - id: CTL-09
+    domain: Territories and salons
+    requirement: New-salon verification (OTP + manager call); unverified cash-only; interim: owner sets plan/limit by hand
+    refs: 03; 13; L-0163; audit:mcv
+    backend: owner_set_credit (interim, 20261028090000); salon.verification_status guard (20261028060000)
+    database: salon, salon_credit
+    frontend: apps/web/app/office/(shell)/salons/[id]/page.tsx
+    roles: O (interim)
+    calculations: app.credit_of reads plan eligibility only
+    evidence: supabase/tests/salons.test.ts | verification guard asserted
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02; interim ruling L-0163). OTP/SMS absent (P0-07 stubbed, B-08); unverified cash-only not tied to verification_status (audit:mcv)
+  - id: CTL-18
+    domain: Territories and salons
+    requirement: Salon phone change needs OTP on the new number + notice to the old; digest; duplicate-phone flag
+    refs: 03; 13; audit:mcv
+    backend: office_set_primary_contact, duplicate_phones (20261028060000)
+    database: salon_contact, control.audit_event
+    frontend: apps/web/app/office/(shell)/salons/[id]/page.tsx; apps/web/components/salon-contact.tsx; apps/web/components/duplicate-phones.tsx
+    roles: O/Mg change with reason
+    calculations: n/a
+    evidence: supabase/tests/salons.test.ts | only the office changes a primary phone, with a reason and the old contact stays as history — the same phone on two salons is flagged
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02; P1-30 screens). OTP on new number and notice to old absent (no SMS gateway, B-08); change not in a digest (P1-08)
+  - id: PIP-02
+    domain: Visits and routes
+    requirement: Log a visit: salon, rep, arrival time, GPS, outcome, optional notes/photo; append-only
+    refs: 03; 08; audit:smr
+    backend: app.log_visit (20261028070000)
+    database: visit (append-only), rep_day
+    frontend: apps/web/app/app/salons/[id]/page.tsx
+    roles: R (open day); O read
+    calculations: app.distance_m haversine; mock-location flag
+    evidence: supabase/tests/visits.test.ts | a visit at the pin records server time, GPS and a zero distance, and moves a prospect to visited — UPDATE and DELETE refused
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02 part b DONE self-reported L-0153). Photo deferred (L-0152); null GPS raises 23502 instead of a clean refusal (audit:smr)
+  - id: PIP-03
+    domain: Visits and routes
+    requirement: Daily route: ordered stops with reason (manual build P1; auto-generation P2)
+    refs: 03; 08; D-19; audit:smr
+    backend: office_set_route, rep_add_stop, rep_reorder_route, my_route (20261028080000)
+    database: route, route_stop
+    frontend: apps/web/app/office/(shell)/routes/page.tsx; apps/web/app/app/route/page.tsx; apps/web/app/app/day/page.tsx
+    roles: O/Mg build; R reorder/add
+    calculations: n/a (manual ordering)
+    evidence: supabase/tests/routes.test.ts | the office sets a rep's stops for today in order and reps cannot — reorder must name every stop once
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-16 DONE self-reported L-0159; P1-29 merged PR 69). Auto-generation Phase 2 (P2-02); 50-stop cap. The plan's /app/rep-day screen is apps/web/app/app/day/page.tsx on disk
+  - id: PIP-05
+    domain: Visits and routes
+    requirement: Cycle estimation per salon × product group; default cycles configurable (P1 thin: default cycle + last purchase, D-19)
+    refs: 03; 10; D-19; audit:smr
+    backend: office_set_last_purchase (A-09); cycle_estimate upsert in finalise_delivery (20261028100000); product_group.default_cycle_days
+    database: cycle_estimate, product_group
+    frontend: apps/web/components/opening-purchase.tsx
+    roles: O/Mg enter opening; system updates on delivery
+    calculations: cycle computed on read (default + last purchase)
+    evidence: supabase/tests/routes.test.ts | a second entry replaces the date of the same salon and group — a new default cycle for the product group applies at once
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-16 DONE self-reported L-0159). basis_orders counts deliveries not orders (audit:smr defect 13); history-based estimate is Phase 2
+  - id: PIP-06
+    domain: Visits and routes
+    requirement: Due-for-reorder tasks at due − 3 days; at-risk at due + 50% cycle (P1 thin due-list)
+    refs: 03; 02; 10; D-19; audit:smr
+    backend: due_list (20261028080000)
+    database: cycle_estimate, product_group (computed on read)
+    frontend: apps/web/app/app/route/page.tsx; apps/web/app/app/day/page.tsx; apps/web/app/office/(shell)/routes/page.tsx
+    roles: R own; O/Mg per scope
+    calculations: due = last purchase + cycle; at_risk = due + half cycle
+    evidence: supabase/tests/routes.test.ts | lists due, overdue and at-risk salons, most urgent first — edges at exactly 3 days and half cycle
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-16; P1-29). Nothing stored or pushed (task objects P2); at_risk label only; 50-row cap (audit:smr defect 9)
+  - id: PIP-07
+    domain: Visits and routes
+    requirement: Prospect quick-add from the field in ≤60 s, works offline; proposal pending until office approves
+    refs: 03; 08; D-35; audit:smr
+    backend: create_salon (client id, idempotent)
+    database: salon
+    frontend: apps/web/app/app/salons/new/page.tsx
+    roles: R
+    calculations: n/a
+    evidence: supabase/tests/salons.test.ts | replay returns the same row
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02 part b L-0153). Offline capture/sync pending P1-09 (outbox unwired); no 60-second timing evidence
+  - id: PIP-09
+    domain: Visits and routes
+    requirement: Check-in/out gating; earlier open day blocks check-in until office force-close; unreconciled handover blocks next day (joins P1-07)
+    refs: 03; 08; 13; audit:smr
+    backend: rep_check_in, rep_check_out, office_force_close_rep_day, my_open_day_id (20261028070000; count optional 20261118120000)
+    database: rep_day, visit, sales_order (gate), stock_count
+    frontend: apps/web/app/app/day/page.tsx; apps/web/app/office/(shell)/page.tsx; apps/web/components/open-rep-days.tsx
+    roles: R; O/Mg force-close
+    calculations: bag variance recorded on rep_day
+    evidence: supabase/tests/visits.test.ts | a visit before check-in is refused — an earlier day still open blocks check-in until the office closes it with a reason; supabase/tests/orders.test.ts | needs an open day
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02 part b; P1-30 screens). Handover-blocks-next-day not built (P1-07); B-31(c) decided: offline check-in valid 1 h; B-35 rep-with-bag close defect fixed awaiting re-verification
+  - id: MAP-01
+    domain: Visits and routes
+    requirement: Rep territory map: all assigned salons as stage-coloured pins, live position, tap for card (stage, last order, balance, next cycle)
+    refs: 03; 16; audit:smr
+    backend: my_salons (stage/lat/lng data feed), salon_credit_status, my_route; no map RPC and no per-pin card function
+    database: salon, salon_credit, route
+    frontend: none
+    roles: R; O/Mg (live map is MAP-13, P2)
+    calculations: n/a (card figures not served per pin)
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-03). H-21 map/places provider needs MJ approval; B-30 pin not mandatory; salons without a pin cannot be drawn. Frontend cell: none (P1-03 NOT STARTED; no map UI anywhere). Evidence cell: none found (data feed only per audit:smr)
+  - id: MAP-02
+    domain: Visits and routes
+    requirement: Drop a pin by long-press in ≤60 s, name optional, type, photo, phone, chit; offline; geocoded to area on sync
+    refs: 03; D-35; audit:smr
+    backend: create_salon (lat/lng, optional name, idempotent)
+    database: salon
+    frontend: apps/web/app/app/salons/new/page.tsx
+    roles: R
+    calculations: n/a
+    evidence: supabase/tests/salons.test.ts | replay returns the same row
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02; map part P1-03 NOT STARTED). Offline pending P1-09; geocoding impossible (no area geometry) — rep picks the area; H-21; B-30
+  - id: MAP-03
+    domain: Visits and routes
+    requirement: Pin notes: dated, append-only, appear on the salon timeline
+    refs: 03; 16; audit:smr
+    backend: add_salon_note, salon_notes (20261028060000)
+    database: salon_note (append-only)
+    frontend: apps/web/app/app/salons/[id]/page.tsx; apps/web/app/office/(shell)/salons/[id]/page.tsx
+    roles: R (own territory); O/Mg read
+    calculations: n/a
+    evidence: supabase/tests/salons.test.ts | a rep adds a note to its own territory's salon and a replay returns the same row — notes refuse UPDATE and DELETE
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02 part b; P1-24). Notes appear in office_salon_timeline; rep timeline still split (SAL-05)
+  - id: MAP-12
+    domain: Visits and routes
+    requirement: Map data obeys salon RLS and masking; other territories' pins as counts only; no pin-set export
+    refs: 03; 06; H-14; audit:smr
+    backend: RLS office-only on salon/salon_contact; my_salons masked + capped; reveal_phone logged
+    database: salon, salon_contact, control.phone_reveal
+    frontend: none
+    roles: R masked + logged reveal; O/Mg full
+    calculations: app.mask_phone
+    evidence: supabase/tests/salons.test.ts | capped function and masking; supabase/tests/reverify3-attacks.test.ts | §7.4 list-dump H-14; supabase/tests/crm-attacks.test.ts | attacks
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02). Counts-only read for other territories has no function (audit:smr); B-31(b) reveal cap open; no export by design. Frontend cell: none dedicated (masking surfaces on /app/salons; no map exists)
+  - id: INV-01
+    domain: Inventory and stock
+    requirement: SKU master: line, product, variant, unit, barcode, selling price, active; cost lives in vault
+    refs: 03; 10; audit:soa
+    backend: office_upsert_product_group/product/sku, office_set_sku_price (20261028050000; 20261105110000)
+    database: product_group, product, sku, sku_price_change
+    frontend: apps/web/app/office/(shell)/products/page.tsx
+    roles: O/Mg structure; price O or M with reason (D-39); groups M per D-62
+    calculations: n/a
+    evidence: supabase/tests/inventory.test.ts | the manager structures the catalogue and only the owner sets prices; supabase/tests/catalogue-prices.test.ts | catalogue prices
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-04 DONE self-reported L-0133; P1-19 merged PR 57). Real catalogue [Dummy] until MJ (B-10, B-54); group controls owner-only (D-62 follow-up)
+  - id: INV-02
+    domain: Inventory and stock
+    requirement: Stock locations: warehouse(s) and one virtual bag per rep
+    refs: 03; 10; A-08; audit:soa
+    backend: office_create_location, owner_set_bag_limit (20261028050000)
+    database: stock_location
+    frontend: apps/web/app/office/(shell)/stock/page.tsx
+    roles: O/Mg create; O bag limit
+    calculations: n/a
+    evidence: supabase/tests/inventory.test.ts | a rep bag must belong to an active rep and carry a value limit — only the owner creates bags
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-04 DONE self-reported; P1-30 screens). Bag not auto-created when a rep is created (audit:soa)
+  - id: INV-03
+    domain: Inventory and stock
+    requirement: Append-only stock movements: receipt, issue, sale, return, return-to-warehouse, write-off, adjustment (reason)
+    refs: 03; 10; H-06; audit:soa
+    backend: office_post_adjustment, owner_adjust_stock (D-45, 20261105230000), office_receive_stock (20261121010000), rep_confirm_stock_issue; sale via finalise_delivery
+    database: stock_movement (append-only), stock_location, stock_issue, pending_stock_resolution
+    frontend: apps/web/app/office/(shell)/stock/page.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx; apps/web/app/office/(shell)/deliveries/page.tsx; apps/web/app/app/stock/page.tsx
+    roles: O/Mg post; R confirm issue
+    calculations: app.on_hand sums movements (no running balance)
+    evidence: supabase/tests/inventory.test.ts | no movement may leave a location below zero — movements, counts and demand append-only; supabase/tests/stock-receipt-restock.test.ts | receipt single-use and audit chain
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-04 DONE self-reported; P1-25/P1-29/P1-30). Write-off movement path missing (B-39 roles decided; consumer open); office_receive_stock has no UI (C1); return_in is Phase 2
+  - id: INV-04
+    domain: Inventory and stock
+    requirement: Live stock by location and SKU; rep sees own bag and warehouse availability (quantities only)
+    refs: 03; 10; audit:soa
+    backend: my_bag, warehouse_availability (AAL2 gate 20261117120000), stock_on_hand, on_hand
+    database: stock_movement, stock_location
+    frontend: apps/web/app/app/stock/page.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx; apps/web/app/office/(shell)/stock/page.tsx
+    roles: R own bag; O/Mg office
+    calculations: app.on_hand derived by summing movements
+    evidence: supabase/tests/inventory.test.ts | a rep sees its own bag's movements only — office stock views exist and reps cannot call them
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-04; P1-29 screens). B-31(f) low-stock basis open
+  - id: INV-05
+    domain: Inventory and stock
+    requirement: Daily stock close per rep (expected vs counted) with variance logged
+    refs: 03; 10; audit:soa
+    backend: record_count (daily_close), rep_check_out (20261028070000)
+    database: stock_count (append-only), rep_day
+    frontend: apps/web/app/app/day/page.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx
+    roles: R close; O/Mg spot check
+    calculations: variance = counted − expected (expected server-side)
+    evidence: supabase/tests/inventory.test.ts | the rep's daily close records the variance and never changes stock
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-04; P1-29). Variance not consumed by digest or auto-adjustment (P1-08); B-35 fixed awaiting re-verification. The plan's /app/rep-day screen is apps/web/app/app/day/page.tsx on disk
+  - id: INV-06
+    domain: Inventory and stock
+    requirement: Reorder point per SKU (manual P1; computed P2) and low-stock alerts
+    refs: 03; 10; audit:soa
+    backend: office_set_reorder_point, low_stock (20261028050000)
+    database: reorder_rule, stock_movement
+    frontend: apps/web/app/office/(shell)/stock/levels/page.tsx
+    roles: O/Mg
+    calculations: low-stock = on-hand vs reorder point, pulled on demand
+    evidence: supabase/tests/inventory.test.ts | office stock views and low stock against manual reorder points — reps cannot call them
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-04; P1-29). No notification or scheduled alert — pulled query only; computed point is Phase 2; B-31(f) open
+  - id: INV-11
+    domain: Inventory and stock
+    requirement: Route-linked bag load: suggest per SKU for the next route day (demand − bag stock, capped), issue via two-party flow; shortages recorded as demand
+    refs: 03; 10; D-19; audit:soa
+    backend: none found (no suggestion function; stock_issue.suggestion column unused; two-party issue exists)
+    database: stock_issue (column only), demand_signal (bag_load_shortfall never written)
+    frontend: none
+    roles: M would issue
+    calculations: none found
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-17). Depends on DEM-02 capture; P1-17 refs INV-11, DEM-02, DEM-03. Evidence cell: none found
+  - id: INV-12
+    domain: Inventory and stock
+    requirement: Authorized business users see safe aggregate availability per sellable SKU; never locations, custody, cost or margin
+    refs: 03; D-41; P1-39; audit:soa
+    backend: salon_catalogue (availability flag, 20261121130000)
+    database: sku, product, stock_movement (availability derivation)
+    frontend: apps/web/app/salon/page.tsx
+    roles: Salon members; reps see quantities via warehouse_availability
+    calculations: availability from active warehouses (20261121130000)
+    evidence: supabase/tests/catalogue-availability.test.ts | availability flag from active warehouses
+    status: DONE (self-reported)
+    notes: Status cell: DONE (self-reported) — P1-39 (2026-11-21-inv12-catalogue-availability). Phase unsure (§C3): doc 03 says Phase 2 (stock not shown to salons); board P1-39 (Phase 1) built availability-only per MJ ruling 2026-11-20; unit counts never shown
+  - id: INV-13
+    domain: Inventory and stock
+    requirement: Product pictures and descriptions; product-images bucket; office writes; signed-in staff and salon members read
+    refs: 03; D-39; D-41; audit:soa
+    backend: office_upsert_product (image_path/description); storage RLS helper may_read_product_images
+    database: product, storage bucket product-images
+    frontend: apps/web/app/office/(shell)/products/page.tsx; apps/web/app/salon/page.tsx; apps/web/app/shop/page.tsx; apps/web/app/shop/[slug]/page.tsx
+    roles: O/Mg write; staff + salon members read
+    calculations: n/a
+    evidence: supabase/tests/catalogue-prices.test.ts | picture path and bucket policies
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-19 merged PR 57, awaiting independent check). Image types only, 5 MB; an unredeemed login reads nothing. Frontend cell: the two public shop catalogue pages arrived with the Gemini port (2026-11-23); they depend on the B-62 storefront-schema migration; unverified and P1-35 remains the board owner
+  - id: CTL-05
+    domain: Inventory and stock
+    requirement: Stock issued to a rep capped by bag value limit; daily close; weekly random spot check recorded in-app
+    refs: 03; 13; A-08; audit:mcv
+    backend: owner_set_bag_limit, office_propose_stock_issue (limit check), rep_confirm_stock_issue, record_count (spot_check)
+    database: stock_location, stock_issue, stock_count
+    frontend: apps/web/app/office/(shell)/stock/page.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx; apps/web/app/app/stock/page.tsx
+    roles: O limit; M issue/check; R blind confirm
+    calculations: issue capped by bag value limit + availability
+    evidence: supabase/tests/inventory.test.ts | the bag value limit and warehouse availability cap every issue; supabase/tests/rep-blind-stock-issues.test.ts | blind issues
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-04 DONE self-reported; P1-25/P1-29/P1-30). Random selection and at-least-weekly enforcement not built (audit:mcv); A-08 owner-only
+  - id: DEM-01
+    domain: Inventory and stock
+    requirement: Quick asked-for-could-not-sell capture: SKU or product group, qty, reason, salon; offline; append-only; idempotent
+    refs: 03; 13; H-27; audit:smr
+    backend: record_demand (20261028050000; redefined in salons for reach)
+    database: demand_signal (append-only), sku, product_group
+    frontend: apps/web/app/app/salons/[id]/page.tsx; apps/web/components/lost-demand.tsx
+    roles: R; supply_short office-only
+    calculations: n/a
+    evidence: supabase/tests/inventory.test.ts | a rep records demand it could not serve — a replay returns the same row and different content is refused; supabase/tests/salons.test.ts | reach check
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-29 merged PR 69; tap online only until P1-09). Replay ignores salon_id (audit:smr defect 6); offline pending P1-09; no free text (H-27)
+  - id: DEM-02
+    domain: Inventory and stock
+    requirement: Automatic shortfall capture when an order line, delivery, agent purchase or bag load is cut short, with outcome
+    refs: 03; 10; 13; audit:smr
+    backend: none found (enum demand_source values exist; nothing writes them)
+    database: demand_signal (columns ready)
+    frontend: none
+    roles: system
+    calculations: none found
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-17). Deliveries raise 23514 on shortage (audit:smr defect 7), nothing recorded; agent purchases and bag loads do not exist. Evidence cell: none found
+  - id: DEM-03
+    domain: Inventory and stock
+    requirement: Lost-demand report by SKU/reason/territory/week; unconstrained demand feeds reorder points; supplier fill rate in vault
+    refs: 03; 10; audit:smr
+    backend: none found (office RLS read only; reorder_rule manual)
+    database: demand_signal, reorder_rule
+    frontend: none
+    roles: O/Mg
+    calculations: none found
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-17 report part; P2 rest). Inventory-07 restock estimate (P2-05) exists backend-side with tests (20261121010000) but is Phase 2. Evidence cell: none found
+  - id: ORD-01
+    domain: Orders and deliveries
+    requirement: Office creates an official order (lines, salon price else list, discounts with approval, plan, delivery mode, optional delivering rep per A-16)
+    refs: 03; 09; 16; D-30; A-16; audit:soa
+    backend: office_create_order (20261104090000); internal build_order
+    database: sales_order, sales_order_line, salon_rep_assignment, sku, salon_sku_price
+    frontend: apps/web/app/office/(shell)/orders/page.tsx; apps/web/components/order-form.tsx
+    roles: O/Mg only (D-30)
+    calculations: unit price = salon price else list (build_order); owner discount no approval (D-45)
+    evidence: supabase/tests/office-orders.test.ts | office orders; supabase/tests/order-cards.test.ts | convert
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-30 merged PR 70; P1-06 parts a/b DONE self-reported). delivery_mode stored but ignored by the delivery source (B-31(e) open); A-16 confirmed L-0385
+  - id: ORD-02
+    domain: Orders and deliveries
+    requirement: Credit check at order time for installment plans; cash needs none; hard stop for request-derived orders; Mg/O override with reason
+    refs: 03; 09; 13; audit:soa
+    backend: evaluate_order, office_release_credit_hold, salon_exposure (20261028090000; H4 20261105230000)
+    database: salon_credit, credit_event, sales_order
+    frontend: apps/web/app/office/(shell)/orders/[id]/page.tsx; apps/web/components/salon-credit.tsx
+    roles: M release within doc 09 limits; O any
+    calculations: exposure + order ≤ limit (H4 formula)
+    evidence: supabase/tests/orders.test.ts | installments within the limit are confirmed — over the limit or above eligibility the order is held, and a blocked salon still buys cash
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-06 part a L-0165; P1-25 screens). A-10 replaced by H4 (closed: exposure nets payments); OQ-33 default for salon-price-below-list
+  - id: ORD-03
+    domain: Orders and deliveries
+    requirement: Order states draft → confirmed → delivered (full/partial) → closed; cancel only before delivery
+    refs: 03; 09; D-34; audit:soa
+    backend: cancel_order, evaluate_order; guard control.sales_order_guard
+    database: sales_order
+    frontend: apps/web/app/office/(shell)/orders/[id]/page.tsx
+    roles: O/Mg cancel draft/confirmed; requester cancels own request until decided (D-34)
+    calculations: n/a
+    evidence: supabase/tests/orders.test.ts | rep cancels own draft and only office cancels confirmed; supabase/tests/deliveries.test.ts | delivered cannot cancel
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-25 merged PR 65, awaiting independent check). Nothing sets closed: B-45 decided in part (owner/manager may close a part-delivered remainder with a reason — build pending); fully-paid closure still open
+  - id: ORD-04
+    domain: Orders and deliveries
+    requirement: Rep delivery is an immutable submission; office approval writes delivery, sale movement, invoice, installments (D-32); rep-less order delivered by office (A-18); D-49 signed acknowledgement
+    refs: 03; 09; 16; D-32; D-49; audit:soa
+    backend: rep_submit_delivery, office_approve_delivery → finalise_delivery, office_reject_delivery, office_resolve_pending, office_deliver, office_attach_signature (20261105130100; 20261105220000; 20261105230000)
+    database: delivery_submission, delivery_submission_decision, pending_stock_resolution, delivery, delivery_line, invoice, stock_movement, delivery_signature
+    frontend: apps/web/app/app/orders/[id]/deliver/page.tsx; apps/web/app/app/orders/page.tsx; apps/web/app/app/deliveries/page.tsx; apps/web/app/office/(shell)/deliveries/page.tsx; apps/web/app/office/(shell)/orders/[id]/page.tsx
+    roles: R submit; O/Mg approve; O settle pending
+    calculations: invoice number via next_doc_number; commission rate stamped in finalise_delivery
+    evidence: supabase/tests/delivery-approval.test.ts | pending goods, approval writes once, rejection settlement; supabase/tests/deliveries.test.ts | deliveries
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-21 merged PR 59; P1-31 merged PR 68). B-31(d) one invoice per delivery open; B-46(e) unsigned-delivery exception open; A-18 still an open assumption though a page exists. Matrix attribution: apps/web/app/app/orders/page.tsx (rep orders list reading app.my_territory_orders, capped 50) is an on-disk page not named in the population source; it feeds the delivery flow cited here
+  - id: ORD-05
+    domain: Orders and deliveries
+    requirement: Invoice/receipt document (branding, lines, totals, schedule, numbers); never supplier or cost
+    refs: 03; 09; D-49; audit:soa
+    backend: invoice_document, receipt_document, office_invoice_preview, office_save_invoice_draft, salon_invoice_document (20261105220000; payments)
+    database: invoice_snapshot, invoice_draft_version, invoice, receipt, installment
+    frontend: apps/web/app/office/(shell)/invoices/page.tsx; apps/web/app/office/(shell)/invoices/[id]/page.tsx; apps/web/app/office/(shell)/orders/[id]/invoice/page.tsx; apps/web/app/office/(shell)/receipts/[id]/page.tsx; apps/web/app/app/receipts/[id]/page.tsx; apps/web/app/salon/invoices/[id]/page.tsx
+    roles: O/Mg; invoice's rep; salon own
+    calculations: totals from the issue-time snapshot; no browser arithmetic
+    evidence: supabase/tests/invoice-document.test.ts | invoice document; supabase/tests/invoice-composer-signature.test.ts | snapshot immutable and reprint unchanged
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-28/P1-31 merged PR 68). No server-side PDF (B-46 decided: server-side PDF with logo now — C10); salon receipt view missing (C10); logo open
+  - id: ORD-07
+    domain: Orders and deliveries
+    requirement: SKU list price and per-salon price, set with reason, append-only, future orders only; dated price lists P2
+    refs: 03; D-37; D-39; audit:soa
+    backend: office_set_sku_price, office_set_salon_price, owner_set_sku_price (20261105110000)
+    database: sku_price_change, salon_sku_price, sku
+    frontend: apps/web/app/office/(shell)/products/page.tsx; apps/web/app/office/(shell)/salons/[id]/page.tsx
+    roles: O or M with reason; manager change in digest
+    calculations: order pricing uses salon price else list (build_order)
+    evidence: supabase/tests/catalogue-prices.test.ts | D-37, append-only history, orders use salon price
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-19 merged PR 57). Dated lists Phase 2 (D-08); digest line absent (P1-08)
+  - id: ORD-11
+    domain: Orders and deliveries
+    requirement: One canonical order system with explicit channels (office/salon_portal/rep_visit), creator, card link, delivering rep; acquisition vs current assignment kept apart
+    refs: 03; 16; D-30; D-34; D-41; audit:soa
+    backend: office_create_order writes channel/creator/card; sales_order_creator trigger
+    database: sales_order, sales_order_line
+    frontend: apps/web/app/office/(shell)/orders/page.tsx
+    roles: O/Mg
+    calculations: n/a
+    evidence: supabase/tests/order-cards.test.ts | channel, creator and assigned rep
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-23 merged PR 63, awaiting independent check). Phase moved by D-41; rep_visit rows legacy only
+  - id: ORD-14
+    domain: Orders and deliveries
+    requirement: Rep or salon submits an order request card with optional lines, never a price; edit/cancel until decided
+    refs: 03; D-30; D-34; audit:soa
+    backend: rep_create_card, rep_edit_card, rep_cancel_card, my_cards (20261104090000; 20261105150000)
+    database: order_intake_card, order_intake_card_version, order_intake_card_line, order_intake_card_close
+    frontend: apps/web/app/app/order-notes/page.tsx; apps/web/app/app/cards/page.tsx
+    roles: R own; salon own (portal)
+    calculations: lines never carry a price
+    evidence: supabase/tests/order-cards.test.ts | append-only, shape, rep saves card, ORD-14
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-23/P1-24; D-30). MJ 2026-11-20 narrows the rep area to notes/Order Notes — cleanup slice C3
+  - id: ORD-15
+    domain: Orders and deliveries
+    requirement: One Requests queue for rep and salon requests; one-click convert through office_create_order; reject closes with reason
+    refs: 03; D-34; audit:soa
+    backend: office_open_cards, office_create_order (from card), office_dismiss_card
+    database: order_intake_card, order_intake_card_close
+    frontend: apps/web/app/office/(shell)/orders/page.tsx
+    roles: O/Mg
+    calculations: conversion takes the request's current lines; version mismatch refused
+    evidence: supabase/tests/office-orders.test.ts | office orders; supabase/tests/order-cards.test.ts | convert and dismiss; supabase/tests/requests-portal.test.ts | requests portal
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-23/P1-30). Request states waiting/converted/rejected/cancelled (D-34); no new order_status values
+  - id: CTL-07
+    domain: Orders and deliveries
+    requirement: No rep/salon discount authority; below-list needs a manager/owner other than the maker; owner's own order discount exempt and recorded (L-0390); SKU/per-salon prices O/M with reason (D-37, D-39)
+    refs: 03; 13 §9; D-37; D-39; audit:mcv
+    backend: discount approval inside build_order; request_approval/decide_approval; owner discount (D-45, 20261105230000)
+    database: control.approval_request, sales_order.discount_by_owner, sku_price_change, salon_sku_price
+    frontend: apps/web/app/office/(shell)/approvals/page.tsx; apps/web/app/office/(shell)/orders/page.tsx; apps/web/app/office/(shell)/products/page.tsx
+    roles: M or O ≠ maker approve; owner exempt on own direct order
+    calculations: discount = list − unit price; owner threshold 10% / Rs 5,000 (doc 13 §9)
+    evidence: supabase/tests/orders.test.ts | a price below list holds the order until a manager approves and the rep cannot approve its own; supabase/tests/orders.test.ts | above 10% or Rs 5,000 the owner decides
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-06 part b L-0170; P1-30 D-45). B-42 answered (D-45); B-50(b) reason field on the owner's discount open
+  - id: PAY-01
+    domain: Payments, cash and handovers
+    requirement: Installment templates CASH/INST2/INST4; each delivered order generates its schedule
+    refs: 03; 09; audit:mcv
+    backend: plan_schedule (internal, 20261103154528); finalise_delivery writes installments
+    database: installment (append-only), app_config plan.templates
+    frontend: apps/web/app/office/(shell)/settings/page.tsx; apps/web/components/money-section.tsx
+    roles: O/Mg view
+    calculations: installment = floor(total × pct / 100), last takes remainder (A-11); due = delivery Karachi date + offset
+    evidence: supabase/tests/payments.test.ts | installments fixed at invoice, uneven totals, A-11
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-07 part; P1-30). Templates not editable in the UI; B-05 defaults unconfirmed
+  - id: PAY-02
+    domain: Payments, cash and handovers
+    requirement: Record a payment against installments (cash/bank, amount, date, bank ref, optional slip photo)
+    refs: 03; 09; B-37; audit:mcv
+    backend: rep_record_payment, office_record_payment, office_record_cash (20261103154528; L-0362 office cash)
+    database: payment, payment_allocation, cash_ledger_entry, installment
+    frontend: apps/web/app/app/salons/[id]/page.tsx; apps/web/app/office/(shell)/salons/[id]/page.tsx; apps/web/components/money-section.tsx
+    roles: R self at salon; O/Mg on-behalf bank; office cash (B-37 resolved L-0362)
+    calculations: allocation server-side; balances derived
+    evidence: supabase/tests/payments.test.ts | recording PAY-02 and PAY-11, replay, server time; supabase/tests/office-cash.test.ts | office cash
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-07 parts awaiting independent check; P1-30). Slip photo absent (no storage); office cash allowed since L-0362
+  - id: PAY-03
+    domain: Payments, cash and handovers
+    requirement: Receipt with sequential number per payment; sent to salon on WhatsApp/SMS (auto-send P2)
+    refs: 03; 09; audit:mcv
+    backend: receipt_document, office_receipts; numbering via doc_counter R
+    database: receipt (append-only), control.doc_counter
+    frontend: apps/web/app/app/receipts/[id]/page.tsx; apps/web/app/office/(shell)/receipts/[id]/page.tsx; apps/web/app/office/(shell)/invoices/page.tsx
+    roles: R/O/Mg read
+    calculations: sequential number
+    evidence: supabase/tests/payments.test.ts | receipts
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-07/P1-28). Delivery to the salon's phone not built (no gateway, P0-07 stubbed, B-08); auto-send Phase 2
+  - id: PAY-04
+    domain: Payments, cash and handovers
+    requirement: Rep cash-in-hand ledger; visible to rep, Mg, O
+    refs: 03; 09; 13; audit:mcv
+    backend: my_cash_position, office_rep_cash_position, office_cash_cap_reps, office_inactive_rep_cash (20261103200000)
+    database: cash_ledger_entry
+    frontend: apps/web/app/app/handovers/page.tsx; apps/web/app/office/(shell)/handovers/page.tsx; apps/web/app/office/(shell)/reps/[id]/page.tsx; apps/web/app/office/(shell)/page.tsx
+    roles: R own; O/Mg any rep
+    calculations: ledger-derived balance
+    evidence: supabase/tests/handovers.test.ts | handovers; supabase/tests/audit-fixes.test.ts | M7 suspended-rep cash
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-07 L-0359). Office cash is the ledger. A bank deposit writes an office out. The screen is /office/deposits (2026-11-25).
+  - id: PAY-05
+    domain: Payments, cash and handovers
+    requirement: Daily handover: counted cash, computed variance, reason, append-only, reversal only
+    refs: 03; 09; 13; D-46; audit:mcv
+    backend: office_count_handover, rep_respond_handover, owner_settle_handover (D-46), office_withdraw_handover (20261103200000; 20261105230000)
+    database: handover, handover_response, handover_settlement, cash_ledger_entry
+    frontend: apps/web/app/office/(shell)/handovers/page.tsx; apps/web/app/app/handovers/page.tsx
+    roles: M counts; R acknowledges; O settles; owner/non-maker M withdraws
+    calculations: rep out expected, office in counted (A-15); variance stays on the row
+    evidence: supabase/tests/handovers.test.ts | counting and acknowledge, replays, who may
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-07 L-0359; P1-30 D-46). B-49 label-vs-ledger open; variance not posted as its own ledger row
+  - id: PAY-07
+    domain: Payments, cash and handovers
+    requirement: Receivables ageing per salon, per rep, per territory
+    refs: 03; 09; A-14; audit:mcv
+    backend: office_receivables_ageing (20261103154528)
+    database: installment, payment, invoice, rep_territory
+    frontend: apps/web/app/office/(shell)/receivables/page.tsx; apps/web/app/office/(shell)/writeoffs/page.tsx
+    roles: O/Mg
+    calculations: buckets by days past due (Karachi); rep attribution per A-14 (confirmed L-0361)
+    evidence: supabase/tests/receivables-ageing.test.ts | receivables ageing
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-07 part a L-0353/L-0355). A-14 confirmed; per-bucket equality in e2e unverified (verification-infra section 5). The write-off screen calls owner_writeoff_receivable, which still requires the owner in one step (2026-11-25).
+  - id: PAY-08
+    domain: Payments, cash and handovers
+    requirement: Overdue escalation ladder: manual flags P1 (block), timers/auto P2
+    refs: 03; 02; 09; audit:mcv
+    backend: office_set_blocked (20261028090000); collections.escalation_days seed unread
+    database: salon_credit, credit_event
+    frontend: apps/web/components/salon-credit.tsx
+    roles: O/Mg (unblock capped per CTL-08)
+    calculations: n/a
+    evidence: supabase/tests/orders.test.ts | any office user blocks and a manager's unblock counts toward the cap
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-06 part a; manual flags only). No reminder/route-flag task objects; timers P2-03
+  - id: PAY-10
+    domain: Payments, cash and handovers
+    requirement: Payments and handovers append-only; corrections are reversing entries
+    refs: 03; 13; D-48; audit:mcv
+    backend: append-only triggers; office_reverse_payment (D-48, 20261105230000)
+    database: payment, payment_reversal, cash_ledger_entry, handover
+    frontend: apps/web/app/office/(shell)/salons/[id]/page.tsx; apps/web/components/salon-payments.tsx
+    roles: O/Mg reverse (not own; B-48)
+    calculations: reversal removes cash from the ledger
+    evidence: supabase/tests/payments.test.ts | append-only and audit; supabase/tests/audit-fixes.test.ts | D-48
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-30). B-48 (manager threshold; office cash below zero) open; refund rule N-1 recorded
+  - id: PAY-11
+    domain: Payments, cash and handovers
+    requirement: Partial payments and early settlement; schedule reflects what is paid
+    refs: 03; 09; audit:mcv
+    backend: record_payment allocations; office_salon_payments, salon_balance
+    database: payment_allocation, installment
+    frontend: apps/web/components/money-section.tsx; apps/web/app/app/salons/[id]/page.tsx; apps/web/app/office/(shell)/salons/[id]/page.tsx
+    roles: R/O/Mg record
+    calculations: salon_balance = invoiced − paid, overdue part, next due
+    evidence: supabase/tests/payments.test.ts | PAY-02 and PAY-11, invoice reads stored installments
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-07). Installments fixed at issue (A-11); early settlement reduces the balance
+  - id: CTL-01
+    domain: Payments, cash and handovers
+    requirement: Every payment generates a system receipt delivered to the salon's registered phone within 60 s; paper receipts not valid
+    refs: 03; 08; 13; audit:mcv
+    backend: none found for delivery (no gateway; receipt generation exists)
+    database: receipt
+    frontend: none
+    roles: system
+    calculations: n/a
+    evidence: supabase/tests/payments.test.ts | receipt records only
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P0-07 adapters stubbed; P1-07 scope). B-08 WhatsApp/SMS ownership; invoice wording states only the numbered receipt is valid (English, D-42). Frontend cell: none for delivery (receipt pages exist, see PAY-03). The 60-second delivery path has no test
+  - id: CTL-02
+    domain: Payments, cash and handovers
+    requirement: Payment recorded at the salon with GPS and server time; flag >300 m or >2 h after arrival
+    refs: 03; 13; audit:mcv
+    backend: record_payment internal flags; payment.geofence_m, payment.max_minutes_after_arrival
+    database: payment (flags), visit, app_config
+    frontend: apps/web/app/office/(shell)/salons/[id]/page.tsx; apps/web/components/salon-payments.tsx
+    roles: R records; O/Mg see flags
+    calculations: app.distance_m; server time
+    evidence: supabase/tests/payments.test.ts | CTL-02 flags
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-07). Thresholds [default-unconfirmed] (B-05 family)
+  - id: CTL-03
+    domain: Payments, cash and handovers
+    requirement: Two-party daily handover; rep acknowledges the counted figure; disagreement locks for owner
+    refs: 03; 13; D-46; audit:mcv
+    backend: rep_respond_handover, owner_settle_handover
+    database: handover, handover_response, handover_settlement
+    frontend: apps/web/app/app/handovers/page.tsx; apps/web/app/office/(shell)/handovers/page.tsx
+    roles: R answers once; O settles
+    calculations: n/a
+    evidence: supabase/tests/handovers.test.ts | handovers
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-07 L-0359; P1-30 D-46). Dispute moves nothing until settled (A-15 / D-46)
+  - id: CTL-04
+    domain: Payments, cash and handovers
+    requirement: Cash in office is a tracked balance; deposits recorded with slip photo and matched; >2 working days triggers owner alert
+    refs: 03; 13; audit:mcv
+    backend: office_record_bank_deposit, office_bank_deposits, office_cash_position (20261122020000)
+    database: bank_deposit, cash_ledger_entry
+    frontend: apps/web/app/office/(shell)/deposits/page.tsx
+    roles: O/Mg
+    calculations: a deposit cannot exceed office cash; the ledger records office out and bank in
+    evidence: none
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (screen 2026-11-25, log 2026-11-25-office-deposits-writeoffs). Slip photo and the two-working-day owner alert are not built. No new database test in this slice.
+  - id: CTL-17
+    domain: Payments, cash and handovers
+    requirement: Intraday cash cap: new cash collections refused above the threshold until handover/deposit; manager notified
+    refs: 03; 13; D-47; audit:mcv
+    backend: cap check in record_payment (D-47); office_cash_cap_reps
+    database: cash_ledger_entry, app_config cash.intraday_cap_paisa
+    frontend: apps/web/app/office/(shell)/page.tsx; apps/web/components/money-section.tsx
+    roles: R refused; M sees list
+    calculations: cash held + new amount vs cap (default Rs 50,000)
+    evidence: supabase/tests/audit-fixes.test.ts | D-47 intraday cash cap
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-30). B-51 (what the manager sees about refusals) open; compare rule as built
+  - id: CTL-13
+    domain: Commission
+    requirement: Commission on delivered and invoiced value of orders assigned to the rep; rate per rep and salon with a rep default, stamped at delivery approval; clawback and new-salon bonus P2
+    refs: 03; D-31; D-38; audit:mcv
+    backend: rate stamp in finalise_delivery; office_set_commission_rate (20261105140000); commission_earned_paisa internal
+    database: invoice.commission_rate_bp, rep_commission_rate, salon_rep_assignment.rate_bp
+    frontend: apps/web/app/office/(shell)/commission/page.tsx; apps/web/app/app/commission/page.tsx
+    roles: O/Mg set rates (D-31)
+    calculations: earned = Σ invoice value × stamped rate (floored per invoice); rate = salon assignment rate else rep default else 0
+    evidence: supabase/tests/commission.test.ts | rate stamped at approval D-38, earned derived from invoices, floored per invoice
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-22 merged PR 61, awaiting independent check). Clawback waits on write-offs (P1-08); new-salon bonus Phase 2
+  - id: FLD-01
+    domain: Commission
+    requirement: Rep profile: name, phone, CNIC (encrypted), photo, emergency contact, start date, territories, default commission rate
+    refs: 03; 08; D-31; D-38; audit:mcv
+    backend: owner_create_user (20261024223304); office_assign_territory; office_rep_detail read
+    database: user_profile, rep_territory, rep_commission_rate
+    frontend: apps/web/app/office/(shell)/team/page.tsx; apps/web/app/office/(shell)/reps/[id]/page.tsx; apps/web/app/office/(shell)/territories/page.tsx
+    roles: O creates (H-15)
+    calculations: n/a
+    evidence: supabase/tests/foundation.test.ts | owner creates user and replay idempotent; supabase/tests/rep-detail-documents.test.ts | rep detail read
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-28 rep detail; P1-11 profile fields NOT STARTED). CNIC/photo/emergency contact missing (P1-11); no column encryption mechanism (VLT-07 Phase 2)
+  - id: FLD-03
+    domain: Commission
+    requirement: Commission plans: rate per rep and salon with a rep default; rep's read-only earned/paid/owed view for a date range P1; statement and bonus P2
+    refs: 03; D-31; D-38; audit:mcv
+    backend: office_set_commission_rate, my_commission, office_commission, office_commission_reps (20261105140000)
+    database: rep_commission_rate, invoice, commission_payment
+    frontend: apps/web/app/app/commission/page.tsx; apps/web/app/office/(shell)/commission/page.tsx; apps/web/app/office/(shell)/reps/[id]/page.tsx
+    roles: O/Mg set; R reads own
+    calculations: earned/paid/owed derived; owed = earned − paid
+    evidence: supabase/tests/commission.test.ts | commission
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-22). Monthly statement + new-salon bonus Phase 2; default does not pre-fill salon rate fields (doc 03 note)
+  - id: FLD-06
+    domain: Commission
+    requirement: Append-only commission payments and reversals with reasons; owed = earned − paid; separate from investor money
+    refs: 03; D-38; OQ-34; audit:mcv
+    backend: office_record_commission_payment, office_reverse_commission_payment (20261105140000)
+    database: commission_payment
+    frontend: apps/web/app/office/(shell)/commission/page.tsx
+    roles: O/Mg record/reverse
+    calculations: refused above earned and unpaid (23514)
+    evidence: supabase/tests/commission.test.ts | payments and reversals, FLD-06
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-22). No checker (OQ-34 default)
+  - id: CAP-01
+    domain: Investors
+    requirement: Owner or manager records investors and append-only investments, money in paisa, office only; no investor login
+    refs: 03; 16; D-40; audit:mcv
+    backend: office_create_investor, office_update_investor, office_add_investment (20261105120000; accrual 20261120060000)
+    database: investor, investment
+    frontend: apps/web/app/office/(shell)/investors/page.tsx; apps/web/app/office/(shell)/investors/[id]/page.tsx
+    roles: O/Mg
+    calculations: derived per-investment figures
+    evidence: supabase/tests/investors.test.ts | CAP-01 and CAP-02, statement running balances, AAL2-only, append-only
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-20 merged PR 58, awaiting independent check). A-25 recurring return defaults monthly; closing needs nothing outstanding
+  - id: CAP-02
+    domain: Investors
+    requirement: Profit decisions typed (no formula), append-only payouts and reversals with reasons; totals derived
+    refs: 03; 16; D-40; audit:mcv
+    backend: office_decide_profit, office_record_payout, office_reverse_investor_entry (20261105120000; 20261120060000)
+    database: investor_profit_decision, investor_payout
+    frontend: apps/web/app/office/(shell)/investors/[id]/page.tsx
+    roles: O/Mg
+    calculations: payout capped at accrued promised return + decisions − paid (20261120060000)
+    evidence: supabase/tests/investor-returns.test.ts | accrual amount × % × whole periods, payout cap, leakage
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-20). Doc 16 supersedes D-40 no-calculation (§C); reversal once per entry, dated by server
+  - id: CAP-03
+    domain: Investors
+    requirement: Investor money separate from commission, not posted to the cash ledger; OQ-23/26/27/28 stay open
+    refs: 03; D-38; audit:mcv
+    backend: by construction — investor functions post nowhere else
+    database: investor tables only
+    frontend: apps/web/app/office/(shell)/investors/page.tsx
+    roles: O/Mg
+    calculations: n/a
+    evidence: supabase/tests/investors.test.ts | separation and leakage asserts
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-20). OQ-23/26/27/28 open with MJ and advisers
+  - id: SEC-13
+    domain: Invitations and salon membership
+    requirement: Salon portal identity is a separate membership linked to salon IDs, never a staff role; office invite or approved self-signup; one salon per login; audited
+    refs: 03; 16; D-30; D-51; audit:snw
+    backend: office_invite, redeem_invitation, salon_apply, office_decide_signup, office_set_member_status (20261105100000; 20261109200000)
+    database: invitation, salon_membership, salon_signup_request
+    frontend: apps/web/app/invite/[token]/page.tsx; apps/web/app/salon/signup/page.tsx; apps/web/app/salon/login/page.tsx; apps/web/app/office/(shell)/people/page.tsx; apps/web/app/office/(shell)/salons/approvals/page.tsx
+    roles: O/Mg invite/approve; salon member
+    calculations: n/a
+    evidence: supabase/tests/invitations.test.ts | D-39, salon_me isolation, nothing-redeemed sees nothing; supabase/tests/salon-self-signup.test.ts | salon self signup
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-18 merged PR 56, awaiting independent check). A-17 rejected: one login per salon, no sub-accounts (L-0382). Matrix attribution: apps/web/app/salon/login/page.tsx (salon email and 6-digit-code sign-in for an existing account; its header comment cites D-39, /invite and /salon/signup) is an on-disk page not named in the population source
+  - id: SEC-14
+    domain: Invitations and salon membership
+    requirement: Portal RLS/RPCs enforce own-salon-only access; cross-salon tampering and revoked membership denied by tests
+    refs: 03; D-41; audit:snw
+    backend: salon_* functions take no salon id (internal my_salon_id); RLS on membership
+    database: salon_membership, salon, sales_order, invoice
+    frontend: apps/web/app/salon/page.tsx
+    roles: salon member only
+    calculations: n/a
+    evidence: supabase/tests/requests-portal.test.ts | salon views; supabase/tests/invitations.test.ts | isolation
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-23 merged PR 63). Aggregate-stock part now availability-only (P1-39)
+  - id: SEC-15
+    domain: Invitations and salon membership
+    requirement: Customer functions expose only allow-listed catalogue/price/customer-document data; no supplier, cost, margin, location, rep GPS or CRM notes
+    refs: 03; D-41; audit:snw
+    backend: allow-listed reads: salon_catalogue, salon_my_orders, salon_my_account, salon_my_invoices
+    database: sku, product, sales_order, invoice, payment
+    frontend: apps/web/app/salon/page.tsx
+    roles: salon member
+    calculations: portal price = salon price else list
+    evidence: supabase/tests/catalogue-prices.test.ts | no vault, cost or margin leakage
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-23/P1-39). Phase moved by D-41
+  - id: SEC-16
+    domain: Invitations and salon membership
+    requirement: Invitation token random, hashed, single use, 7 days, bound to the invited email; the invite page is the only login-creating page; no service-role key
+    refs: 03; D-39; H-18; audit:snw
+    backend: invitation_preview, redeem_invitation; invitation_hash internal (20261105100000)
+    database: invitation
+    frontend: apps/web/app/invite/[token]/page.tsx
+    roles: invitee; O/Mg create
+    calculations: n/a
+    evidence: supabase/tests/invitations.test.ts | pre-accept view, redemption, revoke; supabase/tests/service-role-scan.test.ts | service-role scan
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-18). B-47(a): hosted confirm-email setting unverified
+  - id: SEC-17
+    domain: Invitations and salon membership
+    requirement: Manager may invite/suspend/revoke reps and salons; only the owner creates or promotes an owner/manager; agent accounts owner-created
+    refs: 03; D-39; H-15; audit:snw
+    backend: office_invite, office_set_member_status (M); owner_create_user, owner_set_role (O)
+    database: user_profile, invitation, salon_membership
+    frontend: apps/web/app/office/(shell)/people/page.tsx; apps/web/app/office/(shell)/team/page.tsx
+    roles: M limited; O full
+    calculations: n/a
+    evidence: supabase/tests/function-gates.test.ts | role gates; supabase/tests/foundation.test.ts | foundation
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-18; role gates VERIFIED under P1-01, L-0116). owner_set_role has no UI control (slice C2)
+  - id: SAL-11
+    domain: Invitations and salon membership
+    requirement: Secure portal membership: invite/verify or approve the salon's own sign-up; link to the exact salon; activation/suspension/revocation
+    refs: 03; D-51; audit:snw
+    backend: same set as SEC-13 + salon_login_status
+    database: invitation, salon_membership
+    frontend: apps/web/app/office/(shell)/people/page.tsx; apps/web/app/invite/[token]/page.tsx; apps/web/app/salon/signup/page.tsx
+    roles: O/Mg; salon member
+    calculations: n/a
+    evidence: supabase/tests/invitations.test.ts | invitations; supabase/tests/salon-self-signup.test.ts | salon self signup
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-18). Contact records never become logins (D-39)
+  - id: SAL-12
+    domain: Invitations and salon membership
+    requirement: Portal reads own profile, shared catalogue with own prices, own requests, orders/history, authorized invoices, payments and balance
+    refs: 03; D-41; audit:snw
+    backend: salon_me, salon_catalogue, salon_my_requests, salon_my_orders, salon_my_account, salon_my_invoices, salon_invoice_document
+    database: salon, sku, product, sales_order, invoice, payment
+    frontend: apps/web/app/salon/page.tsx; apps/web/app/salon/invoices/[id]/page.tsx
+    roles: salon member
+    calculations: salon price else list; balance reversal-aware (D-48)
+    evidence: supabase/tests/requests-portal.test.ts | requests portal; supabase/tests/invoice-composer-signature.test.ts | salon reads own invoices only
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-23/P1-31/P1-39). Salon receipt view missing (C10); stock availability-only (P1-39)
+  - id: ORD-12
+    domain: Invitations and salon membership
+    requirement: Salon submits an order request (not an official order) for its own salon; idempotent; office conversion runs the same checks
+    refs: 03; D-34; D-41; audit:soa
+    backend: salon_submit_request, salon_edit_request, salon_cancel_request; conversion via office_create_order
+    database: order_intake_card (kind salon) + versions/lines
+    frontend: apps/web/app/salon/page.tsx
+    roles: salon member; O/Mg convert
+    calculations: prices from the database at conversion
+    evidence: supabase/tests/requests-portal.test.ts | ORD-11, ORD-12 and ORD-13
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-23). Edit/cancel until reviewed only (L-0378, D-34)
+  - id: ORD-13
+    domain: Invitations and salon membership
+    requirement: Salon reads only its own requests and orders, states, permitted history and documents; nothing reserved before confirmation
+    refs: 03; D-30; D-34; audit:soa
+    backend: salon_my_requests, salon_my_orders, salon_order_steps
+    database: order_intake_card, sales_order
+    frontend: apps/web/app/salon/page.tsx
+    roles: salon member
+    calculations: n/a
+    evidence: supabase/tests/requests-portal.test.ts | requests portal; supabase/tests/order-steps-reminders.test.ts | order steps reminders
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-23/P1-38). OQ-31 answered (D-30)
+  - id: SEC-05
+    domain: Control layer
+    requirement: Append-only audit of all writes to money, stock, salon, user and vault tables, plus all vault reads
+    refs: 03; 04; 06; audit:snw
+    backend: control.audit_row triggers on every audited table (20261024223304; hardened 20261024232225); control.phone_reveal for reads
+    database: control.audit_event, control.phone_reveal
+    frontend: none
+    roles: O reads (no path yet)
+    calculations: sha256 hash chain
+    evidence: supabase/tests/foundation.test.ts | chain verifies and tamper detected; supabase/tests/append-only-sweep.test.ts | append-only sweep; supabase/tests/schema-hygiene.test.ts | trigger on every table
+    status: VERIFIED
+    notes: Status cell: VERIFIED (P1-01, L-0116). Vault reads inapplicable until P1-05; audit unreadable from the app (NFR-11). Frontend cell: none (no audit-read UI)
+  - id: SEC-06
+    domain: Control layer
+    requirement: No bulk export/copy-all for reps; O/Mg exports watermarked with user + timestamp and logged
+    refs: 03; 06; 13; audit:snw
+    backend: caps + masked reads; no export function exists
+    database: n/a
+    frontend: none
+    roles: R none; O/Mg export not built
+    calculations: n/a
+    evidence: supabase/tests/salons.test.ts | caps and masking; supabase/tests/reverify3-attacks.test.ts | list-dump H-14
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-08 NOT STARTED for the office-export half). Rep side enforced by caps/absence; B-31(b) reveal cap open. Frontend cell: none (no export UI; control partly holds by absence)
+  - id: SEC-07
+    domain: Control layer
+    requirement: Rate limits on list endpoints; page-size caps for reps
+    refs: 03; 06; audit:snw
+    backend: caps in functions (my_salons 50, due_list 50, notes/visits 50); PostgREST max_rows 1000
+    database: n/a
+    frontend: apps/web/components/list-cap-note.tsx
+    roles: all
+    calculations: n/a
+    evidence: supabase/tests/salons.test.ts | a page holds at most 50 salons, whatever the caller asks for; apps/web/e2e/list-cap-note.spec.ts | list-cap-note spec
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-02; UI note P1-30). No RPC rate limiting; my_route and my_bag uncapped (audit:snw defect 3)
+  - id: SEC-08
+    domain: Control layer
+    requirement: One-click offboarding: disable user, revoke sessions and devices, reassign territories, snapshot bag stock and cash
+    refs: 03; 06; 08; audit:snw
+    backend: owner_set_status (disable + revoke devices), office_end_territory; no snapshot function
+    database: user_profile, device, rep_territory
+    frontend: apps/web/app/office/(shell)/team/page.tsx
+    roles: O
+    calculations: n/a
+    evidence: supabase/tests/b33-decisions.test.ts | offboarding final, SEC-08; supabase/tests/foundation.test.ts | suspended cannot act
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-08 NOT STARTED for the full row). Bag/cash snapshot missing; auth session not revoked (status gate cuts data); B-33(c) final per L-0284. One-screen offboarding not built; the team page holds suspend
+  - id: SEC-10
+    domain: Control layer
+    requirement: Backups: PITR + weekly encrypted off-site export; restore drill quarterly
+    refs: 03; 06; audit:snw
+    backend: none (backup manifest script only: scripts/backup/manifest.mjs)
+    database: n/a
+    frontend: none
+    roles: MJ (human steps)
+    calculations: n/a
+    evidence: scripts/backup/manifest.test.mjs | manifest compare, 9 pass
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-12: manifest recovered; restore/rehearsal remains). PITR is a hosted-plan setting (MJ). Evidence cell: partial; drill none
+  - id: SEC-12
+    domain: Control layer
+    requirement: Audit log in a schema no app role can write; hash-chained; mirrored nightly to owner-controlled storage
+    refs: 03; 06; audit:snw
+    backend: control schema locked; verify_audit_chain not callable by app roles
+    database: control.audit_event, control.audit_chain_head
+    frontend: apps/web/app/office/(shell)/audit/page.tsx
+    roles: n/a
+    calculations: hash chain
+    evidence: supabase/tests/foundation.test.ts | chain and append-only even for postgres; supabase/tests/verifier-attacks.test.ts | chain after attacks
+    status: IN PROGRESS
+    notes: Status cell: VERIFIED for the chain (P1-01, L-0116); mirror NOT STARTED. Nightly mirror absent; single audit_chain_head row serialises writes (audit:snw defect 8). Frontend cell: the owner audit viewer page arrived with the Gemini port (2026-11-23, branch chore/gemini-port); reads only app.office_audit_events; unverified
+  - id: CTL-06
+    domain: Control layer
+    requirement: Adjustments/write-offs need reason and photo; owner approval above a configurable threshold; all in the daily digest
+    refs: 03; 13 §9; B-39; audit:mcv
+    backend: office_post_adjustment, owner_adjust_stock (D-45, 20261105230000); write-off checker role 20261120020000
+    database: control.approval_request, stock_movement, owner_stock_adjustment
+    frontend: apps/web/app/office/(shell)/stock/page.tsx; apps/web/app/office/(shell)/deliveries/page.tsx; apps/web/app/office/(shell)/approvals/page.tsx
+    roles: maker ≠ checker; owner/manager per B-39 override
+    calculations: threshold re-checked at posting
+    evidence: supabase/tests/inventory.test.ts | adjustments need an approval, used once, owner above the threshold; supabase/tests/audit-fixes.test.ts | maker ≠ checker adjustments
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-04/P1-25/P1-30). Photo absent (no storage); write-off posting consumer open; digest absent (P1-08)
+  - id: CTL-08
+    domain: Control layer
+    requirement: Credit overrides and unblocks logged with reason, capped per salon per month, listed in the daily digest
+    refs: 03; 13; audit:mcv
+    backend: assert_manager_override_allowed, manager_overrides_this_month (20261028090000)
+    database: credit_event
+    frontend: apps/web/components/salon-credit.tsx
+    roles: M capped; O not
+    calculations: 2 per salon per month (default unconfirmed)
+    evidence: supabase/tests/orders.test.ts | manager overrides are capped at 2 per salon per month (CTL-08) and the owner is not capped
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-06 part a; P1-30). Digest absent. Refusal text surfaces on the salon credit component
+  - id: CTL-11
+    domain: Control layer
+    requirement: Weekly random balance-confirmation sample (manual list P1); mismatches open a case
+    refs: 03; 13; audit:mcv
+    backend: none found
+    database: none (balances now exist via payments)
+    frontend: none
+    roles: O/Mg
+    calculations: none found
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-08). Automated WhatsApp confirmation is P2-06. Evidence cell: none found
+  - id: CTL-15
+    domain: Control layer
+    requirement: Daily owner exception digest (in-app and WhatsApp) over every override, adjustment, variance, discount, credit note, unblock, new device, failed sync, vault read, anomaly, agent purchase, invitation, price change, commission event, payout
+    refs: 03; 13; audit:mcv
+    backend: none found (sources exist: audit_event, approval_request, credit_event, stock_count, duplicate_phones)
+    database: source tables only
+    frontend: none
+    roles: O
+    calculations: none found
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-08). B-11 (MJ runs the routine) open. Evidence cell: none found
+  - id: CTL-16
+    domain: Control layer
+    requirement: Company bank details owner-only to change, MFA re-auth, notification to owner contacts
+    refs: 03; 13; audit:mcv
+    backend: owner_set_config (owner + AAL2 + reason + audited, 20261024223304)
+    database: app_config (company bank keys)
+    frontend: apps/web/app/office/(shell)/settings/page.tsx
+    roles: O
+    calculations: n/a
+    evidence: supabase/tests/foundation.test.ts | only the owner may change configuration
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-30 part). Fresh re-auth vs session-level AAL2 (audit:mcv); owner notification none; B-06 placeholder accounts. Bank accounts printed on invoices
+  - id: VLT-01
+    domain: Vault
+    requirement: Supplier records in a separate schema, no direct API exposure, readable only via role-checked functions
+    refs: 03; 07; audit:mcv
+    backend: vault_api.supplier_list and vault_api.supplier_upsert (vault grant + AAL2 checked in the database), vault_api.supplier_grant_set (owner only)
+    database: supplier_vault (supplier, supplier_grant), vault_api (grant-checked functions only)
+    frontend: apps/web/app/office/(shell)/vault/suppliers/page.tsx
+    roles: O/Mg read and write behind the grant; O toggles the grant
+    calculations: n/a
+    evidence: supabase/tests/schema-hygiene.test.ts | supplier_vault is unreachable for every application role; supabase/tests/verifier-attacks.test.ts | vault isolation
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-05 first slice on the branch; B-63 encryption decision open, so nothing here is VERIFIED). Frontend cell: the suppliers screen on the same branch, which only reports the database's answer
+  - id: VLT-02
+    domain: Vault
+    requirement: POs and goods receipts in the vault; receipt creates the public movement without cost or supplier reference
+    refs: 03; 07; audit:mcv
+    backend: none found (public receipt movement kind exists; office_receive_stock 20261121010000 posts warehouse stock without vault linkage)
+    database: supplier_vault (none), stock_movement
+    frontend: none
+    roles: O/Mg
+    calculations: none found
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-05). Goods-in exists as a public-path function only. Goods-in UI is slice C1. Evidence cell: none found (row-specific)
+  - id: VLT-03
+    domain: Vault
+    requirement: Cost price and margin visible only to O/Mg on vault screens; never joined into a rep-reachable view
+    refs: 03; 07; audit:mcv
+    backend: none found (no cost data exists)
+    database: none
+    frontend: none
+    roles: O/Mg
+    calculations: none found
+    evidence: supabase/tests/schema-hygiene.test.ts | no public column name hints at supplier or cost data
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-05). Preventive control only
+  - id: VLT-04
+    domain: Vault
+    requirement: Every vault read audit-logged with user, time, record and purpose
+    refs: 03; 07; audit:mcv
+    backend: none found (audit chain records INSERT/UPDATE/DELETE only — a read log is needed)
+    database: control.audit_event (writes only)
+    frontend: none
+    roles: n/a
+    calculations: none found
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-05). control.phone_reveal is the pattern to copy (audit:mcv). Evidence cell: none found
+  - id: VLT-05
+    domain: Vault
+    requirement: Vault documents in a private bucket, signed URLs ≤ 5 minutes, O/Mg only
+    refs: 03; 07; audit:mcv
+    backend: none found
+    database: none
+    frontend: none
+    roles: O/Mg
+    calculations: none found
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-05). No storage policy anywhere in migrations. Evidence cell: none found
+  - id: VLT-06
+    domain: Vault
+    requirement: Vault access is a revocable per-user grant (default on for O/Mg), not implied by role
+    refs: 03; 07; audit:mcv
+    backend: owner_set_vault_grant, has_vault_grant (20261024223304)
+    database: user_profile.vault_grant
+    frontend: none
+    roles: O grants
+    calculations: n/a
+    evidence: supabase/tests/foundation.test.ts | managers get the vault grant by default (VLT-06) and reps can never hold it — revocation takes effect on the next request
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (foundation part built; P1-05 integration pending). No vault function calls has_vault_grant yet. Grant shown on /office; toggle missing — slice C2
+  - id: RPT-01
+    domain: Overview and reports
+    requirement: Owner dashboard: today's sales, collections, cash in reps' hands, overdue total, low-stock count, reps checked in (first part built, P1-26)
+    refs: 03; 16; D-43; audit:mcv
+    backend: office_overview_counts, office_overview_rows, office_rep_month, office_investor_month (20261105180000)
+    database: sales_order, invoice, investor, rep_day, stock tables via counts
+    frontend: apps/web/app/office/(shell)/page.tsx; apps/web/app/office/(shell)/reps/page.tsx; apps/web/components/investor-month.tsx
+    roles: O/Mg
+    calculations: every figure computed by the read functions (no browser arithmetic); Karachi-month rules (A-20)
+    evidence: supabase/tests/overviews.test.ts | home counts recomputed; apps/web/e2e-stack/overviews.spec.ts | overviews spec
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-26 merged PR 66; P1-30 wiring). Thin: several named figures (collections, overdue, low stock) are not all on the home yet
+  - id: RPT-02
+    domain: Overview and reports
+    requirement: Receivables ageing; sales by territory/product/salon type; stock by location
+    refs: 03; 09; 10; audit:mcv
+    backend: office_receivables_ageing (20261103154528); stock_on_hand (20261028050000); sales-by-dimension none found
+    database: installment, payment, stock_movement, sales_order
+    frontend: apps/web/app/office/(shell)/receivables/page.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx
+    roles: O/Mg
+    calculations: ageing buckets by Karachi days past due (A-14)
+    evidence: supabase/tests/receivables-ageing.test.ts | receivables ageing; supabase/tests/inventory.test.ts | office stock views
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-07; P1-10 NOT STARTED for the sales-by dimensions). Sales by territory/product/type not built
+  - id: MSG-03
+    domain: Overview and reports
+    requirement: Internal notifications to Mg/O: variance, overdue thresholds, new-device requests, failed syncs (in-app P1; push/WhatsApp P2)
+    refs: 03; 13; audit:mcv
+    backend: office_order_steps, salon_order_steps, office_reminder_log (20261111020000); approval_reminders_due/record_approval_reminders service_role only
+    database: approval_reminder_log, control.approval_request
+    frontend: apps/web/components/order-steps.tsx; apps/web/components/reminder-log.tsx; apps/web/app/office/(shell)/settings/page.tsx
+    roles: O/Mg
+    calculations: step projection; reminder-due computation
+    evidence: supabase/tests/order-steps-reminders.test.ts | order steps reminders
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-38 merged PR 110, awaiting independent check). No scheduler runs the reminder job; real sending waits B-61; variance/overdue/new-device notifications not built (P1-10)
+  - id: NFR-01
+    domain: Offline and NFR
+    requirement: Offline-first rep app: capture with no connectivity, sync within 60 s, server-side conflicts, rep notified of rejections
+    refs: 03; 15; audit:snw
+    backend: idempotent client_id write paths (create_salon, log_visit, rep_record_payment, rep_create_card, rep_submit_delivery, rep_attach_signature, record_demand, record_count, rep_check_in/out); outbox replays by function name
+    database: business tables via RPC
+    frontend: apps/web/app/app/outbox/page.tsx; apps/web/app/offline/page.tsx
+    roles: R
+    calculations: n/a
+    evidence: apps/web/e2e/outbox-queue.spec.ts | outbox queue; apps/web/e2e/outbox-classify.spec.ts | outbox classify; apps/web/e2e/outbox-gate.spec.ts | outbox gate; apps/web/e2e/outbox-drain.spec.ts | outbox drain; apps/web/e2e/outbox-history.spec.ts | outbox history; apps/web/e2e/outbox-access.spec.ts | outbox access; apps/web/e2e/outbox-signout.spec.ts | outbox signout; apps/web/e2e/outbox-crypto.spec.ts | outbox crypto
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-09: outbox core merged PRs 103/107; tasks 6–9 not started). Slice C5 wires it; B-31(c) offline check-in valid 1 h. The outbox page is PARTIAL: no page calls submit() and startSync never mounted — rep writes online-only; lib specs exist alongside the 8 specs cited. Frontend cell: the service-worker offline fallback page arrived with the Gemini port (2026-11-23); unverified
+  - id: NFR-02
+    domain: Offline and NFR
+    requirement: Low-end Android: first load ≤ 3 s on 3G; interactions ≤ 200 ms; rep shell < 300 KB gzipped
+    refs: 03; audit:snw
+    backend: n/a
+    database: n/a
+    frontend: none
+    roles: all
+    calculations: n/a
+    evidence: apps/web/e2e/rep-login.spec.ts | rep shell ≤ 300 KB gzipped, ~199.9 KB logged
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (partial — login page only). No 3G load-time or interaction-latency test; one 360×640 project only. Frontend cell: none (cross-cutting; measured on /app/login)
+  - id: NFR-03
+    domain: Offline and NFR
+    requirement: English-only UI (D-42, supersedes bilingual); Roman Urdu accepted in free text
+    refs: 03; D-42; audit:snw
+    backend: n/a
+    database: n/a
+    frontend: apps/web/app
+    roles: all
+    calculations: n/a
+    evidence: apps/web/e2e/rep-login.spec.ts | English-only check; apps/web/e2e-stack/rep-detail-documents.spec.ts | Urdu-script detector on documents
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (D-42 applied; verification partial). Stored Urdu/Roman-Urdu free text unaffected. Frontend cell: all surfaces (English-only enforced by D-42); cited as apps/web/app, the whole surface tree
+  - id: NFR-04
+    domain: Offline and NFR
+    requirement: Availability: 99.5% monthly back office; rep app usable offline
+    refs: 03; audit:snw
+    backend: none found
+    database: n/a
+    frontend: none
+    roles: n/a
+    calculations: n/a
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (no board task; phase unsure). No uptime monitor or SLO doc; offline half = NFR-01. Evidence cell: none found
+  - id: NFR-05
+    domain: Offline and NFR
+    requirement: Data integrity: money/stock append-only; balances derivable by replay; nightly integrity job
+    refs: 03; 04; audit:snw
+    backend: append-only triggers; on_hand derives stock from movements
+    database: money/stock tables
+    frontend: none
+    roles: n/a
+    calculations: balances derived by replaying movements
+    evidence: supabase/tests/append-only-sweep.test.ts | append-only sweep; supabase/tests/inventory.test.ts | inventory
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (invariants VERIFIED under P1-01; nightly job not built; phase unsure). Payments/cash surfaces complete the money half (P1-07)
+  - id: NFR-06
+    domain: Offline and NFR
+    requirement: Auditability: any record answers who/when/what-before/what-after
+    refs: 03; 06; audit:snw
+    backend: audit rows carry actor, role, time, before/after, ip, device hash, purpose
+    database: control.audit_event
+    frontend: none
+    roles: n/a
+    calculations: n/a
+    evidence: supabase/tests/foundation.test.ts | row shape and chain
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (backend only; phase unsure). No app-side query path (also NFR-11)
+  - id: NFR-07
+    domain: Offline and NFR
+    requirement: Security baseline: OWASP ASVS L2 target; RLS on every table; no service-role key in clients; secrets in env only
+    refs: 03; 06; audit:snw
+    backend: RLS everywhere; search_path pinned; security headers
+    database: all tables
+    frontend: none
+    roles: n/a
+    calculations: n/a
+    evidence: supabase/tests/service-role-scan.test.ts | service-role scan; supabase/tests/schema-hygiene.test.ts | RLS and search_path
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P1-12). No ASVS assessment; CSP is frame-ancestors 'none' only (audit:snw defect 5). CI secret-scan job also cited by the source
+  - id: NFR-08
+    domain: Offline and NFR
+    requirement: Privacy: minimum personal data; CNIC encrypted; salon contact deletion on request with anonymised ledger
+    refs: 03; audit:snw
+    backend: none found (no CNIC column, no erasure path)
+    database: user_profile
+    frontend: none
+    roles: n/a
+    calculations: n/a
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-11 partial scope; phase unsure). Hard deletes blocked by design — erasure needs a deliberate exception. Evidence cell: none found
+  - id: NFR-09
+    domain: Offline and NFR
+    requirement: Cost: ≤ USD 60/month at launch scale
+    refs: 03; audit:snw
+    backend: none found
+    database: n/a
+    frontend: none
+    roles: n/a
+    calculations: n/a
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (unmeasurable from repo; phase unsure). MFA needs Supabase Pro (config comment). Evidence cell: none found
+  - id: NFR-10
+    domain: Offline and NFR
+    requirement: Recoverability: RPO ≤ 24 h (PITR minutes), RTO ≤ 4 h
+    refs: 03; audit:snw
+    backend: none found (manifest partial under SEC-10)
+    database: n/a
+    frontend: none
+    roles: MJ
+    calculations: n/a
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (phase unsure). Restore drill is Gate 1 / P1-12 remainder. Evidence cell: none found
+  - id: NFR-11
+    domain: Offline and NFR
+    requirement: Observability: error tracking, sync failure dashboard, audit log search
+    refs: 03; audit:snw
+    backend: none found
+    database: n/a
+    frontend: none
+    roles: n/a
+    calculations: n/a
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (phase unsure). All three parts missing. Evidence cell: none found
+  - id: NFR-12
+    domain: Offline and NFR
+    requirement: Testability: automated RLS (every role × table), money arithmetic, stage machine
+    refs: 03; 06; audit:snw
+    backend: n/a
+    database: n/a
+    frontend: none
+    roles: n/a
+    calculations: n/a
+    evidence: supabase/tests/rls-matrix.test.ts | role × table coverage guard; supabase/tests/orders.test.ts | orders; supabase/tests/deliveries.test.ts | deliveries; supabase/tests/payments.test.ts | payments; supabase/tests/commission.test.ts | commission; supabase/tests/salons.test.ts | stage machine
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (P0-06 reopened in part for B-26; P1-12; phase unsure — anchored). Personas use forged JWT claims, not real GoTrue sessions (audit:snw §3.12); web has no unit tests. Test-only row
+  - id: AGT-01
+    domain: Independent agents
+    requirement: Agent role and onboarding: anyone applies; owner creates the account; agents sign in like reps
+    refs: 03; 14; D-15; audit:soa
+    backend: none found (app_role enum has no agent value)
+    database: none
+    frontend: none
+    roles: O creates
+    calculations: n/a
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-15). B-31(g) agent representation open; OQ-20 identity data. Evidence cell: none found
+  - id: AGT-02
+    domain: Independent agents
+    requirement: Agent price per SKU in its own table, owner-only, never readable by reps; no price = not sold to agents
+    refs: 03; OQ-17; audit:soa
+    backend: none found
+    database: none
+    frontend: none
+    roles: O
+    calculations: n/a
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-15). agent_price table absent. Evidence cell: none found
+  - id: AGT-03
+    domain: Independent agents
+    requirement: Agent purchase cash-and-carry: paid in full before stock leaves; numbered invoice/receipt; sale_to_agent; never on credit
+    refs: 03; A-07; audit:soa
+    backend: none found (sale_to_agent enum value only)
+    database: none
+    frontend: none
+    roles: O/Mg counter sale
+    calculations: n/a
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-15). Needs payments (built) plus a purchase function. Evidence cell: none found
+  - id: AGT-04
+    domain: Independent agents
+    requirement: Agent app: own purchases, catalogue with agent prices and warehouse availability, optional pre-order request — the only thing an agent sends back
+    refs: 03; D-23; H-01; H-05; audit:soa
+    backend: none found
+    database: none
+    frontend: none
+    roles: agent (would be)
+    calculations: n/a
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-15; Pri S, Phase 1). Phase 1 by the doc 03 phase column despite Pri S. Evidence cell: none found
+  - id: AGT-06
+    domain: Independent agents
+    requirement: No recruitment pay: no commission, bonus or override for enrolling agents
+    refs: 03; A-06; audit:soa
+    backend: none found (vacuously true; needs a guard when plans arrive)
+    database: none
+    frontend: none
+    roles: n/a
+    calculations: n/a
+    evidence: none
+    status: NOT STARTED
+    notes: Status cell: NOT STARTED (P1-15). A-06 (SECP, Companies Act 2017 s.301). Evidence cell: none found

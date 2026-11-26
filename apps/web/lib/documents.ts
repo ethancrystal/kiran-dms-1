@@ -17,6 +17,8 @@ export type Company = {
   tax_registration?: string;
   signatory_name?: string;
   signatory_title?: string;
+  logo_url?: string;
+  logo_path?: string;
 };
 export type Acknowledgement = {
   signature_id?: string;

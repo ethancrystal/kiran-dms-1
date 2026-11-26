@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { db, rows, rpc } from "@/lib/rpc";
 import { label } from "@/lib/salons";
 import { when } from "@/lib/time";
@@ -116,7 +117,7 @@ export default function StockLevels() {
       <p className="muted">
         <Link href="/office/stock">Locations, opening stock, issues and returns are on Stock.</Link>
       </p>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       <ListState loading={loading} error={error} empty={false} emptyText="" />
       {!loading && !error && (
         <>
@@ -126,7 +127,7 @@ export default function StockLevels() {
             {low.length === 0 ? (
               <p className="muted">Nothing is at or below its reorder point.</p>
             ) : (
-              <table>
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th>SKU</th>
@@ -157,7 +158,7 @@ export default function StockLevels() {
             {skus.length === 0 ? (
               <p className="muted">No active SKU yet.</p>
             ) : (
-              <table>
+              <table className="data-table">
                 <thead>
                   <tr>
                     <th>SKU</th>

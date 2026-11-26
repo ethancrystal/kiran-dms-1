@@ -155,7 +155,7 @@ const fire: Step = ["postgres", "set constraints all immediate;"];
 /** The salon's signed acknowledgement (taken by the rep) and then the office's approval: the only way a delivery is final. */
 const ok = (scid: string, dcid: string, who: Persona = "manager"): Step[] => [sign(id(), scid), approve(scid, dcid, who)];
 /** The office records the salon's signed acknowledgement of everything left, then delivers it. */
-const officeSigned = (ocid: string, dcid: string): Step[] => [
+const _officeSigned = (ocid: string, dcid: string): Step[] => [
   [
     "manager",
     `select app.office_attach_signature('${id()}', ${oid(ocid)}, null, 'signed', 'Ayesha Khan', 'Owner', '${png()}', null);`,

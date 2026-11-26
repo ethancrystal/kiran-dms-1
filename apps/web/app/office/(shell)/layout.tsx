@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { OfficeNav } from "@/components/office-nav";
+import { CurrentPage, PageTitle } from "@/components/page-title";
 import type { OfficeRole } from "@/lib/office-nav";
 import { assurance, supabaseServer } from "@/lib/supabase/server";
 import { SignOut } from "./sign-out";
@@ -20,7 +21,7 @@ export default async function OfficeShell({ children }: { children: React.ReactN
 
   const { data: profile, error: profileError } = await sb
     .from("user_profile")
-    .select("full_name, role, status")
+    .select("full_name, role, status, vault_grant")
     .eq("id", user.id)
     .maybeSingle();
   // A failed read is not "no profile": say so, and show no office page.
@@ -58,15 +59,17 @@ export default async function OfficeShell({ children }: { children: React.ReactN
 
   return (
     <div className="office">
+      <PageTitle />
       <header className="topbar">
         <strong>Kiran DMS</strong>
+        <CurrentPage />
         <span className="muted who">
           {profile.full_name} · {profile.role}
         </span>
         <SignOut />
       </header>
       <div className="office-body">
-        <OfficeNav role={profile.role as OfficeRole} />
+        <OfficeNav role={profile.role as OfficeRole} vaultGrant={profile.vault_grant === true} />
         <main>{children}</main>
       </div>
     </div>

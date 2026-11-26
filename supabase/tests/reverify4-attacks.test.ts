@@ -122,12 +122,13 @@ function probe(scenario: string, opts: { visible?: boolean; fastTimers?: boolean
       transpile(${JSON.stringify(join(WEB, "lib", "supabase", "browser.ts"))},
         [['"@/lib/env"', ${JSON.stringify(url(join(dir, "env.mjs")))}], ['"@supabase/ssr"', ${JSON.stringify(url(SSR))}]],
         ${JSON.stringify(join(dir, "browser.mjs"))});
+      transpile(${JSON.stringify(join(WEB, "components", "page-state.tsx"))}, [], ${JSON.stringify(join(dir, "page-state.mjs"))}, true);
       const browserUrl = ${url(join(dir, "browser.mjs"))};
       let pageN = 0;
       globalThis.loadPage = async (bUrl = browserUrl) => {
         const out = ${JSON.stringify(join(dir, "page"))} + (++pageN) + ".mjs";
         transpile(${JSON.stringify(join(WEB, "app", "app", "page.tsx"))},
-          [['"@/lib/supabase/browser"', JSON.stringify(bUrl)], ['"react"', ${JSON.stringify(url(join(dir, "react.mjs")))}], ['import { RepMonth } from "@/components/rep-month";', "const RepMonth = () => null;"], ['import { RepSignOut } from "@/components/rep-sign-out";', "const RepSignOut = () => null;"]], out, true);
+          [['"@/lib/supabase/browser"', JSON.stringify(bUrl)], ['"react"', ${JSON.stringify(url(join(dir, "react.mjs")))}], ['import { RepMonth } from "@/components/rep-month";', "const RepMonth = () => null;"], ['import { RepSignOut } from "@/components/rep-sign-out";', "const RepSignOut = () => null;"], ['"@/components/page-state"', ${JSON.stringify(url(join(dir, "page-state.mjs")))}]], out, true);
         return (await import(new URL("file:///" + out.replace(/\\\\/g, "/").replace(/^\\/+/, "")).href)).default;
       };
       globalThis.runPage = async (Page, runs) => {
@@ -162,7 +163,7 @@ function probe(scenario: string, opts: { visible?: boolean; fastTimers?: boolean
 
 const firstRotation = (sent: Req[]) => sent.find((r) => r.marker === "localStorage.removeItem:kiran.device")?.seq ?? Infinity;
 const requests = (sent: Req[]) => sent.filter((r) => !r.marker);
-const brief = (rs: Req[]) => rs.map((r) => r.marker ?? `${r.path} dev=${r.device === OLD ? "OLD" : r.device ? "new:" + r.device.slice(4, 12) : "none"}${r.fp ? " fp=" + r.fp.slice(4, 12) : ""}`);
+const brief = (rs: Req[]) => rs.map((r) => r.marker ?? `${r.path} dev=${r.device === OLD ? "OLD" : r.device ? `new:${r.device.slice(4, 12)}` : "none"}${r.fp ? ` fp=${r.fp.slice(4, 12)}` : ""}`);
 
 describe("rep app client after L-0045 (re-verifier-4)", () => {
   it("needs the installed apps/web dependencies", () => {
@@ -336,9 +337,10 @@ describe("activity-log-check after L-0046 (re-verifier-4)", { timeout: 120_000 }
   }
   const P = entry("TASK", "P0-04");
 
-  it("control: a legitimate code change with a valid entry passes; a code change without one fails", () => {
+  // MJ, 2026-11-25 (2026-11-25-grok-drop-log-entry-rule): a missing entry no longer fails the job.
+  it("control: a legitimate code change with a valid entry passes; a code change without one is accepted (rule dropped by MJ, 2026-11-25)", () => {
     expect(check(P, { "apps/web/lib/rv4.ts": "export const a = 1;\n" }).status).toBe(0);
-    expect(check([], { "apps/web/lib/rv4.ts": "export const a = 1;\n" }).status).toBe(1);
+    expect(check([], { "apps/web/lib/rv4.ts": "export const a = 1;\n" }).status).toBe(0);
   });
 
   it("DEFECT CHECK (rule 2): a code fence opened inside a list item hides a forged, rendered VERIFIED header and raw HTML", () => {

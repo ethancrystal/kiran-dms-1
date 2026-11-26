@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
+import { Notice } from "@/components/notice";
 import { percent, toBasisPoints } from "@/lib/money";
 import { db, rows, rpc } from "@/lib/rpc";
 import { label } from "@/lib/salons";
@@ -83,7 +84,7 @@ export default function SalonApprovals() {
         <Link href="/office/salons">← Salons</Link>
       </p>
       <h1>Salon approvals</h1>
-      {notice && <output className="ok">{notice}</output>}
+      {notice && <Notice>{notice}</Notice>}
       <h2>Signed up on their own</h2>
       {!loading && !error && <SignupRequests signups={signups} areas={areas} reps={reps} onDone={done} />}
       <h2>Proposed by reps</h2>

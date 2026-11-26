@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { type FieldError, FormErrorSummary } from "@/components/form-error-summary";
+import { useNotice } from "@/components/notice";
 import { rpc } from "@/lib/rpc";
 import { label, position, SALON_TYPES } from "@/lib/salons";
 
@@ -16,6 +18,9 @@ export default function NewSalon() {
   const [pinState, setPinState] = useState<"none" | "asking" | "refused">("none");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<string | null>(null);
+  const errors = useMemo<FieldError[]>(() => (error ? [{ field: errorField, message: error }] : []), [error, errorField]);
+  const { notify } = useNotice();
 
   useEffect(() => {
     rpc<AreaRow[]>("my_areas")
@@ -23,7 +28,10 @@ export default function NewSalon() {
         setAreas(a ?? []);
         if (a?.[0]) setForm((f) => ({ ...f, area: f.area || a[0].area_id }));
       })
-      .catch((e) => setError((e as Error).message));
+      .catch((e) => {
+        setErrorField(null);
+        setError((e as Error).message);
+      });
   }, []);
 
   const set = (k: keyof typeof form) => (e: { target: { value: string } }) => setForm((f) => ({ ...f, [k]: e.target.value }));
@@ -41,6 +49,12 @@ export default function NewSalon() {
           e.preventDefault();
           setBusy(true);
           setError(null);
+          setErrorField(null);
+          if (!form.area) {
+            setErrorField("area");
+            setBusy(false);
+            return setError("Choose the area.");
+          }
           try {
             await rpc("create_salon", {
               p_id: id,
@@ -57,8 +71,10 @@ export default function NewSalon() {
               p_note: form.note.trim() || null,
               p_created_at_client: new Date().toISOString(),
             });
+            notify("Salon proposal sent. The office will review it.", { persist: true });
             window.location.assign(`/app/salons/${id}`);
           } catch (err) {
+            setErrorField(null);
             setError((err as Error).message);
             setBusy(false);
           }
@@ -124,11 +140,7 @@ export default function NewSalon() {
         />
         <label htmlFor="note">First note (optional)</label>
         <input id="note" value={form.note} onChange={set("note")} maxLength={1000} />
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormErrorSummary errors={errors} id="new-salon-errors" />
         <button type="submit" disabled={busy || areas.length === 0}>
           {busy ? "Saving…" : "Add salon"}
         </button>

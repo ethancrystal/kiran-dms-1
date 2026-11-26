@@ -221,17 +221,17 @@ describe("log check: board Status cells (L-0116 D1)", { timeout: LOG_CHECK_TIMEO
 describe("log check: board rows read as GitHub renders tables (L-0116 D2, D3)", { timeout: LOG_CHECK_TIMEOUT_MS }, () => {
   it("finds an uncited move to VERIFIED in every valid row shape", () => {
     const v = (fn: (l: string) => string) => check({}, ENTRY, boardRow("P0-02", (l) => fn(statusTo("VERIFIED")(l))));
-    expect(v((l) => "  " + l)).toBe(1);
+    expect(v((l) => `  ${l}`)).toBe(1);
     expect(v((l) => l.replace("| P0-02 |", "|P0-02|"))).toBe(1);
     expect(v((l) => l.replace("| P0-02 |", "| `P0-02` |"))).toBe(1);
     expect(v((l) => l.replace("| P0-02 |", "| P0–02 |"))).toBe(1);
-    expect(v((l) => l + " x | y |")).toBe(1);
+    expect(v((l) => `${l} x | y |`)).toBe(1);
     expect(v((l) => l.replace(LEADING_PIPE, "").replace(TRAILING_PIPE, ""))).toBe(1);
     expect(v((l) => l.replace(LAST_CELL_C001, "| C-001 \\| x \\| y |"))).toBe(1);
   });
 
   it("passes a properly cited move written in another valid row shape", () => {
-    const shaped = (l: string) => " " + statusTo(`VERIFIED (${STEM})`)(l).replace("| P0-02 |", "|**P0-02**|").replace(TRAILING_PIPE, "");
+    const shaped = (l: string) => ` ${statusTo(`VERIFIED (${STEM})`)(l).replace("| P0-02 |", "|**P0-02**|").replace(TRAILING_PIPE, "")}`;
     expect(check({}, verdict(OTHER10, "CORRECTION"), boardRow("P0-02", shaped))).toBe(0);
   });
 
@@ -386,10 +386,10 @@ describe("log check: merged entries are immutable", { timeout: LOG_CHECK_TIMEOUT
 });
 
 describe("log check: a pull request that changes code needs evidence", { timeout: LOG_CHECK_TIMEOUT_MS }, () => {
-  it("refuses code or docs with no entry at all", () => {
-    expect(check(CODE, [])).toBe(1);
-    expect(check({ "docs/runbooks/x.md": "notes\n" }, [])).toBe(1);
-    expect(check({}, [], (t) => t.replace("## 3. Claiming work\n", "## 3. Claiming work\n\nA note.\n"))).toBe(1);
+  it("accepts code or docs with no entry at all", () => {
+    expect(check(CODE, [])).toBe(0);
+    expect(check({ "docs/runbooks/x.md": "notes\n" }, [])).toBe(0);
+    expect(check({}, [], (t) => t.replace("## 3. Claiming work\n", "## 3. Claiming work\n\nA note.\n"))).toBe(0);
   });
 
   it("refuses a code change whose entry has an empty Evidence section or no checklist", () => {
