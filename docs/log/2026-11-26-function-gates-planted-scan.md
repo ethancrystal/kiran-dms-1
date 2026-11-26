@@ -28,3 +28,11 @@ Security checklist (tick honestly):
 [ ] No control weakened, skipped or "temporarily" disabled (H-16) (no gate, RLS policy, approval or rate limit touched; the assertions that prove a planted function is reported are unchanged and still run 20 of 20)
 [ ] Docs match code; deviations logged (H-25) (no documented behaviour changes; the file's own comment now explains the narrowed sweep so a later reader does not read it as a weaker check)
 [ ] Tests actually run; real results recorded (H-23, H-24) (the timings above are from runs on this host today, quoted with the command that produced them; the full suite and the browser suites are stated as not run)
+
+Continuation 2026-11-26 07:25 PKT
+
+**What / why:** The bullet above that says "Not pushed and no pull request opened" was true when it was written and is superseded by this note. MJ approved publishing the branch, so it is pushed as fix/function-gates-planted-scan and open as PR 158. Nothing else in this entry changed, and the evidence it records was not re-run for this note.
+
+**Evidence:** gh pr view 158 reports mergeStateStatus CLEAN on head 82ffc78; gh pr checks 158 reports every required check SUCCESS, including the migrations + RLS matrix job, which runs the full 67-file database suite on a real Supabase stack. That job is the independent check this entry said was still owed, and it passes with the narrowed sweep.
+
+**Next / needs:** MJ merges PR 158 pinned to head 82ffc78. B-64 stays OPEN until the fix is on main and the local baseline is re-run and recorded against it.
