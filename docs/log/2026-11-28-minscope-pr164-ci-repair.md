@@ -11,3 +11,13 @@
 Security checklist (tick honestly): no policy, grant, revoke, trigger or threshold touched; no test deleted, skipped or loosened; test-only diff; no secrets or real data (synthetic fixtures only).
 
 **Next / needs:** run pnpm agent:preflight, then targeted pnpm db:test -- -t order-issuance and -t verifier-attacks, then lint/typecheck/activity:check, then push. Merge remains MJ-only.
+
+Continuation 2026-11-28 03:10 PKT (narrow harness fix + blockers)
+
+**What / why:** CI on head f2e25e6 passed 9 of 10 gates; only `migrations + RLS matrix` stayed red with 4 failing tests (2 in order-issuance.test.ts, 1 on `app.order_payment_state` behaviour, 1 in rls-matrix.test.ts). Full findings, exact test names and the unresolved questions for MJ are in `docs/log/2026-11-28-pr164-semantics-blockers.md` and blocker rows B-64/B-65/B-66 in `docs/ACTIVITY.md` section 14.
+
+Only failure 1 was a harness defect and was fixed narrowly: "the owner issues too; the invoice carries the order's figures and the attribution stamps" called `issueFailure(OWNER, id(), cid)`, whose `run()` rolls back by default, so the invoice was gone before the follow-up query (`expected undefined to deeply equal { sub: 360000, ... }`). That one successful call now uses `issueAs(OWNER, id(), cid)` (which commits via `C`) and asserts an `INV-` number; `issueFailure()` is unchanged for all 15 refusal call sites, so their rollback semantics are preserved. No assertion weakened, no migration, policy, grant, trigger or threshold changed. Failures 2, 3 and 4 are behaviour/decision questions and remain untouched and visible as blockers; PR 164 is NOT fully passed.
+
+**Evidence:** CI run 46071671593 job 140749826432 (head f2e25e6): "Failed Tests 4", "Test Files 2 failed | 66 passed", "Tests 4 failed | 4933 passed | 6 expected fail | 10 todo (4953)". Local on this worktree after the narrow edit: `pnpm exec biome check supabase/tests/order-issuance.test.ts` 0 errors. Targeted `pnpm db:test -- -t order-issuance` rerun: IN PROGRESS at the time of this entry; its real result must be appended here before any push. Local `pnpm lint`, `pnpm typecheck` and `node scripts/activity-log-check.mjs <base> HEAD` passed before this edit and are not re-claimed for it.
+
+**Self-verification:** Builder's own check. The narrow fix is a single call-site swap from a rollback helper to the already-present committing helper; the other call sites were audited and left untouched. Not claiming the targeted DB suite green until its output is recorded.

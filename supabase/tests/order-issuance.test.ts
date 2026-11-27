@@ -346,7 +346,7 @@ describe("issuing an invoice on a confirmed order (app.office_issue_order_invoic
 
   it("the owner issues too; the invoice carries the order's figures and the attribution stamps", async () => {
     const cid = await confirmedOrder();
-    expect(await issueFailure(OWNER, id(), cid)).toBeNull();
+    expect(await issueAs(OWNER, id(), cid)).toMatch(/^INV-/);
     const rows = await run(
       "postgres",
       `select i.subtotal_paisa::int sub, i.total_paisa::int total, i.delivery_id is null as no_delivery, i.delivered_by is null as nobody,
