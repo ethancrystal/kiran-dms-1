@@ -2007,15 +2007,20 @@ test("reorder point and low stock, a bag return proposed and cancelled by the of
 });
 
 // P1-09, NFR-01: the rep's "Waiting to send" page against the phone's own IndexedDB, on the rep's
-// signed-in phone. The page reads only what the phone holds. No page queues anything yet (plan task
-// 8), so the spec writes the rows itself, sealed the way lib/outbox/crypto.ts seals them (AES-GCM,
-// base64 of the IV followed by the ciphertext): the page's own code has to open them. Nothing here
-// is sent to the server; Discard only removes a row from the phone.
+// signed-in phone. The page reads only what the phone holds, so the spec writes the rows itself,
+// sealed the way lib/outbox/crypto.ts seals them (AES-GCM, base64 of the IV followed by the
+// ciphertext): the page's own code has to open them. The rep layout now mounts the sync loop
+// (P1-09), which would pick up a due item and send it mid-test, so the waiting row is seeded as the
+// queue's own backoff leaves it after two failed tries: not due again yet. Nothing here is sent to
+// the server; Discard only removes a row from the phone.
 const OUTBOX_OTHER_REP = "00000000-0000-4000-8000-00000000000b";
 const OUTBOX_REFUSAL = "check in before logging visits (PIP-09)";
 const OUTBOX_KEY_BITS = 256;
 const OUTBOX_IV_BYTES = 12;
 const OUTBOX_TRIES_SO_FAR = 2;
+// An hour: far past the drain's 30 s backoff cap, so no pass of the sync loop during the test can
+// treat the row as due and change it.
+const OUTBOX_NOT_DUE_MS = 60 * 60 * 1000;
 const OUTBOX_SEND_TOOK_MS = 120;
 const OUTBOX_CAPTURED_AT = "2026-11-10T04:00:00.000Z";
 const OUTBOX_MY_SENDS = 3;
@@ -2030,6 +2035,7 @@ type OutboxSeed = {
   keyBits: number;
   ivBytes: number;
   tries: number;
+  notDueMs: number;
   tookMs: number;
   capturedAt: string;
 };
@@ -2040,6 +2046,7 @@ const OUTBOX_SEED: OutboxSeed = {
   keyBits: OUTBOX_KEY_BITS,
   ivBytes: OUTBOX_IV_BYTES,
   tries: OUTBOX_TRIES_SO_FAR,
+  notDueMs: OUTBOX_NOT_DUE_MS,
   tookMs: OUTBOX_SEND_TOOK_MS,
   capturedAt: OUTBOX_CAPTURED_AT,
 };
@@ -2073,7 +2080,7 @@ const seedOutbox = (page: Page) =>
       dependsOn: null,
       state: error === null ? "pending" : "rejected",
       attempts: error === null ? s.tries : 0,
-      nextAttemptAt: 0,
+      nextAttemptAt: error === null ? Date.now() + s.notDueMs : 0,
       sealed: await seal(key, { args: { p_client_id: id }, error, label }),
     });
     const attempt = async (key: CryptoKey, owner: string, id: string, label: string, result: string, message: string | null) => ({
