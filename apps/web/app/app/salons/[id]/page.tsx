@@ -7,7 +7,8 @@ import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
 import { listItems, submit } from "@/lib/outbox";
-import { visitInput } from "@/lib/outbox/actions";
+import { parkInput, visitInput } from "@/lib/outbox/actions";
+import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
 import { rpc } from "@/lib/rpc";
 import { findSalon, label, position, type SalonDetail, VISIT_OUTCOMES } from "@/lib/salons";
 import { when } from "@/lib/time";
@@ -235,8 +236,16 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
             confirmLabel="Park salon"
             danger
             onConfirm={async (reason) => {
-              await rpc("rep_park_salon", { p_salon_id: id, p_reason: reason });
-              await done("Salon parked.");
+              // P1-09: saved on the phone first, then sent; a refusal keeps the database's own words.
+              await done(
+                (
+                  await submitWithOutbox(
+                    parkInput({ salonId: id, reason, capturedAt: new Date().toISOString() }),
+                    "Salon parked.",
+                    "Salon park saved on this phone: it is sent when the signal is back.",
+                  )
+                ).message,
+              );
             }}
           />
         </section>

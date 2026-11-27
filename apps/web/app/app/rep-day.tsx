@@ -1,6 +1,9 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Notice } from "@/components/notice";
+import type { SubmitInput } from "@/lib/outbox";
+import { addStopInput, checkInInput, checkOutInput, reorderRouteInput } from "@/lib/outbox/actions";
+import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
 import { karachiToday, day as shortDay } from "@/lib/overview";
 import { db, rows, rpc } from "@/lib/rpc";
 import { clock } from "@/lib/time";
@@ -104,17 +107,24 @@ export function RepDay() {
     void load();
   }, [load]);
 
-  const run = async (f: () => Promise<unknown>, ok: string) => {
+  // P1-09: rep writes go through the outbox (save on the phone, then send). A queued write may
+  // answer with its own message; anything else keeps the caller's words.
+  const run = async (f: () => Promise<string | undefined>, ok: string) => {
     setError(null);
     setNotice(null);
     try {
-      await f();
-      setNotice(ok);
+      const said = await f();
+      setNotice(typeof said === "string" ? said : ok);
       await load();
     } catch (e) {
       setError((e as Error).message);
     }
   };
+
+  // The common shape of a queued write here: saved on the phone first, then sent; a refusal keeps
+  // the database's own words (submitWithOutbox throws them).
+  const queued = async (input: SubmitInput, sent: string) =>
+    (await submitWithOutbox(input, sent, `${sent} on this phone: it is sent when the signal is back.`)).message;
 
   const territories = [...new Map(areas.map((a) => [a.territory_id, a.territory_name])).values()];
 
@@ -167,12 +177,14 @@ export function RepDay() {
               const gps = await position();
               await run(
                 () =>
-                  rpc("rep_check_in", {
-                    p_counted: [],
-                    p_lat: gps?.lat ?? null,
-                    p_lng: gps?.lng ?? null,
-                    p_at_client: new Date().toISOString(),
-                  }),
+                  queued(
+                    checkInInput({
+                      capturedAt: new Date().toISOString(),
+                      latitude: gps?.lat ?? null,
+                      longitude: gps?.lng ?? null,
+                    }),
+                    "Checked in. Have a good day.",
+                  ),
                 "Checked in. Have a good day.",
               );
             }}
@@ -230,7 +242,14 @@ export function RepDay() {
                         onClick={() => {
                           const ids = route.map((r) => r.stop_id);
                           [ids[i - 1], ids[i]] = [ids[i], ids[i - 1]];
-                          void run(() => rpc("rep_reorder_route", { p_day: day.day, p_stop_ids: ids }), "Route reordered.");
+                          void run(
+                            () =>
+                              queued(
+                                reorderRouteInput({ day: day.day, stopIds: ids, capturedAt: new Date().toISOString() }),
+                                "Route reordered.",
+                              ),
+                            "Route reordered.",
+                          );
                         }}
                       >
                         ↑
@@ -243,7 +262,14 @@ export function RepDay() {
                         onClick={() => {
                           const ids = route.map((r) => r.stop_id);
                           [ids[i + 1], ids[i]] = [ids[i], ids[i + 1]];
-                          void run(() => rpc("rep_reorder_route", { p_day: day.day, p_stop_ids: ids }), "Route reordered.");
+                          void run(
+                            () =>
+                              queued(
+                                reorderRouteInput({ day: day.day, stopIds: ids, capturedAt: new Date().toISOString() }),
+                                "Route reordered.",
+                              ),
+                            "Route reordered.",
+                          );
                         }}
                       >
                         ↓
@@ -276,7 +302,11 @@ export function RepDay() {
                           className="inline"
                           onClick={() =>
                             void run(
-                              () => rpc("rep_add_stop", { p_salon_id: d.salon_id }),
+                              () =>
+                                queued(
+                                  addStopInput({ salonId: d.salon_id, capturedAt: new Date().toISOString() }),
+                                  `Added ${d.salon_name ?? "the salon"} to today's route.`,
+                                ),
                               `Added ${d.salon_name ?? "the salon"} to today's route.`,
                             )
                           }
@@ -291,7 +321,7 @@ export function RepDay() {
             )}
           </section>
 
-          <CloseDay onDone={(m) => run(async () => {}, m)} />
+          <CloseDay onDone={(m) => run(async () => undefined, m)} />
         </>
       )}
     </>
@@ -327,9 +357,13 @@ function CloseDay({ onDone }: { onDone: (message: string) => Promise<void> }) {
             setError(null);
             setBusy(true);
             try {
-              await rpc("rep_check_out", { p_at_client: new Date().toISOString() });
+              const said = await submitWithOutbox(
+                checkOutInput({ capturedAt: new Date().toISOString() }),
+                "Day closed. Thank you.",
+                "Day closed on this phone: it is sent when the signal is back.",
+              );
               setOpen(false);
-              await onDone("Day closed. Thank you.");
+              await onDone(said.message);
             } catch (e) {
               setError((e as Error).message);
             } finally {

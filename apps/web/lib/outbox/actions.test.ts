@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  addStopInput,
-  cancelCardInput,
-  checkInInput,
-  checkOutInput,
-  parkInput,
-  reorderRouteInput,
-  visitInput,
-} from "./actions";
+import { addStopInput, cancelCardInput, checkInInput, checkOutInput, parkInput, reorderRouteInput, visitInput } from "./actions";
 
 // P1-09: a captured visit is queued as the same call the online path made. The client_id is both
 // the queue key and the database's idempotency key, and the captured time is never rewritten.

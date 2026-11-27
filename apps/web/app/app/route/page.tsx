@@ -2,6 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Notice } from "@/components/notice";
 import { karachiToday } from "@/lib/commission";
+import { addStopInput, reorderRouteInput } from "@/lib/outbox/actions";
+import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
 import { mySession, rpc } from "@/lib/rpc";
 import { label, type Salon, salonPage } from "@/lib/salons";
 
@@ -162,13 +164,14 @@ export default function MyRoute() {
     void load(day);
   }, [load, day]);
 
-  const act = async (work: () => Promise<unknown>, ok: string) => {
+  const act = async (work: () => Promise<string | undefined>, ok: string) => {
     setBusy(true);
     setError(null);
     setNotice(null);
     try {
-      await work();
-      setNotice(ok);
+      // P1-09: a queued write may answer with its own message; anything else keeps the caller's words.
+      const said = await work();
+      setNotice(typeof said === "string" ? said : ok);
       await load(day);
     } catch (e) {
       setError((e as Error).message);
@@ -176,13 +179,22 @@ export default function MyRoute() {
       setBusy(false);
     }
   };
+  // Saved on the phone first, then sent; a refusal keeps the database's own words.
+  const queued = async (input: Parameters<typeof submitWithOutbox>[0], sent: string) =>
+    (await submitWithOutbox(input, sent, `${sent} on this phone: it is sent when the signal is back.`)).message;
   const swap = (from: number, to: number) => {
     const ids = route.map((r) => r.stop_id);
     [ids[from], ids[to]] = [ids[to], ids[from]];
-    void act(() => rpc("rep_reorder_route", { p_day: day, p_stop_ids: ids }), "Route reordered.");
+    void act(
+      () => queued(reorderRouteInput({ day, stopIds: ids, capturedAt: new Date().toISOString() }), "Route reordered."),
+      "Route reordered.",
+    );
   };
   const add = (salonId: string, name: string) =>
-    act(() => rpc("rep_add_stop", { p_salon_id: salonId }), `Added ${name} to today's route.`);
+    act(
+      () => queued(addStopInput({ salonId, capturedAt: new Date().toISOString() }), `Added ${name} to today's route.`),
+      `Added ${name} to today's route.`,
+    );
   const showMore = async () => {
     try {
       const next = await salonPage(salons[salons.length - 1] as Salon);
