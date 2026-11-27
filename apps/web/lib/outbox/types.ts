@@ -16,9 +16,8 @@ export type OutboxFn =
   | "rep_create_card"
   | "rep_record_payment"
   | "record_demand"
-  | "rep_park_salon"
-  | "rep_reorder_route"
-  | "rep_add_stop";
+  | "rep_submit_delivery"
+  | "rep_attach_signature";
 
 /** An item that needs an earlier item's result: `args[argName]` is filled from the parent's returned `id`. */
 export type Dependency = { itemId: string; argName: string };
