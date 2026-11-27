@@ -1,4 +1,4 @@
-# 2026-11-28 · AutoClaw · fix/outbox-tried-assertion · TASK
+# 2026-11-28 02:08 PKT · AutoClaw · claude-sonnet-4.5 · fix/outbox-tried-assertion · TASK
 
 **Task:** Preserve the output of workflow run dwfrun-d18cbfd2 ("Continue dropped agent work") and the pre-existing local working tree on the preserve branch (PR 167). Docs and analysis only plus the user's own outbox allowlist edit; no application logic authored here.
 

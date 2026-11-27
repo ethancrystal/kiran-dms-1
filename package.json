@@ -15,6 +15,7 @@
     "test:e2e": "pnpm -C apps/web test:e2e",
     "test:e2e:stack": "node scripts/e2e-stack-run.mjs",
     "activity:check": "node scripts/activity-log-check.mjs",
+    "env:check": "node scripts/env-check.mjs",
     "typecheck": "tsc -p supabase/tests/tsconfig.json --noEmit && pnpm -r --if-present typecheck",
     "staging:smoke": "node scripts/staging-smoke.mjs",
     "service-role:scan": "node scripts/service-role-scan.mjs",
