@@ -32,9 +32,9 @@ export const backoffMs = (attempts: number): number => Math.min(BACKOFF_BASE_MS 
 // A store that never changes an item would otherwise keep a pass going for ever.
 const MAX_STEPS_PER_PASS = 500;
 
-const PARENT_REFUSED = "its delivery was refused: ";
-const PARENT_GONE = "the delivery it belongs to is no longer waiting on this phone";
-const PARENT_ID_MISSING = "the server did not say which delivery this belongs to";
+const PARENT_REFUSED = "the action it depends on was refused: ";
+const PARENT_GONE = "the action it depends on is no longer waiting on this phone";
+const PARENT_ID_MISSING = "the server did not say which record this belongs to";
 
 /** The `id` of what the function returned: the row's id, or the value itself when it returns a bare id. */
 const idOf = (result: unknown): string | null => {
