@@ -156,6 +156,8 @@ end $$;
 
 -- The follow-up a client_id already produced (a replay by the same actor with the same facts), or
 -- null when the key is unused. A key reused with other facts, or by another actor, is refused.
+-- (The facts are compared with plain boolean arms: plpgsql refuses a CASE expression inside an
+-- IF condition with "syntax error at end of input".)
 create function app.follow_up_replayed(p_client_id uuid, p_action text, p_follow_up_id uuid,
                                        p_salon_id uuid, p_due_on date, p_note text)
 returns uuid
@@ -165,12 +167,11 @@ begin
   select * into q from control.follow_up_request where client_id = p_client_id;
   if q.id is null then return null; end if;
   if q.action = p_action and q.actor_id = auth.uid()
-     and case p_action
-           when 'set'        then q.salon_id = p_salon_id and q.due_on = p_due_on
-                                  and q.note is not distinct from p_note
-           when 'reschedule' then q.follow_up_id = p_follow_up_id and q.due_on = p_due_on
-           else                   q.follow_up_id = p_follow_up_id
-         end then
+     and (   (p_action = 'set'        and q.salon_id = p_salon_id and q.due_on = p_due_on
+                                   and q.note is not distinct from p_note)
+          or (p_action = 'reschedule' and q.follow_up_id = p_follow_up_id and q.due_on = p_due_on)
+          or (p_action <> 'set' and p_action <> 'reschedule'
+                                   and q.follow_up_id = p_follow_up_id) ) then
     return q.follow_up_id;
   end if;
   raise exception using errcode = '23505', message = 'client_id already used with different content';
