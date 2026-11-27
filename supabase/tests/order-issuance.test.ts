@@ -197,11 +197,8 @@ describe("the transition guard: confirmed -> invoiced, and final after", () => {
     const final = `update public.sales_order set status = 'invoiced', invoiced_at = now() where id = ${byCid(cid)};`;
     const refused = (what: string) => failureOf("postgres", `${AS_MANAGER}${order(cid)}; ${AS_PG}${final} ${set(cid, what)}`);
     expect(
-      (
-        await refused(
-          "status = 'cancelled', cancelled_at = now(), cancelled_by = '" + fx.manager.id + "', cancel_reason = 'test'",
-        )
-      )?.code,
+      (await refused(`status = 'cancelled', cancelled_at = now(), cancelled_by = '${fx.manager.id}', cancel_reason = 'test'`))
+        ?.code,
     ).toBe("42501");
     expect((await refused("status = 'delivered'"))?.code).toBe("42501");
     expect((await refused("invoiced_at = now() + interval '1 hour'"))?.code).toBe("42501");
@@ -482,8 +479,8 @@ describe("what an issued order still means elsewhere", () => {
       (
         await run(
           "postgres",
-          "select sum(app.order_undelivered_paisa(o.id))::bigint u from public.sales_order o where o.client_id = $1
-             and o.status in ('confirmed', 'partially_delivered')",
+          `select sum(app.order_undelivered_paisa(o.id))::bigint u from public.sales_order o where o.client_id = $1
+             and o.status in ('confirmed', 'partially_delivered')`,
           [cid],
         )
       ).rows[0].u;
@@ -539,8 +536,8 @@ const attempt = async (who: Who, sql: string, params: unknown[] = [], opts: { co
 const reverse = (who: Who, paymentId: string) =>
   attempt(who, "select app.office_reverse_payment($1, $2, 'recorded by mistake')", [id(), paymentId], C);
 const paymentState = async (cid: string, who: Who = MANAGER) =>
-  ((await run(who, "select app.order_payment_state(o.id) s from public.sales_order o where o.client_id = $1", [cid])).rows[0]?.s ??
-    null) as string | null;
+  ((await run(who, "select app.order_payment_state(o.id) s from public.sales_order o where o.client_id = $1", [cid])).rows[0]
+    ?.s ?? null) as string | null;
 
 describe("paid states are derived, never written (app.order_payment_state)", () => {
   it("null before an invoice; unpaid, partially_paid, paid as payments land against the issued invoice", async () => {
