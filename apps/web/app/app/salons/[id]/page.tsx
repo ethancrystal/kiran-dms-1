@@ -6,6 +6,8 @@ import { MyCollections } from "@/components/my-collections";
 import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
+import { listItems, submit } from "@/lib/outbox";
+import { visitInput } from "@/lib/outbox/actions";
 import { rpc } from "@/lib/rpc";
 import { findSalon, label, position, type SalonDetail, VISIT_OUTCOMES } from "@/lib/salons";
 import { when } from "@/lib/time";
@@ -156,8 +158,12 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
 
       <VisitForm
         salonId={id}
-        onDone={async (o) => {
-          await done(`Visit recorded: ${label(o)}.`);
+        onDone={async (o, delivery) => {
+          await done(
+            delivery === "sent"
+              ? `Visit recorded: ${label(o)}.`
+              : `Visit saved on this phone: ${label(o)}. It is sent when the signal is back.`,
+          );
         }}
       />
 
@@ -246,7 +252,13 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
   );
 }
 
-function VisitForm({ salonId, onDone }: { salonId: string; onDone: (outcome: string) => Promise<void> }) {
+function VisitForm({
+  salonId,
+  onDone,
+}: {
+  salonId: string;
+  onDone: (outcome: string, delivery: "sent" | "queued") => Promise<void>;
+}) {
   const [outcome, setOutcome] = useState<string>("intro");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
@@ -260,21 +272,28 @@ function VisitForm({ salonId, onDone }: { salonId: string; onDone: (outcome: str
         setBusy(true);
         setError(null);
         try {
+          const capturedAt = new Date().toISOString();
           const gps = await position();
           if (!gps) throw new Error("A visit needs your location (PIP-02). Allow location for this site and try again.");
-          await rpc("log_visit", {
-            p_client_id: clientId,
-            p_salon_id: salonId,
-            p_outcome: outcome,
-            p_lat: gps.lat,
-            p_lng: gps.lng,
-            p_arrived_at_client: new Date().toISOString(),
-            p_notes: notes.trim() || null,
-            p_mock_location: false,
-          });
+          // P1-09: written to the phone first, then sent. A refusal keeps its own words.
+          const delivery = await submit(
+            visitInput({
+              id: clientId,
+              salonId,
+              outcome,
+              latitude: gps.lat,
+              longitude: gps.lng,
+              capturedAt,
+              notes: notes.trim() || null,
+            }),
+          );
+          if (delivery === "rejected") {
+            const refused = (await listItems()).find((item) => item.id === clientId);
+            throw new Error(refused?.error ?? "The database refused this visit. Open the outbox to see why.");
+          }
           setNotes("");
           setClientId(crypto.randomUUID());
-          await onDone(outcome);
+          await onDone(outcome, delivery);
         } catch (err) {
           setError((err as Error).message);
         } finally {

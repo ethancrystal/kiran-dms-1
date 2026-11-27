@@ -5,7 +5,7 @@ import { Loading } from "@/components/page-state";
 import { PageTitle } from "@/components/page-title";
 import { RepSignOut } from "@/components/rep-sign-out";
 import { SurfaceHeader } from "@/components/surface-header";
-import { heldSession } from "@/lib/outbox";
+import { heldSession, startSync } from "@/lib/outbox";
 import { type Asked, checkAccount, type Gate, readGateMemory, writeGateMemory } from "@/lib/outbox/gate";
 import { rpc, type Session } from "@/lib/rpc";
 import { supabaseBrowser } from "@/lib/supabase/browser";
@@ -41,6 +41,11 @@ export default function RepPages({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const open = UNGATED.has(path);
   const [gate, setGate] = useState<Gate>({ kind: "checking" });
+
+  // P1-09: the queue moves while the app is open — on reconnect, when the tab comes back to the
+  // front, and every 30 s — not only when a rep opens /app/outbox. One mount per tab; overlapping
+  // drains in other tabs are serialised by the lock inside sync(), so an item is never sent twice.
+  useEffect(() => startSync(), []);
 
   useEffect(() => {
     if (open) return;
