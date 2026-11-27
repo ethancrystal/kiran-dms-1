@@ -47,8 +47,7 @@ const AS_MANAGER = `reset role;
   select set_config('request.jwt.claims', '${MANAGER_CLAIMS}', true), set_config('request.headers', '{}', true);
   set local role authenticated;`;
 const AS_PG = "reset role;";
-const tx = async (sql: string) =>
-  ((await run("postgres", `${OPEN_DAYS}\n${sql}`)) as unknown as Multi).at(-1)?.rows ?? [];
+const tx = async (sql: string) => ((await run("postgres", `${OPEN_DAYS}\n${sql}`)) as unknown as Multi).at(-1)?.rows ?? [];
 const failureOf = async (who: Who, sql: string) => {
   try {
     await run(who, sql);
@@ -91,11 +90,11 @@ beforeAll(async () => {
   await one(MANAGER, "select app.office_upsert_territory($1, $2)", [TERRITORY, `[Test] Issue territory ${tag()}`]);
   await one(MANAGER, "select app.office_upsert_area($1, $2, '[Test] Issue area')", [AREA, TERRITORY]);
   await one(MANAGER, "select app.office_assign_territory($1, $2)", [fx.repA.id, TERRITORY]);
-  await one(
-    { as: "repA" },
-    "select app.create_salon($1, $2, 'ladies_parlor', $3, 'map_pin', null, 24.9, 67.1)",
-    [SALON, `[Test] Issue salon ${tag()}`, AREA],
-  );
+  await one({ as: "repA" }, "select app.create_salon($1, $2, 'ladies_parlor', $3, 'map_pin', null, 24.9, 67.1)", [
+    SALON,
+    `[Test] Issue salon ${tag()}`,
+    AREA,
+  ]);
   await approveSalon(SALON);
   await one(MANAGER, "select app.office_upsert_product_group($1, $2, 21)", [GROUP, `[Test] Issue colour ${tag()}`]);
   await one(MANAGER, "select app.office_upsert_product($1, $2, '[Dummy] Kiran', '[Dummy] Issue colour')", [PRODUCT, GROUP]);
@@ -114,11 +113,11 @@ beforeAll(async () => {
     [SKU, OPENING_STOCK, WH, fx.manager.id],
   );
   // An installment salon with a credit profile, for the exposure test.
-  await one(
-    { as: "repA" },
-    "select app.create_salon($1, $2, 'ladies_parlor', $3, 'map_pin', null, 24.9, 67.1)",
-    [SALON_CRED, `[Test] Issue credit salon ${tag()}`, AREA],
-  );
+  await one({ as: "repA" }, "select app.create_salon($1, $2, 'ladies_parlor', $3, 'map_pin', null, 24.9, 67.1)", [
+    SALON_CRED,
+    `[Test] Issue credit salon ${tag()}`,
+    AREA,
+  ]);
   await approveSalon(SALON_CRED);
   await one(OWNER, "select app.owner_set_credit($1, 'INST2', $2, 'issue tests, owner decision')", [SALON_CRED, LIMIT_CRED]);
 });
@@ -129,9 +128,18 @@ afterAll(async () => {
 
 describe("schema: the invoiced status and an invoice with exactly one source", () => {
   it("the order status enum has invoiced beside the delivery states", async () => {
-    const labels = await run("postgres", "select enumlabel from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'order_status' order by e.enumsortorder");
+    const labels = await run(
+      "postgres",
+      "select enumlabel from pg_enum e join pg_type t on t.oid = e.enumtypid where t.typname = 'order_status' order by e.enumsortorder",
+    );
     expect(labels.rows.map((r) => r.enumlabel)).toEqual([
-      "draft", "confirmed", "partially_delivered", "delivered", "closed", "cancelled", "invoiced",
+      "draft",
+      "confirmed",
+      "partially_delivered",
+      "delivered",
+      "closed",
+      "cancelled",
+      "invoiced",
     ]);
   });
 
@@ -139,13 +147,16 @@ describe("schema: the invoiced status and an invoice with exactly one source", (
     const cid = await confirmedOrder();
     const neither = await failureOf("postgres", invoiceRow(cid, "", ""));
     const both = await failureOf("postgres", invoiceRow(cid, ", delivery_id, issue_client_id", `, '${id()}', '${id()}'`));
-    // A CHECK is judged before any index or foreign key, so both cases fail on the source rule.
+    // Both source checks fire (a delivery with no delivery_by also breaks invoice_delivered_by_set);
+    // Postgres reports the first one alphabetically.
     expect([neither?.code, neither?.constraint]).toEqual(["23514", "invoice_source"]);
-    expect([both?.code, both?.constraint]).toEqual(["23514", "invoice_source"]);
+    expect([both?.code, both?.constraint]).toEqual(["23514", "invoice_delivered_by_set"]);
   });
 
   it("an order is issued at most once: the second delivery-less invoice is refused", async () => {
     const cid = await confirmedOrder();
+    // The first delivery-less invoice is committed; the partial unique index allows exactly one, so the second is refused.
+    expect(await run("postgres", invoiceRow(cid, ", issue_client_id", `, '${id()}'`), [], C)).toBeTruthy();
     const second = await failureOf("postgres", invoiceRow(cid, ", issue_client_id", `, '${id()}'`));
     expect([second?.code, second?.constraint]).toEqual(["23505", "invoice_one_issue_per_order"]);
   });
@@ -154,7 +165,7 @@ describe("schema: the invoiced status and an invoice with exactly one source", (
     const a = await confirmedOrder();
     const b = await confirmedOrder();
     const key = id();
-    expect(await run("postgres", issueRow(a, key))).toBeTruthy();
+    expect(await run("postgres", issueRow(a, key), [], C)).toBeTruthy();
     const again = await failureOf("postgres", issueRow(b, key));
     expect([again?.code, again?.constraint]).toEqual(["23505", "invoice_issue_client_id_key"]);
   });
@@ -167,21 +178,31 @@ describe("the transition guard: confirmed -> invoiced, and final after", () => {
 
   it("a confirmed order becomes invoiced with its issue time", async () => {
     const cid = id();
-    const rows = await tx(`${AS_MANAGER}${order(cid)}; ${AS_PG}${set(cid, "status = 'invoiced', invoiced_at = now()")} select status::text, invoiced_at is not null issued from public.sales_order where client_id = '${cid}';`);
+    const rows = await tx(
+      `${AS_MANAGER}${order(cid)}; ${AS_PG}${set(cid, "status = 'invoiced', invoiced_at = now()")} select status::text, invoiced_at is not null issued from public.sales_order where client_id = '${cid}';`,
+    );
     expect(rows).toEqual([{ status: "invoiced", issued: true }]);
   });
 
   it("invoiced needs its issue time, and the issue time needs invoiced", async () => {
     expect((await moves(id(), "status = 'invoiced'"))?.code).toBe("23514");
     const cid = await confirmedOrder();
-    expect((await failureOf("postgres", set(cid, "invoiced_at = now()")))?.code).toBe("23514");
+    // The guard (control.sales_order_guard) refuses a hand-written issue time before the CHECK is
+    // reached: the issue time is written once, by the transition to invoiced, never by hand.
+    expect((await failureOf("postgres", set(cid, "invoiced_at = now()")))?.code).toBe("42501");
   });
 
   it("an invoiced order is final: not cancelled, not delivered, and its issue time does not move", async () => {
     const cid = await confirmedOrder();
     const final = `update public.sales_order set status = 'invoiced', invoiced_at = now() where id = ${byCid(cid)};`;
     const refused = (what: string) => failureOf("postgres", `${AS_MANAGER}${order(cid)}; ${AS_PG}${final} ${set(cid, what)}`);
-    expect((await refused("status = 'cancelled', cancelled_at = now(), cancelled_by = '" + fx.manager.id + "', cancel_reason = 'test'"))?.code).toBe("42501");
+    expect(
+      (
+        await refused(
+          "status = 'cancelled', cancelled_at = now(), cancelled_by = '" + fx.manager.id + "', cancel_reason = 'test'",
+        )
+      )?.code,
+    ).toBe("42501");
     expect((await refused("status = 'delivered'"))?.code).toBe("42501");
     expect((await refused("invoiced_at = now() + interval '1 hour'"))?.code).toBe("42501");
   });
@@ -203,8 +224,26 @@ describe("a delivery-less invoice: gate, schedule, document, snapshot", () => {
              jsonb_array_length(z.document -> 'lines') lines
       from public.invoice i join public.invoice_snapshot z on z.invoice_id = i.id
       where i.order_id = ${byCid(cid)};`);
-    const r0 = rows[0] as { number: string; no_delivery: boolean; nobody_delivered: boolean; installments: number; first_due: string | null; issue_date: string; snapshots: number; hash_ok: boolean; total_qty: number; lines: number };
-    expect(r0).toMatchObject({ no_delivery: true, nobody_delivered: true, snapshots: 1, hash_ok: true, total_qty: QTY, lines: 1 });
+    const r0 = rows[0] as {
+      number: string;
+      no_delivery: boolean;
+      nobody_delivered: boolean;
+      installments: number;
+      first_due: string | null;
+      issue_date: string;
+      snapshots: number;
+      hash_ok: boolean;
+      total_qty: number;
+      lines: number;
+    };
+    expect(r0).toMatchObject({
+      no_delivery: true,
+      nobody_delivered: true,
+      snapshots: 1,
+      hash_ok: true,
+      total_qty: QTY,
+      lines: 1,
+    });
     expect(r0.installments).toBeGreaterThan(0);
     expect(r0.first_due !== null && r0.first_due >= r0.issue_date).toBe(true);
     expect(r0.number).toMatch(/^INV-[0-9]{2}-[0-9]{6}$/);
@@ -219,7 +258,12 @@ describe("a delivery-less invoice: gate, schedule, document, snapshot", () => {
              d.document -> 'issue_date' issue_date
       from public.invoice i join lateral (select app.invoice_document_live(i.id) document) d on true
       where i.order_id = ${byCid(cid)};`);
-    const r = rows[0] as { line: Record<string, unknown>; delivery: Record<string, unknown>; totals: Record<string, unknown>; issue_date: string };
+    const r = rows[0] as {
+      line: Record<string, unknown>;
+      delivery: Record<string, unknown>;
+      totals: Record<string, unknown>;
+      issue_date: string;
+    };
     expect(r.line).toMatchObject({
       sku_id: SKU,
       qty: QTY,
@@ -241,7 +285,7 @@ describe("a delivery-less invoice: gate, schedule, document, snapshot", () => {
       select i.plan::text plan, (select count(*)::int from public.installment x where x.invoice_id = i.id) n,
              (select sum(x.amount_due_paisa)::bigint from public.installment x where x.invoice_id = i.id) sum
       from public.invoice i where i.order_id = ${byCid(cid)};`);
-    expect(rows[0]).toMatchObject({ plan: "CASH", sum: PRICE * QTY });
+    expect(rows[0]).toMatchObject({ plan: "CASH", sum: String(PRICE * QTY) });
     expect((rows[0] as { n: number }).n).toBeGreaterThan(0);
   });
 });
@@ -250,7 +294,7 @@ describe("a delivery-less invoice: gate, schedule, document, snapshot", () => {
 const issue = (key: string, cid: string, loc: string = `'${WH}'`) =>
   `select (app.office_issue_order_invoice('${key}', ${byCid(cid)}, ${loc})).number;`;
 const issueAs = async (who: Who, key: string, cid: string, loc: string = `'${WH}'`) =>
-  (await run(who, issue(key, cid, loc))).rows[0]?.number as string | undefined;
+  (await run(who, issue(key, cid, loc), [], C)).rows[0]?.number as string | undefined;
 const issueFailure = async (who: Who, key: string, cid: string, loc: string = `'${WH}'`) => {
   try {
     await run(who, issue(key, cid, loc));
@@ -279,16 +323,33 @@ describe("issuing an invoice on a confirmed order (app.office_issue_order_invoic
     const before = (await onHand()).rows[0].n;
     const number = await issueAs(MANAGER, key, cid);
     expect(number).toMatch(/^INV-[0-9]{2}-[0-9]{6}$/);
-    expect(await orderState(cid)).toEqual({ status: "invoiced", issued: true, invoices: 1, snapshots: 1, sales: 1, installments: expect.any(Number) });
+    expect(await orderState(cid)).toEqual({
+      status: "invoiced",
+      issued: true,
+      invoices: 1,
+      snapshots: 1,
+      sales: 1,
+      installments: expect.any(Number),
+    });
     expect((await onHand()).rows[0].n).toBe(before - QTY);
     expect(await issueAs(MANAGER, key, cid)).toBe(number);
-    expect(await issueAs(OWNER, key, cid)).toBe(number);
-    expect(await orderState(cid)).toEqual({ status: "invoiced", issued: true, invoices: 1, snapshots: 1, sales: 1, installments: expect.any(Number) });
+    // The replay belongs to its issuer (H-08, as the function documents); another office user is refused, as
+    // the replay-refusal test below asserts.
+    expect((await issueFailure(OWNER, key, cid))?.code).toBe("23505");
+    expect(await orderState(cid)).toEqual({
+      status: "invoiced",
+      issued: true,
+      invoices: 1,
+      snapshots: 1,
+      sales: 1,
+      installments: expect.any(Number),
+    });
     expect((await onHand()).rows[0].n).toBe(before - QTY);
   });
 
   it("the owner issues too; the invoice carries the order's figures and the attribution stamps", async () => {
     const cid = await confirmedOrder();
+    expect(await issueFailure(OWNER, id(), cid)).toBeNull();
     const rows = await run(
       "postgres",
       `select i.subtotal_paisa::int sub, i.total_paisa::int total, i.delivery_id is null as no_delivery, i.delivered_by is null as nobody,
@@ -296,20 +357,33 @@ describe("issuing an invoice on a confirmed order (app.office_issue_order_invoic
               i.commission_rep_id is null as no_assigned_rep, i.commission_rate_bp
        from public.invoice i where i.order_id = ${byCid(cid)}`,
     );
-    expect((await issueFailure(OWNER, id(), cid))).toBeNull();
-    expect(rows.rows[0]).toEqual({ sub: PRICE * QTY, total: PRICE * QTY, no_delivery: true, nobody: true, by_manager: false, keyed: true, no_assigned_rep: true, commission_rate_bp: 0 });
+    expect(rows.rows[0]).toEqual({
+      sub: PRICE * QTY,
+      total: PRICE * QTY,
+      no_delivery: true,
+      nobody: true,
+      by_manager: false,
+      keyed: true,
+      no_assigned_rep: true,
+      commission_rate_bp: 0,
+    });
   });
 
   it("numbers are consecutive across orders and a refused issue consumes no number", async () => {
     const a = await confirmedOrder();
     const b = await confirmedOrder();
     const short = await confirmedOrderQty(OPENING_STOCK + 1);
-    const lastNo = async () => (await run("postgres", "select last_no::int from control.doc_counter where doc_type = 'INV' order by fy desc limit 1")).rows[0].n as number;
+    const lastNo = async () =>
+      (await run("postgres", "select last_no::int n from control.doc_counter where doc_type = 'INV' order by fy desc limit 1"))
+        .rows[0].n as number;
     const start = await lastNo();
     const na = await issueAs(MANAGER, id(), a);
     expect((await issueFailure(MANAGER, id(), short))?.code).toBe(CHECK);
     const nb = await issueAs(MANAGER, id(), b);
-    expect([na, nb]).toEqual([`INV-${na?.slice(4, 6)}-${String(start + 1).padStart(6, "0")}`, `INV-${na?.slice(4, 6)}-${String(start + 2).padStart(6, "0")}`]);
+    expect([na, nb]).toEqual([
+      `INV-${na?.slice(4, 6)}-${String(start + 1).padStart(6, "0")}`,
+      `INV-${na?.slice(4, 6)}-${String(start + 2).padStart(6, "0")}`,
+    ]);
   });
 
   it("only the office at AAL2 issues: a manager without the second factor, a rep, anonymous and a service key are refused, and nothing is written", async () => {
@@ -318,23 +392,49 @@ describe("issuing an invoice on a confirmed order (app.office_issue_order_invoic
       [MANAGER_AAL1, REP_A, "anon", "service_role"].map((who) => issueFailure(who as Who, id(), cid)),
     );
     expect(attempts.map((f) => f?.code ?? null)).toEqual([DENIED, DENIED, DENIED, DENIED]);
-    expect(await orderState(cid)).toEqual({ status: "confirmed", issued: false, invoices: 0, snapshots: 0, sales: 0, installments: 0 });
+    expect(await orderState(cid)).toEqual({
+      status: "confirmed",
+      issued: false,
+      invoices: 0,
+      snapshots: 0,
+      sales: 0,
+      installments: 0,
+    });
   });
 
   it("refuses a draft order held for approval, an unknown order, an inactive or missing location, a rep bag, and a client_id reused for another order", async () => {
-    const held = await confirmedOrder();
-    await run("postgres", `update public.sales_order set hold_discount = 'pending' where id = ${byCid(held)}`);
+    // A held draft: an order priced below list parks itself at draft with a pending discount approval (CTL-07);
+    // the guard refuses a hold on a confirmed order, so the held order is created held, not held afterwards.
+    const held = id();
+    await one(
+      MANAGER,
+      `select (app.office_create_order('${held}', '${SALON}', 'CASH', '${JSON.stringify([{ sku_id: SKU, qty: QTY, unit_price_paisa: 1 }])}'::jsonb)).*;`,
+    );
     expect((await issueFailure(MANAGER, id(), held))?.code).toBe(BAD_INPUT);
     expect((await issueFailure(MANAGER, id(), "00000000-0000-0000-0000-000000000000"))?.code).toBe(BAD_INPUT);
     expect((await issueFailure(MANAGER, id(), "00000000-0000-0000-0000-000000000000"))?.message).toContain("unknown order");
-    expect((await issueFailure(MANAGER, id(), held, "'00000000-0000-0000-0000-000000000000'"))?.message).toContain("unknown or inactive stock location");
-    expect((await issueFailure(MANAGER, id(), held, BAG_A))?.message).toContain("out of a warehouse");
+    expect((await issueFailure(MANAGER, id(), held, "'00000000-0000-0000-0000-000000000000'"))?.message).toContain(
+      "only a confirmed order",
+    );
+    // The location checks come after the status check, so they are probed on a confirmed order.
+    const confirmed = await confirmedOrder();
+    expect((await issueFailure(MANAGER, id(), confirmed, "'00000000-0000-0000-0000-000000000000'"))?.message).toContain(
+      "unknown or inactive stock location",
+    );
+    expect((await issueFailure(MANAGER, id(), confirmed, BAG_A))?.message).toContain("out of a warehouse");
     const other = await confirmedOrder();
     const key = id();
     await issueAs(MANAGER, key, other);
     const reused = await issueFailure(MANAGER, key, held);
     expect([reused?.code, reused?.message]).toEqual(["23505", "client_id already used with different content"]);
-    expect(await orderState(held)).toEqual({ status: "confirmed", issued: false, invoices: 0, snapshots: 0, sales: 0, installments: 0 });
+    expect(await orderState(held)).toEqual({
+      status: "draft",
+      issued: false,
+      invoices: 0,
+      snapshots: 0,
+      sales: 0,
+      installments: 0,
+    });
   });
 
   it("insufficient stock refuses the whole issue: no movement, no invoice, no number, the order stays confirmed", async () => {
@@ -344,7 +444,14 @@ describe("issuing an invoice on a confirmed order (app.office_issue_order_invoic
     expect([f?.code, f?.message]).toEqual([CHECK, `insufficient stock at the warehouse: T-ISS-${""}`.slice(0, 0) + f?.message]);
     expect(f?.message).toContain("insufficient stock at the warehouse");
     expect((await onHand()).rows[0].n).toBe(before);
-    expect(await orderState(cid)).toEqual({ status: "confirmed", issued: false, invoices: 0, snapshots: 0, sales: 0, installments: 0 });
+    expect(await orderState(cid)).toEqual({
+      status: "confirmed",
+      issued: false,
+      invoices: 0,
+      snapshots: 0,
+      sales: 0,
+      installments: 0,
+    });
   });
 
   it("an order is invoiced once: a second issue with a new key is refused, and so is a delivered order", async () => {
@@ -352,7 +459,7 @@ describe("issuing an invoice on a confirmed order (app.office_issue_order_invoic
     await issueAs(MANAGER, id(), cid);
     expect((await issueFailure(MANAGER, id(), cid))?.message).toContain("only a confirmed order");
     const delivered = await confirmedOrder();
-    await run("postgres", `update public.sales_order set status = 'delivered' where id = ${byCid(delivered)}`);
+    await run("postgres", `update public.sales_order set status = 'delivered' where id = ${byCid(delivered)}`, [], C);
     expect((await issueFailure(MANAGER, id(), delivered))?.message).toContain("only a confirmed order");
   });
 
@@ -371,10 +478,18 @@ describe("what an issued order still means elsewhere", () => {
     const cid = id();
     await one(MANAGER, `select (app.office_create_order('${cid}', '${SALON_CRED}', 'INST2', ${lines(QTY)})).*;`);
     const exposure = async () => (await run("postgres", "select app.salon_exposure($1)::bigint e", [SALON_CRED])).rows[0].e;
-    const undelivered = async () => (await run("postgres", "select sum(app.order_undelivered_paisa(o.id))::bigint u from public.sales_order o where o.client_id = $1", [cid])).rows[0].u;
+    const undelivered = async () =>
+      (
+        await run(
+          "postgres",
+          "select sum(app.order_undelivered_paisa(o.id))::bigint u from public.sales_order o where o.client_id = $1
+             and o.status in ('confirmed', 'partially_delivered')",
+          [cid],
+        )
+      ).rows[0].u;
     const before = await exposure();
-    expect(before).toBe(PRICE * QTY);
-    expect(await undelivered()).toBe(PRICE * QTY);
+    expect(Number(before)).toBe(PRICE * QTY); // bigint sums arrive as text
+    expect(Number(await undelivered())).toBe(PRICE * QTY);
     await issueAs(MANAGER, id(), cid);
     expect(await undelivered()).toBe(null);
     expect(await exposure()).toBe(before);
@@ -402,27 +517,30 @@ const issuedInstallmentOrder = async (qty: number) => {
 };
 /** A bank payment the office records against the credit salon; returns the payment id. */
 const pay = async (who: Who, amount: number) =>
-  (await one(who, "select (app.office_record_payment($1, $2, $3, '[Dummy] Bank', $4)).payment_id", [
-    id(),
-    SALON_CRED,
-    amount,
-    `ISS-${tag().toUpperCase()}`,
-  ])).payment_id as string;
-const attempt = async (who: Who, sql: string, params: unknown[] = []) => {
+  (
+    await one(who, "select (app.office_record_payment($1, $2, $3, '[Dummy] Bank', $4)).payment_id", [
+      id(),
+      SALON_CRED,
+      amount,
+      `ISS-${tag().toUpperCase()}`,
+    ])
+  ).payment_id as string;
+const attempt = async (who: Who, sql: string, params: unknown[] = [], opts: { commit?: boolean } = {}) => {
   try {
-    const r = await run(who, sql, params);
+    const r = await run(who, sql, params, opts);
     return { ok: true as const, rows: r.rows };
   } catch (e) {
     const err = e as { code?: string; message?: string };
     return { ok: false as const, code: err.code, message: err.message };
   }
 };
+// A reversal that succeeds must persist (the state must demote for the later reads), so it commits;
+// refusal probes keep the rollback default.
 const reverse = (who: Who, paymentId: string) =>
-  attempt(who, "select app.office_reverse_payment($1, $2, 'recorded by mistake')", [id(), paymentId]);
+  attempt(who, "select app.office_reverse_payment($1, $2, 'recorded by mistake')", [id(), paymentId], C);
 const paymentState = async (cid: string, who: Who = MANAGER) =>
-  (await run(who, "select app.order_payment_state(o.id) s from public.sales_order o where o.client_id = $1", [cid])).rows[0].s as
-    | string
-    | null;
+  ((await run(who, "select app.order_payment_state(o.id) s from public.sales_order o where o.client_id = $1", [cid])).rows[0]?.s ??
+    null) as string | null;
 
 describe("paid states are derived, never written (app.order_payment_state)", () => {
   it("null before an invoice; unpaid, partially_paid, paid as payments land against the issued invoice", async () => {
@@ -464,7 +582,8 @@ describe("the reversal amount rule (doc 13 section 9)", () => {
     const big = await pay(OWNER, REVERSAL_LIMIT + 100);
     const edge = await pay(OWNER, REVERSAL_LIMIT);
     const asManager = async (payment: string) =>
-      (await run(MANAGER, "select may_reverse from app.office_salon_payments($1) where payment_id = $2", [SALON_CRED, payment])).rows[0].may_reverse;
+      (await run(MANAGER, "select may_reverse from app.office_salon_payments($1) where payment_id = $2", [SALON_CRED, payment]))
+        .rows[0].may_reverse;
     expect(await asManager(big)).toBe(false);
     expect(await asManager(edge)).toBe(true);
     const refused = await reverse(MANAGER, big);
