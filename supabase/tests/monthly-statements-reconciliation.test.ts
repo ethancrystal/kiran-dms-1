@@ -282,6 +282,10 @@ describe("Phase 2: Monthly Statements & Statement Reconciliation (CTL-10, CTL-14
     expect(bal.salon_name).toContain("Statements Salon 1");
     expect(BigInt(bal.balance_paisa)).toBe(500000n); // Rs 5,000 remaining
     expect(bal.unpaid_installments_count).toBeGreaterThanOrEqual(1);
+
+    // Rep is unauthorized to check salon balance directly
+    const repBalErr = await sqlstate(REP_A, `select * from app.salon_balance_check($1)`, [SALON_1]);
+    expect(repBalErr).toBe("42501");
   });
 
   it("TC-04: Statement reconciliation engine (CTL-14) matches live installment state with statement", async () => {

@@ -115,6 +115,17 @@ export default function MonthlyStatementsPage() {
   });
   const [generating, setGenerating] = useState(false);
 
+  // Dispute Resolution Modal
+  const [disputeModal, setDisputeModal] = useState<{
+    disputeId: string;
+    status: "resolved" | "rejected";
+    salonName: string;
+    reason: string;
+  } | null>(null);
+  const [resolutionNote, setResolutionNote] = useState("");
+  const [resolvingDispute, setResolvingDispute] = useState(false);
+  const [disputeError, setDisputeError] = useState<string | null>(null);
+
   const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -178,22 +189,33 @@ export default function MonthlyStatementsPage() {
     }
   };
 
-  const handleResolveDispute = async (disputeId: string, status: "resolved" | "rejected") => {
-    const note = window.prompt(`Resolution note for marking as ${status}:`);
-    if (!note) return;
+  const handleOpenDisputeModal = (disputeId: string, status: "resolved" | "rejected", salonName: string, reason: string) => {
+    setDisputeModal({ disputeId, status, salonName, reason });
+    setResolutionNote("");
+    setDisputeError(null);
+  };
+
+  const handleResolveDisputeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!disputeModal || !resolutionNote.trim()) return;
+    setResolvingDispute(true);
+    setDisputeError(null);
     try {
       await rpc("office_resolve_statement_dispute", {
-        p_dispute_id: disputeId,
-        p_status: status,
-        p_resolution_note: note,
+        p_dispute_id: disputeModal.disputeId,
+        p_status: disputeModal.status,
+        p_resolution_note: resolutionNote.trim(),
       });
-      setNotice(`Dispute marked as ${status}.`);
+      setNotice(`Dispute marked as ${disputeModal.status}.`);
+      setDisputeModal(null);
       if (selectedStatementId) {
         await loadDetail(selectedStatementId);
       }
       await loadData();
     } catch (e) {
-      setError((e as Error).message);
+      setDisputeError((e as Error).message);
+    } finally {
+      setResolvingDispute(false);
     }
   };
 
@@ -407,14 +429,14 @@ export default function MonthlyStatementsPage() {
                           <div className="pt-2 flex gap-2">
                             <button
                               type="button"
-                              onClick={() => void handleResolveDispute(disp.dispute_id, "resolved")}
+                              onClick={() => handleOpenDisputeModal(disp.dispute_id, "resolved", detail.salon_name, disp.reason)}
                               className="px-2 py-1 text-xs bg-emerald-600 text-white rounded hover:bg-emerald-700"
                             >
                               Resolve
                             </button>
                             <button
                               type="button"
-                              onClick={() => void handleResolveDispute(disp.dispute_id, "rejected")}
+                              onClick={() => handleOpenDisputeModal(disp.dispute_id, "rejected", detail.salon_name, disp.reason)}
                               className="px-2 py-1 text-xs bg-rose-600 text-white rounded hover:bg-rose-700"
                             >
                               Reject
@@ -435,7 +457,7 @@ export default function MonthlyStatementsPage() {
                     ) : (
                       detail.entries.map((e) => (
                         <div
-                          key={`${e.date}-${e.type}-${e.ref_no}-${e.amount_paisa}`}
+                          key={`entry-${e.ref_no}-${e.date}-${e.type}-${e.direction}-${e.amount_paisa}`}
                           className="p-2 flex justify-between items-center"
                         >
                           <div>
@@ -589,6 +611,65 @@ export default function MonthlyStatementsPage() {
                 </button>
                 <button type="submit" disabled={generating} className="btn btn-primary">
                   {generating ? "Generating..." : "Generate Statements"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Dispute Resolution Modal */}
+      {disputeModal && (
+        <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+          <div className="bg-card border border-border rounded-lg p-6 max-w-md w-full space-y-4 shadow-xl">
+            <h2 className="text-lg font-bold">{disputeModal.status === "resolved" ? "Resolve Dispute" : "Reject Dispute"}</h2>
+            <div className="text-xs space-y-1 p-3 bg-muted/40 rounded border border-border">
+              <div className="text-muted-foreground">
+                Salon: <span className="font-medium text-foreground">{disputeModal.salonName}</span>
+              </div>
+              <div className="text-muted-foreground">
+                Claim: <span className="font-medium text-foreground">"{disputeModal.reason}"</span>
+              </div>
+            </div>
+            {disputeError && <Notice tone="error">{disputeError}</Notice>}
+            <form onSubmit={handleResolveDisputeSubmit} className="space-y-4 text-sm">
+              <div>
+                <label htmlFor="dispute-resolution-note" className="block text-xs font-medium mb-1">
+                  Resolution Note <span className="text-rose-600">*</span>
+                </label>
+                <textarea
+                  id="dispute-resolution-note"
+                  value={resolutionNote}
+                  onChange={(e) => setResolutionNote(e.target.value)}
+                  placeholder={`Explain why this dispute is being marked as ${disputeModal.status}...`}
+                  rows={3}
+                  className="w-full p-2 border border-border rounded bg-background text-sm"
+                  required
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setDisputeModal(null)}
+                  disabled={resolvingDispute}
+                  className="px-4 py-2 border border-border rounded hover:bg-muted"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={resolvingDispute || !resolutionNote.trim()}
+                  className={`btn ${
+                    disputeModal.status === "resolved"
+                      ? "bg-emerald-600 hover:bg-emerald-700 text-white"
+                      : "bg-rose-600 hover:bg-rose-700 text-white"
+                  }`}
+                >
+                  {resolvingDispute
+                    ? "Submitting..."
+                    : disputeModal.status === "resolved"
+                      ? "Confirm Resolution"
+                      : "Confirm Rejection"}
                 </button>
               </div>
             </form>

@@ -73,6 +73,9 @@ create table if not exists public.statement_dispute (
 comment on table public.statement_dispute is
   'CTL-10. Dispute initiated by salon ("Yeh ghalat hai") or on their behalf, reviewed and resolved by office.';
 
+comment on column public.statement_dispute.disputed_by is
+  'Auth user ID (references auth.users(id)) of the actor who initiated the dispute.';
+
 create index if not exists statement_dispute_statement_idx on public.statement_dispute (statement_id);
 create index if not exists statement_dispute_salon_idx on public.statement_dispute (salon_id, status);
 create index if not exists statement_dispute_status_idx on public.statement_dispute (status) where status in ('open', 'under_review');
@@ -156,6 +159,52 @@ grant select on public.salon_statement to authenticated;
 
 revoke all on public.statement_dispute from public, anon, authenticated, service_role;
 grant select on public.statement_dispute to authenticated;
+
+-- -------------------------------------------------- stock return guards & revokes ----
+-- Forward migration for stock return lifecycle guards (P2-04 retro-lock)
+
+revoke all on public.stock_return, public.stock_return_line, public.credit_note, public.credit_note_allocation
+  from public, anon, authenticated, service_role;
+
+create or replace function control.stock_return_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    raise exception using errcode = '42501', message = 'stock returns cannot be deleted';
+  elsif tg_op = 'UPDATE' then
+    if new.id <> old.id or new.number <> old.number or new.client_id <> old.client_id
+       or new.salon_id <> old.salon_id or new.warehouse_id <> old.warehouse_id
+       or new.recorded_by <> old.recorded_by or new.recorded_at <> old.recorded_at then
+      raise exception using errcode = '42501', message = 'stock return identity is immutable';
+    end if;
+  end if;
+  return new;
+end $$;
+
+create or replace function control.stock_return_line_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    raise exception using errcode = '42501', message = 'stock return lines cannot be deleted';
+  elsif tg_op = 'UPDATE' then
+    if new.id <> old.id or new.return_id <> old.return_id or new.line_no <> old.line_no
+       or new.sku_id <> old.sku_id or new.qty <> old.qty
+       or new.unit_price_paisa <> old.unit_price_paisa or new.line_total_paisa <> old.line_total_paisa then
+      raise exception using errcode = '42501', message = 'stock return line identity is immutable';
+    end if;
+  end if;
+  return new;
+end $$;
+
+drop trigger if exists no_delete on public.stock_return;
+drop trigger if exists stock_return_guard on public.stock_return;
+create trigger stock_return_guard before update or delete on public.stock_return
+  for each row execute function control.stock_return_guard();
+
+drop trigger if exists no_delete on public.stock_return_line;
+drop trigger if exists stock_return_line_guard on public.stock_return_line;
+create trigger stock_return_line_guard before update or delete on public.stock_return_line
+  for each row execute function control.stock_return_line_guard();
 
 -- ------------------------------------------------------------------- rpcs ----
 
@@ -654,8 +703,21 @@ language plpgsql stable security definer set search_path = '' as $$
 declare
   v_target_salon uuid;
   v_s public.salon;
+  v_my_salon uuid;
+  v_is_office boolean;
 begin
-  v_target_salon := coalesce(p_salon_id, app.my_salon_id());
+  v_my_salon := app.my_salon_id();
+  v_is_office := (select app.is_office());
+
+  if v_my_salon is null and not v_is_office then
+    perform app.raise_denied('unauthorized to check salon balance');
+  end if;
+
+  if v_my_salon is not null and p_salon_id is not null and p_salon_id <> v_my_salon then
+    perform app.raise_denied('cannot check balance of another salon');
+  end if;
+
+  v_target_salon := coalesce(p_salon_id, v_my_salon);
   if v_target_salon is null then
     raise exception using errcode = '22023', message = 'salon id is required';
   end if;
@@ -794,7 +856,8 @@ begin
     'off_site_payments_count', (
       select count(*)::integer
       from public.payment p
-      where (p.recorded_at at time zone 'Asia/Karachi')::date = p_date
+      where p.recorded_at >= p_date::timestamptz
+        and p.recorded_at < (p_date + interval '1 day')::timestamptz
         and (p.mock_location = true or coalesce(p.distance_from_pin_m, 0) > 500)
     ),
     'repeated_round_amounts', coalesce((
@@ -804,7 +867,8 @@ begin
           p.amount_paisa,
           count(*)::integer as cnt
         from public.payment p
-        where (p.recorded_at at time zone 'Asia/Karachi')::date = p_date
+        where p.recorded_at >= p_date::timestamptz
+          and p.recorded_at < (p_date + interval '1 day')::timestamptz
           and p.amount_paisa % 500000 = 0
         group by p.recorded_by, p.amount_paisa
         having count(*) >= 3
