@@ -407,6 +407,41 @@ const MATRIX: Row[] = [
       service_role: "true",
     },
   },
+  // Follow-ups (migration 20261127110000, minimal scope M5). Salon data, office-only at the table
+  // like public.visit; reps read through app.my_follow_ups (H-14). The request-key table in control
+  // has no policy and no grant: nobody reads it, not even the office or service_role.
+  {
+    table: "public.salon_follow_up",
+    writeCol: "note",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  {
+    table: "control.follow_up_request",
+    writeCol: "due_on",
+    select: {
+      anon: "denied",
+      repA: "denied",
+      repAWrongDevice: "denied",
+      repB: "denied",
+      manager: "denied",
+      managerAal1: "denied",
+      owner: "denied",
+      ownerAal1: "denied",
+      suspended: "denied",
+      service_role: "denied",
+    },
+  },
   // Due-list and routes (migration 0011, P1-16). A rep sees its own route rows (a day, no salon
   // data); cycle estimates and stops are salon data, office-only at the table (H-14).
   {
