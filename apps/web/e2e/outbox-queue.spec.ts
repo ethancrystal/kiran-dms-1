@@ -86,25 +86,25 @@ test("capturedAt is stored exactly as given and never rewritten", async () => {
 
 test("an item that depends on another is refused unless that item is in the store", async () => {
   const store = new MemoryStore();
-  const dependsOn = { itemId: "delivery", argName: "p_submission_id" };
-  await expect(enqueue(store, input("signature", { fn: "rep_attach_signature", dependsOn }))).rejects.toThrow(MISSING_PARENT);
+  const dependsOn = { itemId: "salon", argName: "p_salon_id" };
+  await expect(enqueue(store, input("note", { fn: "add_salon_note", dependsOn }))).rejects.toThrow(MISSING_PARENT);
   // Another rep's item does not count as the parent.
-  await enqueue(store, input("delivery", { userId: REP_B, fn: "rep_submit_delivery" }));
-  await expect(enqueue(store, input("signature", { fn: "rep_attach_signature", dependsOn }))).rejects.toThrow(MISSING_PARENT);
+  await enqueue(store, input("salon", { userId: REP_B, fn: "create_salon" }));
+  await expect(enqueue(store, input("note", { fn: "add_salon_note", dependsOn }))).rejects.toThrow(MISSING_PARENT);
   expect(await store.list(REP_A)).toHaveLength(0);
 });
 
 test("an item may depend on an earlier item of the same rep", async () => {
   const store = new MemoryStore();
-  await enqueue(store, input("delivery", { fn: "rep_submit_delivery" }));
-  const signature = await enqueue(
+  await enqueue(store, input("salon", { fn: "create_salon" }));
+  const note = await enqueue(
     store,
-    input("signature", {
-      fn: "rep_attach_signature",
-      dependsOn: { itemId: "delivery", argName: "p_submission_id" },
+    input("note", {
+      fn: "add_salon_note",
+      dependsOn: { itemId: "salon", argName: "p_salon_id" },
     }),
   );
-  expect(signature.dependsOn).toEqual({ itemId: "delivery", argName: "p_submission_id" });
+  expect(note.dependsOn).toEqual({ itemId: "salon", argName: "p_salon_id" });
 });
 
 test("pendingCount counts what still waits to be sent, for that user only", async () => {
