@@ -32,6 +32,7 @@ const config: NextConfig = {
     agentUpgrade: "security",
   },
   reactStrictMode: true,
+  turbopack: {},
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

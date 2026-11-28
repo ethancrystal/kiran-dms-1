@@ -2138,7 +2138,12 @@ test("the rep's Waiting to send page shows what waits, what was refused and why,
   await expect(phone.getByTestId("outbox-waiting-count")).toHaveText("Waiting (1)");
   const waiting = phone.getByRole("region", { name: "Waiting to send" });
   await expect(waiting.getByText("Visit to [Dummy] Salon One")).toBeVisible();
-  await expect(waiting.getByText(`Tried ${OUTBOX_TRIES_SO_FAR} times.`, { exact: false })).toBeVisible();
+  // Assert the line the page draws, not a fragment of it: toContainText prints the whole received
+  // string when it fails, so a red says whether the attempt count reached the page at all or the
+  // sentence is only worded differently. The fragment-only form failed with "element(s) not found"
+  // and said nothing about what the page had actually drawn.
+  const waitingLine = waiting.getByText("Saved on this phone", { exact: false });
+  await expect(waitingLine).toContainText(`Tried ${OUTBOX_TRIES_SO_FAR} times.`);
 
   await expect(phone.getByTestId("outbox-refused-count")).toHaveText("Needs attention (1)");
   const refused = phone.getByRole("region", { name: "Needs attention" });

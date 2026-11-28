@@ -1,0 +1,9 @@
+# 2026-11-28 02:08 PKT · AutoClaw · claude-sonnet-4.5 · fix/outbox-tried-assertion · TASK
+
+**Task:** Preserve the output of workflow run dwfrun-d18cbfd2 ("Continue dropped agent work") and the pre-existing local working tree on the preserve branch (PR 167). Docs and analysis only plus the user's own outbox allowlist edit; no application logic authored here.
+
+**What / why:** The run stopped on the credit limit after ~11.4M tokens with thread 1 verified, thread 2 mid-repair and threads 3-5 unstarted. This commit keeps everything expensive on disk so another agent can finish without regenerating it: docs/reports/2026-11-27-dropped-threads-synthesis.md (12-thread synthesis from 66 run transcripts), docs/reports/2026-11-27-continue-dropped-work-run-log.md (run history, decisions, per-worktree final state), docs/reports/2026-11-28-workflow-handoff-continue-dropped-work.md (self-contained handoff with thread briefs and verification gates), docs/reports/2026-11-27-continue-dropped-work.flow.ts (the exact workflow script), the khsalon plan-A file for thread 4, and the six 2026-11-27 map reports (near-duplicates of tracked scratch/minscope-*.md - cleanup follow-up). apps/web/lib/outbox/types.ts is the user's pre-existing uncommitted allowlist edit, preserved here rather than discarded; the same change is committed on fix/p1-09-outbox-remaining-writes as 020a883.
+
+**Evidence:** run stopped (reason: model) at 11444664 tokens; worktrees committed separately on 2026-11-28 (minscope 59d119c, minscope-m5 8065ca0, minscope-m6 dac1bf2 already committed). Documented quirk: files.glob(".zwork/runs/*/*.md") returns 0 matches in this environment, which is why the run's survey phase failed twice and cost ~5-6M tokens of duplicated synthesis.
+
+**Next / needs:** see the handoff file - Path A finishes PRs 164/165/166 inline (targeted db:test reruns then push), threads 3-5 follow. No migration, policy, grant or trigger changed in this commit. Merge remains MJ-only.

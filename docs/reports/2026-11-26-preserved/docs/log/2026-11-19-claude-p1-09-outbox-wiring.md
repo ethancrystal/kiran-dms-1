@@ -1,0 +1,4 @@
+# 2026-11-19 00:23 PKT · Copilot · SDK · branch claude/p1-09-outbox-wiring · TASK
+**Task:** P0-09 (worktree conflict cleanup and repository check)
+**What / why:** Cleared 17 unresolved delete/update entries after inspecting the base and incoming blobs. The incoming sides contain P1-33 and P1-38 work: storefront pages, order steps, reminders, tests and docs. Restored and staged only those 17 paths; no reset, clean, stash or discard was run. The 364-entry worktree state reported at the start was preserved apart from staging the 17 conflict paths.
+**Evidence:** pnpm agent:preflight: PREFLIGHT OK on claude/p1-09-outbox-wiring. Before resolution: 17 unmerged paths and 364 porcelain entries. git diff --name-only --diff-filter=U after staging: 0 paths. Current porcelain count: 364 entries. VS Code's source-control badge reported 455, a display/counting difference; exact Git porcelain count is 364.

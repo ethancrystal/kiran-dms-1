@@ -1,0 +1,9 @@
+# 分析师 — run 87e15de2 participant 0
+
+1 Request: **built** — `apps/web/app/salon/page.tsx:438` → `salon_submit_request` (mig `20261105150000:546`); e2e `office.spec.ts:1130`. Gap: none.
+2 Convert: **built** — `office/(shell)/orders/page.tsx:161` → `office_open_cards`/`office_create_order` (`:465`, closes card). Gap: none.
+3 Delivery: **built, office-only** — `orders/[id]/page.tsx:434` signs (`office_attach_signature`) then `office_deliver` → `finalise_delivery` (mig `20261105140000:217`; stock check `:269`, movement `:295`; ack gate mig `20261105220000:452`). Gap: rep delivery retired (`app/orders/[id]/deliver/page.tsx` redirects, MJ 2026-11-20), so `rep_submit_delivery`/`rep_attach_signature` and Delivery approvals have no producer; conversion still sets rep+bag_now and `office/(shell)/page.tsx:33` prints "The rep delivers it". Salon never signs in-portal.
+4 Commission: **built** — stamped in `finalise_delivery` (`:51`); `app/commission/page.tsx:24`, `office/(shell)/commission/page.tsx:63`; `supabase/tests/commission.test.ts`. Gap: no payment checker (OQ-34), no export.
+5 Invoice/receipt: **partial** — invoice at delivery + `invoice_document` + server PDF (`api/invoices/[id]/pdf/route.ts`, `lib/invoice-pdf.ts`, 2026-11-22; contradicts ORD-05/P1-31 "no PDF"). Receipt at `record_payment` (`payments.sql:384`); office/rep views only; salon sees numbers (`salon/page.tsx:738`), no salon receipt, sending unbuilt (`money-section.tsx:66`).
+
+Flags: no zero-RPC lifecycle screen or static-data list found. Dead RPCs: `rep_submit_delivery`, `rep_attach_signature` (unit tests only). Stale docs: ORD-04/05, doc 16 rep-delivery. Read-only at 75ec0f1; cited tests not run.
