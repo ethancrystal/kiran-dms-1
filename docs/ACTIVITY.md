@@ -400,10 +400,10 @@ Recommended build order is in §12.1. Deviation from the order needs a `DECISION
 |---|---|---|---|---|
 | P2-01 | Nearby discovery, convert, pins→route, timelines, manager live map | MAP-04–11, 13 | IN PROGRESS (route preview and auto-generation with priority scoring built on feat branch, 2026-11-28-feat-p2-route-cycle-engine) | — |
 | P2-02 | Route days, cycle engine, due tasks, sweep mode, geofence flags, outcome taxonomy | PIP-04, 05, 06, 08, 10, 11 | IN PROGRESS (area route days and dynamic repeat-cycle engine built on feat branch, 2026-11-28-feat-p2-route-cycle-engine) | — |
-| P2-03 | Bank reconciliation, overdue timers, automatic credit rules | PAY-06, 08, 09 | NOT STARTED | — |
-| P2-04 | Returns + quarantine, dated price lists, order suggestions (per-salon prices moved to P1-19, D-37) | ORD-06, 07, 09; CTL-12 | NOT STARTED | — |
-| P2-05 | Restock suggestions, batches/expiry, counts, valuation | INV-07–10 | IN PROGRESS (the restock-suggestion estimate and the office goods-in path exist with tests, built 2026-11-21 on integration/single-repo-consolidation: outward history, open confirmed demand and the manual reorder point, cover days default 14 under assumption A-26; batches, expiry, counts and valuation not started) | — |
-| P2-06 | Statements + disputes, automated confirmations, anomaly detectors (commission moved to P1-22, superseding banked cash, D-31, D-38) | CTL-10, 11, 13, 14 | NOT STARTED | — |
+| P2-03 | Bank reconciliation, overdue timers, automatic credit rules | PAY-06, 08, 09 | IN PROGRESS (bank reconciliation, 6-tier overdue ladder, automated credit progression built on feat branch, 2026-11-28-feat-p2-bank-reconciliation-credit-rules) | — |
+| P2-04 | Returns + quarantine, dated price lists, order suggestions (per-salon prices moved to P1-19, D-37) | ORD-06, 07, 09; CTL-12 | IN PROGRESS (returns, quarantine inspections, and credit note allocations built on feat branch, 2026-11-28-feat-p2-returns-quarantine-credit-notes) | — |
+| P2-05 | Restock suggestions, batches/expiry, counts, valuation | INV-07–10 | IN PROGRESS (safety stock modeling, stock health, and restock suggestions built on feat branch, 2026-11-28-feat-p2-safe-stock-restock-suggestions) | — |
+| P2-06 | Statements + disputes, automated confirmations, anomaly detectors (commission moved to P1-22, superseding banked cash, D-31, D-38) | CTL-10, 11, 13, 14 | IN PROGRESS (monthly statements, dispute workflows, reconciliation engine, and anomaly detection built on feat branch, 2026-11-28-feat-p2-monthly-statements-reconciliation) | — |
 | P2-07 | Scorecard, commission statement and new-salon bonus, onboarding checklist, funnel, margin, accountant pack (rates and payment records moved to P1-22, D-38) | FLD-02–05; RPT-03–05 | NOT STARTED | — |
 | P2-08 | WhatsApp receipts, reminders, message log; vault column encryption | MSG-01, 02, 04; VLT-07 | NOT STARTED | — |
 | P2-09 | Hire reps 2 and 3 using the doc 08 runbook | doc 08 | NOT STARTED | — |

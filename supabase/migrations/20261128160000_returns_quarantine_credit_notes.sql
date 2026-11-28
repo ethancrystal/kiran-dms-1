@@ -105,15 +105,48 @@ create policy deny_all on public.stock_return_line for all using (false);
 create policy deny_all on public.credit_note for all using (false);
 create policy deny_all on public.credit_note_allocation for all using (false);
 
--- Append-only guards: financial ledgers (credit_note, credit_note_allocation) forbid update/delete.
--- Lifecycle records (stock_return, stock_return_line) forbid delete and truncate.
-create trigger no_delete before delete on public.stock_return
-  for each row execute function control.forbid_mutation();
+revoke all on public.stock_return, public.stock_return_line, public.credit_note, public.credit_note_allocation
+  from public, anon, authenticated, service_role;
+
+-- Guards: financial ledgers (credit_note, credit_note_allocation) forbid update/delete.
+-- Lifecycle records (stock_return, stock_return_line) freeze identity columns and forbid delete.
+create or replace function control.stock_return_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    raise exception using errcode = '42501', message = 'stock returns cannot be deleted';
+  elsif tg_op = 'UPDATE' then
+    if new.id <> old.id or new.number <> old.number or new.client_id <> old.client_id
+       or new.salon_id <> old.salon_id or new.warehouse_id <> old.warehouse_id
+       or new.recorded_by <> old.recorded_by or new.recorded_at <> old.recorded_at then
+      raise exception using errcode = '42501', message = 'stock return identity is immutable';
+    end if;
+  end if;
+  return new;
+end $$;
+
+create or replace function control.stock_return_line_guard() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if tg_op = 'DELETE' then
+    raise exception using errcode = '42501', message = 'stock return lines cannot be deleted';
+  elsif tg_op = 'UPDATE' then
+    if new.id <> old.id or new.return_id <> old.return_id or new.line_no <> old.line_no
+       or new.sku_id <> old.sku_id or new.qty <> old.qty
+       or new.unit_price_paisa <> old.unit_price_paisa or new.line_total_paisa <> old.line_total_paisa then
+      raise exception using errcode = '42501', message = 'stock return line identity is immutable';
+    end if;
+  end if;
+  return new;
+end $$;
+
+create trigger stock_return_guard before update or delete on public.stock_return
+  for each row execute function control.stock_return_guard();
 create trigger no_truncate before truncate on public.stock_return
   for each statement execute function control.forbid_mutation();
 
-create trigger no_delete before delete on public.stock_return_line
-  for each row execute function control.forbid_mutation();
+create trigger stock_return_line_guard before update or delete on public.stock_return_line
+  for each row execute function control.stock_return_line_guard();
 create trigger no_truncate before truncate on public.stock_return_line
   for each statement execute function control.forbid_mutation();
 
