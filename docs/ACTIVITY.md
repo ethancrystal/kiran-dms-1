@@ -398,8 +398,8 @@ Recommended build order is in §12.1. Deviation from the order needs a `DECISION
 
 | ID | Work item | Refs | Status | Claimed by |
 |---|---|---|---|---|
-| P2-01 | Nearby discovery, convert, pins→route, timelines, manager live map | MAP-04–11, 13 | NOT STARTED | — |
-| P2-02 | Route days, cycle engine, due tasks, sweep mode, geofence flags, outcome taxonomy | PIP-04, 05, 06, 08, 10, 11 | NOT STARTED | — |
+| P2-01 | Nearby discovery, convert, pins→route, timelines, manager live map | MAP-04–11, 13 | IN PROGRESS (route preview and auto-generation with priority scoring built on feat branch, 2026-11-28-feat-p2-route-cycle-engine) | — |
+| P2-02 | Route days, cycle engine, due tasks, sweep mode, geofence flags, outcome taxonomy | PIP-04, 05, 06, 08, 10, 11 | IN PROGRESS (area route days and dynamic repeat-cycle engine built on feat branch, 2026-11-28-feat-p2-route-cycle-engine) | — |
 | P2-03 | Bank reconciliation, overdue timers, automatic credit rules | PAY-06, 08, 09 | NOT STARTED | — |
 | P2-04 | Returns + quarantine, dated price lists, order suggestions (per-salon prices moved to P1-19, D-37) | ORD-06, 07, 09; CTL-12 | NOT STARTED | — |
 | P2-05 | Restock suggestions, batches/expiry, counts, valuation | INV-07–10 | IN PROGRESS (the restock-suggestion estimate and the office goods-in path exist with tests, built 2026-11-21 on integration/single-repo-consolidation: outward history, open confirmed demand and the manual reorder point, cover days default 14 under assumption A-26; batches, expiry, counts and valuation not started) | — |
