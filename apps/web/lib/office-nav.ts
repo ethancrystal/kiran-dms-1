@@ -35,6 +35,7 @@ export const OFFICE_NAV: readonly NavGroup[] = [
       { href: "/office/products", label: "Products" },
       { href: "/office/stock", label: "Stock" },
       { href: "/office/stock/levels", label: "Stock levels" },
+      { href: "/office/returns", label: "Returns & Quarantine" },
     ],
   },
   {
@@ -43,6 +44,7 @@ export const OFFICE_NAV: readonly NavGroup[] = [
       { href: "/office/receivables", label: "Receivables" },
       { href: "/office/escalations", label: "Overdue timers" },
       { href: "/office/credit-rules", label: "Credit rules" },
+      { href: "/office/credit-notes", label: "Credit notes" },
       { href: "/office/reconciliation", label: "Bank reconciliation" },
       { href: "/office/writeoffs", label: "Write-offs" },
       { href: "/office/deposits", label: "Bank deposits" },
