@@ -34,6 +34,8 @@ export interface AppRpcMap {
       p_arrived_at_client: string;
       p_notes: string | null;
       p_mock_location: boolean;
+      /** Who the rep spoke to, at most 120 characters (minimal scope M5). Part of the replay comparison. */
+      p_contact_person: string | null;
     },
     unknown
   >;
@@ -104,7 +106,42 @@ export interface AppRpcMap {
     { id: string; lot_code: string; expires_on: string }
   >;
   office_stock_expiry_alerts: RpcSpec<{ p_within_days?: number }, StockExpiryAlert[]>;
+  // Visit follow-ups (minimal scope M5, migration 20261127110000). A rep on the approved phone, on an open day, for a
+  // salon it holds; the office (owner or manager at AAL2) for any salon. Each write is idempotent on p_client_id.
+  set_follow_up: RpcSpec<{ p_client_id: string; p_salon_id: string; p_due_on: string; p_note?: string | null }, SalonFollowUpRow>;
+  reschedule_follow_up: RpcSpec<{ p_client_id: string; p_follow_up_id: string; p_due_on: string }, SalonFollowUpRow>;
+  close_follow_up: RpcSpec<{ p_client_id: string; p_follow_up_id: string }, SalonFollowUpRow>;
+  /** The calling rep's open follow-ups for the salons it holds, earliest first, at most 50 rows. */
+  my_follow_ups: RpcSpec<Record<string, never>, FollowUpRow[]>;
+  /** The office's open follow-ups: all, or with p_on those due on or before that day. At most 50 rows. */
+  office_follow_ups: RpcSpec<{ p_on?: string | null }, FollowUpRow[]>;
 }
+
+/** One follow-up row as the write functions return it. due_on and closed_on are Karachi calendar days. */
+export type SalonFollowUpRow = {
+  id: string;
+  client_id: string;
+  salon_id: string;
+  set_by: string;
+  due_on: string;
+  note: string | null;
+  closed_on: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** One open follow-up as the two read functions return it (salon_name and area_name are null for an unnamed salon or area). */
+export type FollowUpRow = {
+  id: string;
+  salon_id: string;
+  salon_name: string | null;
+  area_name: string | null;
+  due_on: string;
+  note: string | null;
+  set_by: string;
+  created_at: string;
+  updated_at: string;
+};
 
 export interface StorefrontRpcMap {
   catalogue: RpcSpec<Record<string, never>, StorefrontProduct[]>;

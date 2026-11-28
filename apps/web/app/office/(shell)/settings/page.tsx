@@ -36,6 +36,7 @@ const KEY_LABELS: Record<string, string> = {
   "credit.manager_override.max_per_salon_month": "Manager raises or unblocks per salon each month",
   "payment.geofence_m": "Distance from the salon pin before a payment is flagged (metres)",
   "payment.max_minutes_after_arrival": "Minutes after arriving before a payment is flagged",
+  "reveal.max_per_rep_day": "Phone numbers a rep may show per day",
 };
 // Review of P1-30: seeded keys that no database function reads yet (checked by searching the migrations).
 // Shown read-only, so a saved figure never looks like a control that is in force. A payment reversal has
