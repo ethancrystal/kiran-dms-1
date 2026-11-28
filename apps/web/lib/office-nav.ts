@@ -61,12 +61,14 @@ export const OFFICE_NAV: readonly NavGroup[] = [
       { href: "/office/team", label: "Team" },
       { href: "/office/devices", label: "Devices" },
       { href: "/office/reps", label: "Rep performance" },
+      { href: "/office/scorecards", label: "Scorecards & Onboarding" },
       { href: "/office/routes", label: "Routes" },
     ],
   },
   {
     title: "Administration",
     items: [
+      { href: "/office/reports", label: "Reports & Accountant pack" },
       { href: "/office/settings", label: "Settings", ownerOnly: true },
       { href: "/office/digest", label: "Daily checks", ownerOnly: true },
     ],
