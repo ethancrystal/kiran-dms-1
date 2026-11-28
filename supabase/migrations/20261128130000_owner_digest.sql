@@ -56,4 +56,5 @@ begin
   return v_res;
 end $$;
 
+revoke execute on function app.owner_digest(date) from public, anon, authenticated, service_role;
 grant execute on function app.owner_digest(date) to authenticated;

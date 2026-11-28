@@ -64,4 +64,5 @@ begin
   );
 end $$;
 
+revoke execute on function app.rep_create_order(uuid, uuid, jsonb, public.plan_code, uuid) from public, anon, authenticated, service_role;
 grant execute on function app.rep_create_order(uuid, uuid, jsonb, public.plan_code, uuid) to authenticated;
