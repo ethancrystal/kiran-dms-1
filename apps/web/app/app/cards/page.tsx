@@ -5,6 +5,8 @@ import { ListCapNote } from "@/components/list-cap-note";
 import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
+import { cancelCardInput } from "@/lib/outbox/actions";
+import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
 import { rpc } from "@/lib/rpc";
 import { when } from "@/lib/time";
 
@@ -137,8 +139,21 @@ export default function MyCards() {
                     reasonRequired={false}
                     danger
                     onConfirm={async (reason) => {
-                      await rpc("rep_cancel_card", { p_card_id: c.card_id, p_reason: reason || null });
-                      setNotice("Card cancelled.");
+                      // P1-09: saved on the phone first, then sent; a refusal keeps the database's own words.
+                      setNotice(
+                        (
+                          await submitWithOutbox(
+                            cancelCardInput({
+                              cardId: c.card_id,
+                              salonId: c.salon_id,
+                              reason: reason || null,
+                              capturedAt: new Date().toISOString(),
+                            }),
+                            "Card cancelled.",
+                            "Card cancellation saved on this phone: it is sent when the signal is back.",
+                          )
+                        ).message,
+                      );
                       await load();
                     }}
                   />

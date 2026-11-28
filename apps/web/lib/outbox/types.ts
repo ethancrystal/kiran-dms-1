@@ -5,19 +5,39 @@
 /** How a failed send is treated. Nothing is ever dropped: see `classifyFailure`. */
 export type Failure = "transient" | "auth" | "rejected";
 
-/** The app.* functions the outbox may queue (plan decision 1). Anything else stays online only. */
+/**
+ * The app.* functions the outbox may queue (plan decision 1). Anything else stays online only.
+ *
+ * Pruned 2026-11-27 (P1-47 ruling, docs/log/2026-11-22-rep-area-cleanup-verified.md): rep cash and
+ * rep deliveries are retired, so `rep_record_payment`, `record_count` (rep daily close),
+ * `rep_submit_delivery` and `rep_attach_signature` had no rep caller left. `rep_cancel_card`,
+ * `rep_check_in`, `rep_check_out`, `rep_park_salon`, `rep_reorder_route` and `rep_add_stop` were
+ * added as their pages moved onto the outbox (P1-09 tasks 6 to 9, wiring slice).
+ *
+ * Client-id strategy for the functions whose signature takes no client id (rep_check_in,
+ * rep_check_out, rep_park_salon, rep_add_stop, rep_reorder_route, rep_cancel_card): the item's
+ * `id` is queue identity only and is never sent as an argument. Replay safety comes from each
+ * function's own server-side replay guard (read in the migrations before wiring):
+ *   - rep_check_in returns the open day again (`-- replay`, migration 20261122020000),
+ *   - rep_check_out returns the closed day again (`-- replay`, migration 20261118120000),
+ *   - rep_park_salon returns the salon unchanged when it is already parked (migration 20261028060000),
+ *   - rep_add_stop returns the existing stop when the salon is already on the route (migration 20261028080000),
+ *   - rep_reorder_route re-applies the same full stop list to the same result (migration 20261106050000),
+ *   - rep_cancel_card returns "cancelled" again when this rep cancelled it (migration 20261105150000).
+ * A retry therefore lands once or is refused with the database's own words, never applied twice.
+ */
 export type OutboxFn =
   | "rep_check_in"
-  | "record_count"
   | "rep_check_out"
   | "log_visit"
   | "add_salon_note"
   | "create_salon"
   | "rep_create_card"
-  | "rep_record_payment"
+  | "rep_cancel_card"
   | "record_demand"
-  | "rep_submit_delivery"
-  | "rep_attach_signature";
+  | "rep_park_salon"
+  | "rep_reorder_route"
+  | "rep_add_stop";
 
 /** An item that needs an earlier item's result: `args[argName]` is filled from the parent's returned `id`. */
 export type Dependency = { itemId: string; argName: string };

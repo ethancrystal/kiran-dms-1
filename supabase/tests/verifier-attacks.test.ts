@@ -257,14 +257,14 @@ describe("internal functions are not callable by app roles", () => {
       where n.nspname in ('app', 'control', 'vault_api', 'public')
         and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
     expect(rows.map((r) => r.proname)).toEqual([
-      "add_salon_note", "approve_device", "cancel_approval", "cancel_order", "create_order", "create_salon", "decide_approval", "delivery_ack_text", "due_list",
+      "add_salon_note", "approve_device", "cancel_approval", "cancel_order", "close_follow_up", "create_order", "create_salon", "decide_approval", "delivery_ack_text", "due_list",
       "duplicate_phones", "has_vault_grant", "invitation_preview", "invoice_document", "is_aal2", "is_office", "is_owner", "is_rep", "log_visit", "low_stock",
-      "may_read_product_images", "my_areas", "my_bag", "my_bag_id", "my_cards", "my_cash_position", "my_collections", "my_commission", "my_day", "my_handovers", "my_issue_skus",
+      "may_read_product_images", "my_areas", "my_bag", "my_bag_id", "my_cards", "my_cash_position", "my_collections", "my_commission", "my_day", "my_follow_ups", "my_handovers", "my_issue_skus",
       "my_month_orders", "my_orders", "my_pending_issues", "my_route", "my_salon", "my_salons", "my_session", "my_signature_status", "my_submissions", "my_territory_ids",
       "my_territory_order", "my_territory_orders", "office_add_investment", "office_adjustment_checker", "office_approve_delivery", "office_assign_salon_rep",
       "office_assign_territory", "office_attach_signature", "office_audit_events", "office_bank_deposits", "office_bulk_import_catalogue", "office_cancel_stock_issue", "office_cash_cap_reps", "office_cash_position", "office_catalogue",
       "office_close_order", "office_commission", "office_commission_reps", "office_count_handover", "office_create_investor", "office_create_location", "office_create_order",
-      "office_decide_profit", "office_decide_salon", "office_decide_signup", "office_deliver", "office_delivery_signature", "office_dismiss_card", "office_end_territory",
+      "office_decide_profit", "office_decide_salon", "office_decide_signup", "office_deliver", "office_delivery_signature", "office_dismiss_card", "office_end_territory", "office_follow_ups",
       "office_force_close_rep_day", "office_handovers", "office_inactive_rep_cash", "office_investor_investments", "office_investor_month", "office_investor_statement", "office_investors",
       "office_invitations", "office_invite", "office_invoice_preview", "office_invoices", "office_issue_order_invoice", "office_open_cards", "office_order_signature", "office_order_steps", "office_order_timeline",
       "office_orders", "office_override_stage", "office_overview_counts", "office_overview_rows", "office_pending_approvals", "office_pending_deliveries",
@@ -281,10 +281,10 @@ describe("internal functions are not callable by app roles", () => {
       "owner_set_credit", "owner_set_role", "owner_set_sku_price", "owner_set_status", "owner_set_vault_grant", "owner_settle_handover", "owner_writeoff_receivable", "receipt_document",
       "recheck_order", "record_count", "record_demand", "redeem_invitation", "register_device", "rep_add_stop", "rep_attach_signature", "rep_cancel_card",
       "rep_check_in", "rep_check_out", "rep_confirm_stock_issue", "rep_create_card", "rep_device_ok", "rep_edit_card", "rep_park_salon", "rep_record_payment",
-      "rep_reorder_route", "rep_respond_handover", "rep_submit_delivery", "request_approval", "request_device_id", "reveal_phone", "revoke_device", "salon_apply", "salon_balance",
+      "rep_reorder_route", "rep_respond_handover", "rep_submit_delivery", "request_approval", "request_device_id", "reschedule_follow_up", "reveal_phone", "revoke_device", "salon_apply", "salon_balance",
       "salon_cancel_request", "salon_catalogue", "salon_credit_status", "salon_edit_request", "salon_installments", "salon_invoice_document", "salon_login_status",
       "salon_me", "salon_my_account", "salon_my_invoices", "salon_my_orders", "salon_my_requests", "salon_notes", "salon_order_steps", "salon_stages", "salon_submit_request", "salon_visits",
-      "self_ok", "stock_on_hand", "storefront_image_published", "supplier_grant_set", "supplier_list", "supplier_upsert", "update_salon", "user_role",
+      "self_ok", "set_follow_up", "stock_on_hand", "storefront_image_published", "supplier_grant_set", "supplier_list", "supplier_upsert", "update_salon", "user_role",
       "warehouse_availability",
       // supplier_list, supplier_upsert and supplier_grant_set: migration 20261121150000 (P1-05 first
       // slice). The first two require the vault grant and AAL2 (app.has_vault_grant); the third is
@@ -368,6 +368,11 @@ describe("internal functions are not callable by app roles", () => {
       // the office reads at AAL2; a salon member reads only its own order and gets no actor name. Helpers
       // order_step_registry, order_steps_projected, reminder_config_int, reminder_enabled, reminder_body and
       // assert_service_role have no grant.
+      // Visit contact person and follow-ups (minimal scope M5, plan 2026-11-27 section 4): log_visit gains
+      // p_contact_person; set_follow_up, reschedule_follow_up and close_follow_up (a rep on the approved
+      // phone, an open day and a salon it holds, or the office at AAL2); my_follow_ups (a rep, salons it
+      // holds, at most 50 rows) and office_follow_ups (owner or manager at AAL2): migration 20261127110000.
+      // Their helpers assert_follow_up_actor and follow_up_replayed have no grant.
     ]);
     const sr = await run("postgres", `
       select n.nspname || '.' || p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace

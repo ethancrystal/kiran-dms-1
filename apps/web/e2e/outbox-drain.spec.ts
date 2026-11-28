@@ -14,7 +14,7 @@ const LONGEST_BACKOFF_MS = 30_000;
 const MANY_ATTEMPTS = 12;
 const FORBIDDEN = 403;
 const UNAUTHORIZED = 401;
-const SUBMISSION_ID = "11111111-1111-4111-8111-111111111111";
+const SALON_ID = "11111111-1111-4111-8111-111111111111";
 const NOTHING_DONE = { sent: 0, rejected: 0, held: "none" };
 const FIVE = 5;
 const FOUR = 4;
@@ -39,7 +39,7 @@ const server = (answer: Answer = () => ({})) => {
 };
 const failing = (id: string, error: unknown): Answer => {
   return ({ args }) => {
-    if (args.p_client_id === id) throw error;
+    if (args.p_client_id === id || args.p_id === id) throw error;
     return {};
   };
 };
@@ -76,23 +76,23 @@ const fiveVisits = async (store: MemoryStore) => {
   await visit(store, "four");
   await visit(store, "five");
 };
-const deliveryWithSignature = async (store: MemoryStore) => {
+const salonWithNote = async (store: MemoryStore) => {
   const common = { userId: REP_A, salonId: null, capturedAt: "2026-11-10T04:00:00.000Z" };
   await enqueue(store, {
     ...common,
-    id: "delivery",
-    fn: "rep_submit_delivery",
-    args: { p_client_id: "delivery" },
-    label: "Delivery",
+    id: "salon",
+    fn: "create_salon",
+    args: { p_id: "salon" },
+    label: "New salon",
     dependsOn: null,
   });
   await enqueue(store, {
     ...common,
-    id: "signature",
-    fn: "rep_attach_signature",
-    args: { p_client_id: "signature", p_signer_name: "[Dummy] Signer" },
-    label: "Signature",
-    dependsOn: { itemId: "delivery", argName: "p_submission_id" },
+    id: "note",
+    fn: "add_salon_note",
+    args: { p_client_id: "note", p_body: "[Dummy] note" },
+    label: "Note",
+    dependsOn: { itemId: "salon", argName: "p_salon_id" },
   });
 };
 const run = (store: MemoryStore, send: ReturnType<typeof server>["send"]) =>
@@ -206,60 +206,60 @@ test("another rep's items on the same phone are never sent", async () => {
   expect(await byId(store, "theirs", REP_B)).toMatchObject({ state: "pending", attempts: 0 });
 });
 
-test("a signature is sent after its delivery, carrying the id the server gave the delivery", async () => {
+test("a note is sent after its salon, carrying the id the server gave the salon", async () => {
   const store = new MemoryStore();
-  await deliveryWithSignature(store);
-  const { calls, send } = server(({ fn }) => (fn === "rep_submit_delivery" ? { id: SUBMISSION_ID } : {}));
+  await salonWithNote(store);
+  const { calls, send } = server(({ fn }) => (fn === "create_salon" ? { id: SALON_ID } : {}));
   expect(await run(store, send)).toEqual({ sent: BOTH, rejected: 0, held: "none" });
-  expect(calls.map((c) => c.fn)).toEqual(["rep_submit_delivery", "rep_attach_signature"]);
+  expect(calls.map((c) => c.fn)).toEqual(["create_salon", "add_salon_note"]);
   expect(calls[1]?.args).toEqual({
-    p_client_id: "signature",
-    p_signer_name: "[Dummy] Signer",
-    p_submission_id: SUBMISSION_ID,
+    p_client_id: "note",
+    p_body: "[Dummy] note",
+    p_salon_id: SALON_ID,
   });
 });
 
-test("the delivery's id is saved on the signature before the delivery leaves the queue", async () => {
+test("the salon's id is saved on the note before the salon leaves the queue", async () => {
   const store = new MemoryStore();
-  await deliveryWithSignature(store);
-  // The delivery goes through, then the signal drops before the signature is sent.
+  await salonWithNote(store);
+  // The salon goes through, then the signal drops before the note is sent.
   const { send } = server(({ fn }) => {
-    if (fn === "rep_attach_signature") throw NO_SIGNAL;
-    return { id: SUBMISSION_ID };
+    if (fn === "add_salon_note") throw NO_SIGNAL;
+    return { id: SALON_ID };
   });
   expect(await run(store, send)).toEqual({ sent: 1, rejected: 0, held: "offline" });
-  expect(await byId(store, "delivery")).toBeUndefined();
-  expect((await byId(store, "signature"))?.args.p_submission_id).toBe(SUBMISSION_ID);
+  expect(await byId(store, "salon")).toBeUndefined();
+  expect((await byId(store, "note"))?.args.p_salon_id).toBe(SALON_ID);
 });
 
-test("a signature whose delivery was refused is refused with it and never sent alone", async () => {
+test("a note whose salon was refused is refused with it and never sent alone", async () => {
   const store = new MemoryStore();
-  await deliveryWithSignature(store);
+  await salonWithNote(store);
   const refusal = { status: FORBIDDEN, code: "42501", message: "this order is no longer deliverable" };
-  const { calls, send } = server(failing("delivery", refusal));
+  const { calls, send } = server(failing("salon", refusal));
   expect(await run(store, send)).toEqual({ sent: 0, rejected: BOTH, held: "none" });
-  expect(calls.map((c) => c.fn)).toEqual(["rep_submit_delivery"]);
-  expect(await byId(store, "signature")).toMatchObject({
+  expect(calls.map((c) => c.fn)).toEqual(["create_salon"]);
+  expect(await byId(store, "note")).toMatchObject({
     state: "rejected",
-    error: `its delivery was refused: ${refusal.message}`,
+    error: `the action it depends on was refused: ${refusal.message}`,
   });
 });
 
-test("a signature whose delivery the rep discarded is refused and never sent alone", async () => {
+test("a note whose salon the rep discarded is refused and never sent alone", async () => {
   const store = new MemoryStore();
-  await deliveryWithSignature(store);
-  await store.remove("delivery");
+  await salonWithNote(store);
+  await store.remove("salon");
   const { calls, send } = server();
   expect(await run(store, send)).toEqual({ sent: 0, rejected: 1, held: "none" });
   expect(calls).toEqual([]);
-  expect((await byId(store, "signature"))?.state).toBe("rejected");
+  expect((await byId(store, "note"))?.state).toBe("rejected");
 });
 
-test("a signature is refused, not sent, when the server names no delivery in its answer", async () => {
+test("a note is refused, not sent, when the server names no salon in its answer", async () => {
   const store = new MemoryStore();
-  await deliveryWithSignature(store);
+  await salonWithNote(store);
   const { calls, send } = server(() => ({}));
   expect(await run(store, send)).toEqual({ sent: 1, rejected: 1, held: "none" });
-  expect(calls.map((c) => c.fn)).toEqual(["rep_submit_delivery"]);
-  expect((await byId(store, "signature"))?.state).toBe("rejected");
+  expect(calls.map((c) => c.fn)).toEqual(["create_salon"]);
+  expect((await byId(store, "note"))?.state).toBe("rejected");
 });
