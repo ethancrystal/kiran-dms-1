@@ -58,7 +58,13 @@ export const OFFICE_NAV: readonly NavGroup[] = [
       { href: "/office/routes", label: "Routes" },
     ],
   },
-  { title: "Administration", items: [{ href: "/office/settings", label: "Settings", ownerOnly: true }] },
+  {
+    title: "Administration",
+    items: [
+      { href: "/office/settings", label: "Settings", ownerOnly: true },
+      { href: "/office/digest", label: "Daily checks", ownerOnly: true },
+    ],
+  },
   {
     title: "Classified",
     // The supplier vault (P1-05). A grantOnly item shows to the owner and to a manager who holds the

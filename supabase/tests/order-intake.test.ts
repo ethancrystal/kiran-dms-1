@@ -58,15 +58,20 @@ afterAll(async () => {
 describe("Slice M4: Rep Order Creation (app.rep_create_order)", () => {
   it("allows rep with active day to create cash order for approved salon in their territory", async () => {
     // Open day for REP_A
-    await run("postgres", `insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;`, [], C);
+    await run(
+      "postgres",
+      `insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;`,
+      [],
+      C,
+    );
 
     const clientId = id();
     const lines = JSON.stringify([{ sku_id: SKU, qty: 2 }]);
-    const res = await run(
-      REP_A,
-      "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o",
-      [clientId, SALON_A, lines]
-    );
+    const res = await run(REP_A, "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o", [
+      clientId,
+      SALON_A,
+      lines,
+    ]);
 
     expect(res.rows[0]).toBeDefined();
     expect(res.rows[0].status).toBe("confirmed");
@@ -75,7 +80,12 @@ describe("Slice M4: Rep Order Creation (app.rep_create_order)", () => {
   });
 
   it("handles idempotency replays cleanly for same client_id", async () => {
-    await run("postgres", `insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;`, [], C);
+    await run(
+      "postgres",
+      `insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;`,
+      [],
+      C,
+    );
 
     const clientId = id();
     const lines = JSON.stringify([{ sku_id: SKU, qty: 1 }]);
@@ -83,14 +93,14 @@ describe("Slice M4: Rep Order Creation (app.rep_create_order)", () => {
       REP_A,
       "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o",
       [clientId, SALON_A, lines],
-      C
+      C,
     );
 
-    const res2 = await run(
-      REP_A,
-      "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o",
-      [clientId, SALON_A, lines]
-    );
+    const res2 = await run(REP_A, "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o", [
+      clientId,
+      SALON_A,
+      lines,
+    ]);
 
     expect(res2.rows[0].id).toBe(res1.rows[0].id);
   });
@@ -99,35 +109,40 @@ describe("Slice M4: Rep Order Creation (app.rep_create_order)", () => {
     // REP_B has no territory or open day
     const clientId = id();
     const lines = JSON.stringify([{ sku_id: SKU, qty: 1 }]);
-    const err = await errorOf(
-      REP_B,
-      "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o",
-      [clientId, SALON_A, lines]
-    );
+    const err = await errorOf(REP_B, "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o", [
+      clientId,
+      SALON_A,
+      lines,
+    ]);
     expect(err).toMatch(/active day|open|territor/i);
   });
 
   it("refuses rep when salon is not approved", async () => {
-    await run("postgres", `insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;`, [], C);
+    await run(
+      "postgres",
+      `insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;`,
+      [],
+      C,
+    );
 
     const clientId = id();
     const lines = JSON.stringify([{ sku_id: SKU, qty: 1 }]);
-    const err = await errorOf(
-      REP_A,
-      "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o",
-      [clientId, SALON_B, lines]
-    );
+    const err = await errorOf(REP_A, "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o", [
+      clientId,
+      SALON_B,
+      lines,
+    ]);
     expect(err).toMatch(/approved/i);
   });
 
   it("refuses manager and owner callers from invoking rep_create_order", async () => {
     const clientId = id();
     const lines = JSON.stringify([{ sku_id: SKU, qty: 1 }]);
-    const codeManager = await sqlstate(
-      MANAGER,
-      "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o",
-      [clientId, SALON_A, lines]
-    );
+    const codeManager = await sqlstate(MANAGER, "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o", [
+      clientId,
+      SALON_A,
+      lines,
+    ]);
     expect(codeManager).toBe("42501");
   });
 });

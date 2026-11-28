@@ -11,10 +11,7 @@ const id = () => randomUUID();
 
 describe("Slice M7: Owner Anomaly Digest (app.owner_digest)", () => {
   it("allows Owner at AAL2 to query daily anomaly digest", async () => {
-    const res = await run(
-      OWNER,
-      "select app.owner_digest((now() at time zone 'Asia/Karachi')::date) as digest"
-    );
+    const res = await run(OWNER, "select app.owner_digest((now() at time zone 'Asia/Karachi')::date) as digest");
 
     expect(res.rows[0]).toBeDefined();
     const digest = res.rows[0].digest;
@@ -28,24 +25,15 @@ describe("Slice M7: Owner Anomaly Digest (app.owner_digest)", () => {
   });
 
   it("refuses Owner at AAL1 (MFA required)", async () => {
-    const code = await sqlstate(
-      OWNER_AAL1,
-      "select app.owner_digest((now() at time zone 'Asia/Karachi')::date) as digest"
-    );
+    const code = await sqlstate(OWNER_AAL1, "select app.owner_digest((now() at time zone 'Asia/Karachi')::date) as digest");
     expect(code).toBe("42501");
   });
 
   it("refuses Manager and Rep callers from invoking owner_digest", async () => {
-    const codeManager = await sqlstate(
-      MANAGER,
-      "select app.owner_digest((now() at time zone 'Asia/Karachi')::date) as digest"
-    );
+    const codeManager = await sqlstate(MANAGER, "select app.owner_digest((now() at time zone 'Asia/Karachi')::date) as digest");
     expect(codeManager).toBe("42501");
 
-    const codeRep = await sqlstate(
-      REP_A,
-      "select app.owner_digest((now() at time zone 'Asia/Karachi')::date) as digest"
-    );
+    const codeRep = await sqlstate(REP_A, "select app.owner_digest((now() at time zone 'Asia/Karachi')::date) as digest");
     expect(codeRep).toBe("42501");
   });
 });
