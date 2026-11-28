@@ -40,6 +40,8 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
   const [visits, setVisits] = useState<Visit[]>([]);
   const [stages, setStages] = useState<Stage[]>([]);
   const [phone, setPhone] = useState<string | null>(null);
+  // The database's refusal of a reveal, shown beside the button (the daily cap, app.reveal_phone, slice M6).
+  const [phoneError, setPhoneError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -138,7 +140,7 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
                 try {
                   setPhone((await rpc<string | null>("reveal_phone", { p_salon_id: id })) ?? "No phone recorded.");
                 } catch (e) {
-                  setError((e as Error).message);
+                  setPhoneError((e as Error).message);
                 }
               }}
             >
@@ -146,6 +148,11 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
             </button>
           )}
         </p>
+        {phoneError && (
+          <p className="error" role="alert" data-testid="reveal-error">
+            {phoneError}
+          </p>
+        )}
         <p className="muted">Showing a number is recorded (doc 06 §4).</p>
       </section>
 
