@@ -1,0 +1,8 @@
+# 2026-11-28 19:30 PKT · Antigravity · pro · branch feat/p2-bank-reconciliation-credit-rules · TASK
+**Task:** Bank Statement CSV Import and Reconciliation, 6-Tier Overdue Escalation Ladder, Automated Credit Rules and Progression (P2-03, PAY-06, PAY-08, PAY-09).
+**What / why:** Implemented bank statement reconciliation, 6-tier overdue escalation ladder, and automated credit limit progression rules. Created SQL migration 20261128150000_bank_reconciliation_credit_rules.sql with tables bank_statement_import and bank_statement_line with append-only control guards and audit triggers. Built RPC functions for importing statements, auto-matching bank transfers and cash deposits, manual matching/unmatching, 6-tier overdue escalation board with automated credit blocking on overdue exceeding 30 days, and dynamic credit limit progression (+25% increase and INST4 graduation on 3 consecutive on-time cycles, -30% penalty on late payment history). Built Next.js office interfaces under /office/reconciliation, /office/escalations, /office/credit-rules with accessible plain-language UI.
+**Evidence:** All 8 tests passed in supabase/tests/bank-reconciliation-credit-rules.test.ts (0 failures). Typecheck passed across all workspace packages with 0 errors. Biome lint and format passed. Activity check passed.
+**Self-verification:** The builder verified all database invariants, security rules, and office UI flows with automated tests and typechecks.
+**Next / needs:** Proceed to next Phase 2 / Phase 3 feature slice.
+
+Security checklist: RLS enabled and forced on new tables. Money arithmetic in integer paisa. Append-only mutations protected via database triggers. Functions execute under search_path='' with SECURITY DEFINER and role verification.

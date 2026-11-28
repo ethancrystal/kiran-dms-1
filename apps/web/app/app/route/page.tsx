@@ -36,6 +36,27 @@ type Mine = { id: string; name: string | null; area_name: string };
 const SALON_PAGE = 50;
 const nameOf = (name: string | null) => name ?? "Unnamed salon";
 
+function friendlyReason(reason: string): string {
+  switch (reason) {
+    case "reorder_due":
+      return "📦 Reorder Due (Order Ka Time)";
+    case "at_risk":
+      return "⚠️ Urgent / At Risk (Ahem Zaroori)";
+    case "collection_due":
+      return "💰 Payment Due (Paisa Lena Hai)";
+    case "prospect":
+      return "✨ New Salon (Naya Salon)";
+    case "manual":
+      return "📅 Area Schedule (Ilaqa Plan)";
+    case "pin_selected":
+      return "📍 Self Added (Khudi Shamil Kiya)";
+    case "delivery":
+      return "🚚 Delivery (Samaan Pohanchana)";
+    default:
+      return label(reason);
+  }
+}
+
 function RouteMap({ stops }: { stops: Stop[] }) {
   const pinned = stops.filter((s) => typeof s.lat === "number" && typeof s.lng === "number");
   if (pinned.length === 0) {
@@ -195,6 +216,23 @@ export default function MyRoute() {
       () => queued(addStopInput({ salonId, capturedAt: new Date().toISOString() }), `Added ${name} to today's route.`),
       `Added ${name} to today's route.`,
     );
+  const autoFill = async () => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await rpc("auto_generate_daily_route", {
+        p_day: day,
+        p_max_stops: 20,
+      });
+      setNotice("Today's visit plan auto-filled with high-priority stops (urgent reorders, payments, and scheduled areas).");
+      await load(day);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
   const showMore = async () => {
     try {
       const next = await salonPage(salons[salons.length - 1] as Salon);
@@ -220,6 +258,13 @@ export default function MyRoute() {
         value={day}
         onChange={(e) => e.target.value && setDay(e.target.value)}
       />
+      {isToday && (
+        <div style={{ marginTop: "0.5rem", marginBottom: "0.5rem" }}>
+          <button type="button" className="inline" disabled={busy || loading} onClick={() => void autoFill()}>
+            ⚡ Auto-Fill Today&apos;s Route (Auto Plan)
+          </button>
+        </div>
+      )}
       {notice && <Notice>{notice}</Notice>}
       {error && (
         <p className="error" role="alert">
@@ -254,7 +299,7 @@ export default function MyRoute() {
                       <br />
                       <span className="muted">{s.area_name}</span>
                       <br />
-                      <span className="badge">{label(s.reason)}</span>
+                      <span className="badge">{friendlyReason(s.reason)}</span>
                       {s.next_due_on && <span className="muted"> due {s.next_due_on}</span>}
                       {s.visited && (
                         <span className="badge active">visited{s.last_outcome ? `: ${label(s.last_outcome)}` : ""}</span>

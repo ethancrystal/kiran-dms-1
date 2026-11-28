@@ -9,6 +9,8 @@ import { label } from "@/lib/salons";
 
 type Rep = { id: string; full_name: string };
 type Reachable = { id: string; name: string | null; area: { name: string } | null };
+type AreaRow = { id: string; name: string; territory_id: string };
+type AreaDay = { area_id: string; weekday: number };
 type StopRow = {
   id: string;
   sequence: number;
@@ -28,6 +30,15 @@ type Due = {
 type Assignment = { salon_id: string; rep_id: string | null; seq: number };
 /** One stop as edited on this page, before it is saved. */
 type Draft = { salonId: string; name: string; area: string; reason: string; repAdded: boolean };
+
+const WEEKDAYS = [
+  { day: 1, label: "Mon (Pir)" },
+  { day: 2, label: "Tue (Mangar)" },
+  { day: 3, label: "Wed (Budh)" },
+  { day: 4, label: "Thu (Jumerat)" },
+  { day: 5, label: "Fri (Juma)" },
+  { day: 6, label: "Sat (Hafta)" },
+];
 
 // The reasons app.office_set_route accepts ('pin_selected' is the rep's own and it refuses it).
 const OFFICE_REASONS = ["reorder_due", "collection_due", "at_risk", "prospect", "delivery", "manual"];
@@ -51,6 +62,9 @@ export default function OfficeRoutes() {
   const [stops, setStops] = useState<Draft[]>([]);
   const [salons, setSalons] = useState<Reachable[]>([]);
   const [due, setDue] = useState<Due[]>([]);
+  const [allAreas, setAllAreas] = useState<AreaRow[]>([]);
+  const [areaDays, setAreaDays] = useState<AreaDay[]>([]);
+  const [savingSchedule, setSavingSchedule] = useState<string | null>(null);
   const [dueCapped, setDueCapped] = useState(false);
   const [salonsCapped, setSalonsCapped] = useState(false);
   const [coverage, setCoverage] = useState(0);
@@ -68,11 +82,16 @@ export default function OfficeRoutes() {
   useEffect(() => {
     void (async () => {
       try {
-        setReps(
-          await rows<Rep>(
+        const [rList, aList, dList] = await Promise.all([
+          rows<Rep>(
             db().from("user_profile").select("id, full_name").eq("role", "rep").eq("status", "active").order("full_name"),
           ),
-        );
+          rows<AreaRow>(db().from("area").select("id, name, territory_id").eq("active", true).order("name").limit(500)),
+          rows<AreaDay>(db().from("area_route_day").select("area_id, weekday")),
+        ]);
+        setReps(rList);
+        setAllAreas(aList);
+        setAreaDays(dList);
       } catch (e) {
         setError((e as Error).message);
       } finally {
@@ -199,6 +218,46 @@ export default function OfficeRoutes() {
   const onRoute = (salonId: string) => stops.some((s) => s.salonId === salonId);
   const repName = reps.find((r) => r.id === rep)?.full_name ?? "";
 
+  const autoFill = async () => {
+    if (!rep) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await rpc("auto_generate_daily_route", {
+        p_rep_id: rep,
+        p_day: day,
+        p_max_stops: 20,
+      });
+      await load(rep, day);
+      setNotice(`Route auto-generated for ${repName} on ${day} with optimal priority stops.`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleAreaDay = async (areaId: string, areaName: string, weekday: number) => {
+    const current = areaDays.filter((d) => d.area_id === areaId).map((d) => d.weekday);
+    const next = current.includes(weekday) ? current.filter((d) => d !== weekday) : [...current, weekday].sort();
+    setSavingSchedule(areaId);
+    setError(null);
+    setNotice(null);
+    try {
+      await rpc("office_set_area_route_days", {
+        p_area_id: areaId,
+        p_weekdays: next,
+      });
+      setAreaDays((prev) => [...prev.filter((d) => d.area_id !== areaId), ...next.map((w) => ({ area_id: areaId, weekday: w }))]);
+      setNotice(`Updated visiting schedule for ${areaName}.`);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setSavingSchedule(null);
+    }
+  };
+
   const save = async () => {
     setSaving(true);
     setError(null);
@@ -323,9 +382,14 @@ export default function OfficeRoutes() {
               </ol>
             )}
             {!past && (
-              <button type="button" className="inline" disabled={saving || !dirty} onClick={() => void save()}>
-                {saving ? "Saving…" : "Save route"}
-              </button>
+              <div className="row" style={{ gap: "0.5rem" }}>
+                <button type="button" className="inline" disabled={saving || !dirty} onClick={() => void save()}>
+                  {saving ? "Saving…" : "Save route"}
+                </button>
+                <button type="button" className="inline" disabled={saving || loading} onClick={() => void autoFill()}>
+                  ⚡ Auto-Generate Day Plan
+                </button>
+              </div>
             )}
           </section>
 
@@ -408,6 +472,56 @@ export default function OfficeRoutes() {
           )}
         </>
       )}
+
+      <section className="card" style={{ marginTop: "2rem" }} aria-labelledby="area-schedule-h">
+        <h2 id="area-schedule-h">Area Route Schedules (Ilaqa Ke Din)</h2>
+        <p className="muted">
+          Assign regular visiting days (Monday to Saturday) to each area across Karachi. The automated route engine will
+          prioritize visiting salons in their assigned area on scheduled days.
+        </p>
+        {allAreas.length === 0 ? (
+          <p className="muted">No active areas found.</p>
+        ) : (
+          <div style={{ overflowX: "auto" }}>
+            <table className="plain" style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead>
+                <tr style={{ textAlign: "left", borderBottom: "1px solid var(--border)" }}>
+                  <th style={{ padding: "0.5rem" }}>Area Name</th>
+                  {WEEKDAYS.map((w) => (
+                    <th key={w.day} style={{ padding: "0.5rem", textAlign: "center" }}>
+                      {w.label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {allAreas.map((a) => {
+                  const assigned = areaDays.filter((d) => d.area_id === a.id).map((d) => d.weekday);
+                  const isBusy = savingSchedule === a.id;
+                  return (
+                    <tr key={a.id} style={{ borderBottom: "1px solid var(--border)" }}>
+                      <td style={{ padding: "0.5rem" }}>
+                        <strong>{a.name}</strong>
+                      </td>
+                      {WEEKDAYS.map((w) => (
+                        <td key={w.day} style={{ padding: "0.5rem", textAlign: "center" }}>
+                          <input
+                            type="checkbox"
+                            checked={assigned.includes(w.day)}
+                            disabled={isBusy}
+                            aria-label={`${a.name} ${w.label}`}
+                            onChange={() => void toggleAreaDay(a.id, a.name, w.day)}
+                          />
+                        </td>
+                      ))}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </>
   );
 }

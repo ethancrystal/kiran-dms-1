@@ -82,7 +82,11 @@ const IDENTITY_GUARDS = [
   "control.salon_guard",
   "control.salon_membership_guard",
   "control.salon_signup_request_guard",
+  "control.salon_statement_guard",
+  "control.statement_dispute_guard",
   "control.stock_issue_guard",
+  "control.stock_return_guard",
+  "control.stock_return_line_guard",
   "control.storefront_row_guard",
   "control.user_profile_guard",
 ];

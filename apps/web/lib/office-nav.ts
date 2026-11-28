@@ -35,12 +35,18 @@ export const OFFICE_NAV: readonly NavGroup[] = [
       { href: "/office/products", label: "Products" },
       { href: "/office/stock", label: "Stock" },
       { href: "/office/stock/levels", label: "Stock levels" },
+      { href: "/office/returns", label: "Returns & Quarantine" },
     ],
   },
   {
     title: "Money and Collections",
     items: [
       { href: "/office/receivables", label: "Receivables" },
+      { href: "/office/escalations", label: "Overdue timers" },
+      { href: "/office/credit-rules", label: "Credit rules" },
+      { href: "/office/credit-notes", label: "Credit notes" },
+      { href: "/office/statements", label: "Monthly statements" },
+      { href: "/office/reconciliation", label: "Bank reconciliation" },
       { href: "/office/writeoffs", label: "Write-offs" },
       { href: "/office/deposits", label: "Bank deposits" },
       { href: "/office/handovers", label: "Cash handover" },
@@ -55,10 +61,18 @@ export const OFFICE_NAV: readonly NavGroup[] = [
       { href: "/office/team", label: "Team" },
       { href: "/office/devices", label: "Devices" },
       { href: "/office/reps", label: "Rep performance" },
+      { href: "/office/scorecards", label: "Scorecards & Onboarding" },
       { href: "/office/routes", label: "Routes" },
     ],
   },
-  { title: "Administration", items: [{ href: "/office/settings", label: "Settings", ownerOnly: true }] },
+  {
+    title: "Administration",
+    items: [
+      { href: "/office/reports", label: "Reports & Accountant pack" },
+      { href: "/office/settings", label: "Settings", ownerOnly: true },
+      { href: "/office/digest", label: "Daily checks", ownerOnly: true },
+    ],
+  },
   {
     title: "Classified",
     // The supplier vault (P1-05). A grantOnly item shows to the owner and to a manager who holds the

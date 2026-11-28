@@ -4,6 +4,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 export type Role = "owner" | "manager" | "rep";
 
 export type Session = {
+  user_id?: string;
   full_name: string;
   role: Role;
   status: "active" | "suspended" | "offboarded";
