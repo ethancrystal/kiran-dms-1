@@ -41,6 +41,9 @@ export const OFFICE_NAV: readonly NavGroup[] = [
     title: "Money and Collections",
     items: [
       { href: "/office/receivables", label: "Receivables" },
+      { href: "/office/escalations", label: "Overdue timers" },
+      { href: "/office/credit-rules", label: "Credit rules" },
+      { href: "/office/reconciliation", label: "Bank reconciliation" },
       { href: "/office/writeoffs", label: "Write-offs" },
       { href: "/office/deposits", label: "Bank deposits" },
       { href: "/office/handovers", label: "Cash handover" },

@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { ListState } from "@/components/confirm-action";
-import { Notice } from "@/components/notice";
 import { rupees } from "@/lib/money";
 import { mySession, type Role, rpc } from "@/lib/rpc";
 
