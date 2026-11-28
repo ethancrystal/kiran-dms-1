@@ -61,6 +61,6 @@ export function PageState<T>({
     case "empty":
       return <EmptyNote>{empty}</EmptyNote>;
     default:
-      return isEmpty(state.data) ? <EmptyNote>{empty}</EmptyNote> : <>{wrap(state.data)}</>;
+      return isEmpty(state.data) ? <EmptyNote>{empty}</EmptyNote> : wrap(state.data);
   }
 }

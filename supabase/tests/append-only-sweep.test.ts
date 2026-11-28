@@ -73,6 +73,7 @@ const GUARD_FUNCTIONS = `
 // functions (twelve, reviewed), not of tables; a new one fails the test below until it is reviewed.
 const IDENTITY_GUARDS = [
   "control.approval_guard",
+  "control.credit_note_guard",
   "control.device_guard",
   "control.investor_guard",
   "control.invitation_guard",
@@ -83,6 +84,7 @@ const IDENTITY_GUARDS = [
   "control.salon_membership_guard",
   "control.salon_signup_request_guard",
   "control.stock_issue_guard",
+  "control.stock_return_guard",
   "control.storefront_row_guard",
   "control.user_profile_guard",
 ];
