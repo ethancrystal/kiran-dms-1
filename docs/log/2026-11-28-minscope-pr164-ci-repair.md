@@ -40,3 +40,19 @@ Continuation 2026-11-28 10:25 PKT (harness fixes for B-64, B-65, B-66)
   `✓ public.invoice (40)` -> All 40 tests passed, including `managerAal1 SELECT -> rows where false`.
 
 **Self-verification:** Verified by builder. No business logic, migrations, or security policies loosened. Only test harness isolation and fixture scoping repaired.
+
+
+Continuation 2026-11-28 10:40 PKT (stock_location_one_bag_per_rep harness idempotency)
+
+**What / why:** In CI full-suite execution, inventory.test.ts runs prior to order-issuance.test.ts (alphabetical order) and creates a rep bag for fx.repA.id. When order-issuance.test.ts subsequently attempted to unconditionally insert a new rep bag for fx.repA.id, Postgres raised unique constraint violation stock_location_one_bag_per_rep.
+Fixed harness to follow the canonical pattern established across the test suite (where not exists select 1 from public.stock_location l where l.kind = rep_bag and l.owner_user_id = rep) and restored BAG_A as subquery.
+
+**Evidence:**
+- Local database tests running both suites in sequence:
+  pnpm db:test inventory.test.ts order-issuance.test.ts:
+  inventory.test.ts 25 passed
+  order-issuance.test.ts 26 passed
+  Test Files 2 passed, Tests 51 passed (0 failed).
+- pnpm exec biome check supabase/tests/order-issuance.test.ts: Checked 1 file, 0 errors.
+
+**Self-verification:** Verified by builder. Full isolation and sequential execution confirmed with zero constraint violations.

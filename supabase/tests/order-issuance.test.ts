@@ -29,8 +29,7 @@ const SKU = id();
 const PRICE = 120000; // Rs 1,200
 const QTY = 3;
 const WH = id();
-const BAG_ID = id();
-const BAG_A = `'${BAG_ID}'`;
+const BAG_A = `(select l.id from public.stock_location l where l.kind = 'rep_bag' and l.owner_user_id = '${fx.repA.id}')`;
 const OPENING_STOCK = 100;
 const SALON_CRED = id(); // INST2, limit Rs 50,000
 const LIMIT_CRED = 5000000;
@@ -106,7 +105,11 @@ beforeAll(async () => {
   ]);
   await one(OWNER, "select app.owner_set_sku_price($1, $2, 'dummy list price')", [SKU, PRICE]);
   await one(MANAGER, "select app.office_create_location($1, 'warehouse', '[Test] Issue store')", [WH]);
-  await one(OWNER, "select app.office_create_location($1, 'rep_bag', '[Test] Issue bag A', $2, 2000000)", [BAG_ID, fx.repA.id]);
+  await one(
+    OWNER,
+    "select app.office_create_location($1, 'rep_bag', '[Test] Issue bag A', $2, 2000000) where not exists (select 1 from public.stock_location l where l.kind = 'rep_bag' and l.owner_user_id = $2)",
+    [id(), fx.repA.id],
+  );
   // Opening stock (goods receipts arrive with the vault, P1-05), as a receipt row.
   await one(
     "postgres",
