@@ -29,7 +29,8 @@ const SKU = id();
 const PRICE = 120000; // Rs 1,200
 const QTY = 3;
 const WH = id();
-const BAG_A = `(select l.id from public.stock_location l where l.kind = 'rep_bag' and l.owner_user_id = '${fx.repA.id}')`;
+const BAG_ID = id();
+const BAG_A = `'${BAG_ID}'`;
 const OPENING_STOCK = 100;
 const SALON_CRED = id(); // INST2, limit Rs 50,000
 const LIMIT_CRED = 5000000;
@@ -78,7 +79,7 @@ const confirmedOrderQty = async (qty: number) => {
 const invoiceRow = (cid: string, extra: string, values: string) => `
   insert into public.invoice (number, order_id, salon_id, rep_id, plan, subtotal_paisa, discount_paisa, total_paisa,
                               issued_by, commission_rate_bp${extra})
-  select app.next_doc_number('INV'), o.id, o.salon_id, '${fx.manager.id}', o.plan, o.subtotal_paisa, 0, o.total_paisa,
+  select app.next_doc_number('INV'), o.id, o.salon_id, '${fx.repA.id}', o.plan, o.subtotal_paisa, 0, o.total_paisa,
          '${fx.manager.id}', 0${values}
   from public.sales_order o where o.id = ${byCid(cid)} and o.status = 'confirmed'
   returning id, number;`;
@@ -105,6 +106,7 @@ beforeAll(async () => {
   ]);
   await one(OWNER, "select app.owner_set_sku_price($1, $2, 'dummy list price')", [SKU, PRICE]);
   await one(MANAGER, "select app.office_create_location($1, 'warehouse', '[Test] Issue store')", [WH]);
+  await one(OWNER, "select app.office_create_location($1, 'rep_bag', '[Test] Issue bag A', $2, 2000000)", [BAG_ID, fx.repA.id]);
   // Opening stock (goods receipts arrive with the vault, P1-05), as a receipt row.
   await one(
     "postgres",
@@ -505,19 +507,31 @@ describe("what an issued order still means elsewhere", () => {
 // ------------------------------------------------------------------ slice M3 ----
 const REVERSAL_LIMIT = 1000000; // Rs 10,000, the seeded approval.payment_reversal.owner_above_paisa
 const SMALL = 100000; // Rs 1,000
+/** A freshly created and approved installment salon with credit limit, isolating FIFO payment allocation. */
+const freshCreditSalon = async () => {
+  const sid = id();
+  await one({ as: "repA" }, "select app.create_salon($1, $2, 'ladies_parlor', $3, 'map_pin', null, 24.9, 67.1)", [
+    sid,
+    `[Test] Fresh credit salon ${tag()}`,
+    AREA,
+  ]);
+  await approveSalon(sid);
+  await one(OWNER, "select app.owner_set_credit($1, 'INST2', $2, 'fresh credit salon, test isolation')", [sid, LIMIT_CRED]);
+  return sid;
+};
 /** An installment order on the credit salon, issued: Rs 1,200 a unit. */
-const issuedInstallmentOrder = async (qty: number) => {
+const issuedInstallmentOrder = async (qty: number, salonId = SALON_CRED) => {
   const cid = id();
-  await one(MANAGER, `select (app.office_create_order('${cid}', '${SALON_CRED}', 'INST2', ${lines(qty)})).*;`);
+  await one(MANAGER, `select (app.office_create_order('${cid}', '${salonId}', 'INST2', ${lines(qty)})).*;`);
   await issueAs(MANAGER, id(), cid);
   return cid;
 };
 /** A bank payment the office records against the credit salon; returns the payment id. */
-const pay = async (who: Who, amount: number) =>
+const pay = async (who: Who, amount: number, salonId = SALON_CRED) =>
   (
     await one(who, "select (app.office_record_payment($1, $2, $3, '[Dummy] Bank', $4)).payment_id", [
       id(),
-      SALON_CRED,
+      salonId,
       amount,
       `ISS-${tag().toUpperCase()}`,
     ])
@@ -541,20 +555,22 @@ const paymentState = async (cid: string, who: Who = MANAGER) =>
 
 describe("paid states are derived, never written (app.order_payment_state)", () => {
   it("null before an invoice; unpaid, partially_paid, paid as payments land against the issued invoice", async () => {
+    const salon = await freshCreditSalon();
     const cid = id();
-    await one(MANAGER, `select (app.office_create_order('${cid}', '${SALON_CRED}', 'INST2', ${lines(QTY)})).*;`);
+    await one(MANAGER, `select (app.office_create_order('${cid}', '${salon}', 'INST2', ${lines(QTY)})).*;`);
     expect(await paymentState(cid)).toBeNull();
     await issueAs(MANAGER, id(), cid);
     expect(await paymentState(cid)).toBe("unpaid");
-    await pay(OWNER, SMALL);
+    await pay(OWNER, SMALL, salon);
     expect(await paymentState(cid)).toBe("partially_paid");
-    await pay(OWNER, PRICE * QTY - SMALL);
+    await pay(OWNER, PRICE * QTY - SMALL, salon);
     expect(await paymentState(cid)).toBe("paid");
   });
 
   it("a reversal demotes the state by itself, with nothing written to the order", async () => {
-    const cid = await issuedInstallmentOrder(QTY);
-    const a = await pay(OWNER, PRICE * QTY);
+    const salon = await freshCreditSalon();
+    const cid = await issuedInstallmentOrder(QTY, salon);
+    const a = await pay(OWNER, PRICE * QTY, salon);
     expect(await paymentState(cid)).toBe("paid");
     expect((await reverse(MANAGER, a)).ok).toBe(true);
     expect(await paymentState(cid)).toBe("unpaid");
@@ -575,11 +591,12 @@ describe("paid states are derived, never written (app.order_payment_state)", () 
 
 describe("the reversal amount rule (doc 13 section 9)", () => {
   it("a manager reverses up to the limit and not above it; the owner reverses any amount; the office payment list says the same", async () => {
-    await issuedInstallmentOrder(20); // Rs 24,000 owed, so both payments can be allocated
-    const big = await pay(OWNER, REVERSAL_LIMIT + 100);
-    const edge = await pay(OWNER, REVERSAL_LIMIT);
+    const salon = await freshCreditSalon();
+    await issuedInstallmentOrder(20, salon); // Rs 24,000 owed, so both payments can be allocated
+    const big = await pay(OWNER, REVERSAL_LIMIT + 100, salon);
+    const edge = await pay(OWNER, REVERSAL_LIMIT, salon);
     const asManager = async (payment: string) =>
-      (await run(MANAGER, "select may_reverse from app.office_salon_payments($1) where payment_id = $2", [SALON_CRED, payment]))
+      (await run(MANAGER, "select may_reverse from app.office_salon_payments($1) where payment_id = $2", [salon, payment]))
         .rows[0].may_reverse;
     expect(await asManager(big)).toBe(false);
     expect(await asManager(edge)).toBe(true);
@@ -592,15 +609,17 @@ describe("the reversal amount rule (doc 13 section 9)", () => {
   });
 
   it("a manager still cannot reverse a payment they recorded, even a small one", async () => {
-    await issuedInstallmentOrder(3);
-    const own = await pay(MANAGER, SMALL);
+    const salon = await freshCreditSalon();
+    await issuedInstallmentOrder(3, salon);
+    const own = await pay(MANAGER, SMALL, salon);
     const r = await reverse(MANAGER, own);
     expect([r.ok, r.ok ? "" : r.code]).toEqual([false, DENIED]);
   });
 
   it("a missing or malformed key fails closed: a manager reverses nothing, the owner still can", async () => {
-    const cid = await issuedInstallmentOrder(3);
-    const p = await pay(OWNER, SMALL);
+    const salon = await freshCreditSalon();
+    const cid = await issuedInstallmentOrder(3, salon);
+    const p = await pay(OWNER, SMALL, salon);
     const key = "approval.payment_reversal.owner_above_paisa";
     const refusedAsManager = (change: string) =>
       attempt("postgres", `${change}${AS_MANAGER}select app.office_reverse_payment('${id()}', '${p}', 'recorded by mistake');`);
