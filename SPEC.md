@@ -199,7 +199,7 @@ pnpm -C apps/web test:e2e           # Playwright rep PWA tests; builds the app f
 | `supabase/tests/` | Vitest + `pg`: the RLS matrix (every table × 10 personas), invariant and attack tests, schema hygiene |
 | `apps/web/` | Next.js 16 + React 19. `app/app/` is the rep PWA, `app/office/` the owner/manager app, `lib/supabase/` the clients. `app/salon/` is the salon customer portal (slice 1 account page; catalogue, basket, requests, orders, balance and payments in slice 6, Phase 1 in doc 11 since D-41). `app/invite/` is the invitation page, the only one that creates a login (D-39) |
 | `packages/import/` | Excel/CSV salon import dry-run (P0-02); writes to no database |
-| `packages/shared/` | Planned: DB-generated types, validation schemas |
+| `packages/shared/` | Active: DB types, Zod schemas, and typed RPC contract |
 | `scripts/` | CI helpers: activity-log check, service-role scan, staging smoke |
 
 The business specification is [doc 16](docs/16-project-completion-goal.md). The data model is in [doc 04](docs/04-domain-model.md), the architecture in [doc 05](docs/05-architecture.md), the cross-domain integration brief in [doc 14](docs/14-unified-business-domain-prompt.md), and the module-level field-sales/distribution directive in [doc 15](docs/15-field-sales-distribution-engineering-plan.md).

@@ -1,12 +1,31 @@
 import type {
+  AccountantExportType,
   AuditEventRow,
   BankDepositRow,
+  BankReconciliationSummary,
+  BankStatementLineRow,
   BulkCatalogueImportResult,
   BulkCatalogueRow,
+  CommissionStatementRow,
+  CreditNoteRow,
+  CreditSuggestionRow,
+  FollowUpRow,
+  LiveRepVisitRow,
   OffboardReadiness,
+  OnboardingProgressData,
   OpenInstallmentRow,
+  OverdueEscalationBoardData,
+  PipelineFunnelData,
   ReceivableWriteoffRow,
+  RepScorecardData,
   RestockSuggestionRow,
+  ReturnLineRow,
+  ReturnRecordRow,
+  SafetyStockHealthRow,
+  SalonCatalogueItem,
+  SalonFollowUpRow,
+  SalonStatementDetail,
+  SalonStatementRow,
   Session,
   StockExpiryAlert,
   StorefrontProduct,
@@ -20,10 +39,10 @@ export type RpcSpec<Args extends Record<string, unknown>, Result> = {
 export interface AppRpcMap {
   my_session: RpcSpec<Record<string, never>, Session | null>;
   rep_check_in: RpcSpec<
-    { p_counted: Array<{ sku_id: string; qty: number }>; p_lat: number | null; p_lng: number | null; p_at_client: string },
+    { p_counted?: Array<{ sku_id: string; qty: number }>; p_lat?: number | null; p_lng?: number | null; p_at_client?: string },
     unknown
   >;
-  rep_check_out: RpcSpec<{ p_at_client: string }, unknown>;
+  rep_check_out: RpcSpec<{ p_at_client?: string }, unknown>;
   log_visit: RpcSpec<
     {
       p_client_id: string;
@@ -32,10 +51,10 @@ export interface AppRpcMap {
       p_lat: number;
       p_lng: number;
       p_arrived_at_client: string;
-      p_notes: string | null;
-      p_mock_location: boolean;
+      p_notes?: string | null;
+      p_mock_location?: boolean;
       /** Who the rep spoke to, at most 120 characters (minimal scope M5). Part of the replay comparison. */
-      p_contact_person: string | null;
+      p_contact_person?: string | null;
     },
     unknown
   >;
@@ -43,8 +62,8 @@ export interface AppRpcMap {
   record_demand: RpcSpec<
     {
       p_client_id: string;
-      p_sku_id: string | null;
-      p_product_group_id: string | null;
+      p_sku_id?: string | null;
+      p_product_group_id?: string | null;
       p_qty: number;
       p_reason: string;
       p_salon_id: string;
@@ -57,10 +76,20 @@ export interface AppRpcMap {
       p_client_id: string;
       p_salon_id: string;
       p_body: string;
-      p_visit_id: string | null;
-      p_lines: Array<{ sku_id: string; qty: number }> | null;
+      p_visit_id?: string | null;
+      p_lines?: Array<{ sku_id: string; qty: number }> | null;
     },
     unknown
+  >;
+  rep_create_order: RpcSpec<
+    {
+      p_client_id: string;
+      p_salon_id: string;
+      p_lines: Array<{ sku_id: string; qty: number; unit_price_paisa?: number }>;
+      p_visit_id?: string | null;
+      p_notes?: string | null;
+    },
+    { order_id: string; order_number: string; total_paisa: number }
   >;
   office_close_order: RpcSpec<{ p_client_id: string; p_order_id: string; p_reason: string }, { id: string; status: string }>;
   office_record_bank_deposit: RpcSpec<
@@ -106,42 +135,119 @@ export interface AppRpcMap {
     { id: string; lot_code: string; expires_on: string }
   >;
   office_stock_expiry_alerts: RpcSpec<{ p_within_days?: number }, StockExpiryAlert[]>;
-  // Visit follow-ups (minimal scope M5, migration 20261127110000). A rep on the approved phone, on an open day, for a
-  // salon it holds; the office (owner or manager at AAL2) for any salon. Each write is idempotent on p_client_id.
+
+  // Visit follow-ups
   set_follow_up: RpcSpec<{ p_client_id: string; p_salon_id: string; p_due_on: string; p_note?: string | null }, SalonFollowUpRow>;
   reschedule_follow_up: RpcSpec<{ p_client_id: string; p_follow_up_id: string; p_due_on: string }, SalonFollowUpRow>;
   close_follow_up: RpcSpec<{ p_client_id: string; p_follow_up_id: string }, SalonFollowUpRow>;
-  /** The calling rep's open follow-ups for the salons it holds, earliest first, at most 50 rows. */
   my_follow_ups: RpcSpec<Record<string, never>, FollowUpRow[]>;
-  /** The office's open follow-ups: all, or with p_on those due on or before that day. At most 50 rows. */
   office_follow_ups: RpcSpec<{ p_on?: string | null }, FollowUpRow[]>;
+
+  // Scorecards, Commission, Onboarding & Reports (P2-07)
+  office_rep_scorecard: RpcSpec<{ p_rep_id: string; p_period?: string }, RepScorecardData>;
+  office_generate_commission_statements: RpcSpec<
+    { p_month: string; p_new_salon_bonus_paisa?: number },
+    { period_month: string; generated_statements_count: number }
+  >;
+  office_get_commission_statements: RpcSpec<{ p_month?: string | null }, CommissionStatementRow[]>;
+  rep_my_commission_statements: RpcSpec<Record<string, never>, CommissionStatementRow[]>;
+  record_rep_onboarding_milestone: RpcSpec<
+    { p_rep_id: string; p_milestone_code: string; p_evidence?: string | null },
+    { id: string; rep_id: string; milestone_code: string; completed_at: string; evidence_summary: string | null }
+  >;
+  office_rep_onboarding_progress: RpcSpec<{ p_rep_id: string }, OnboardingProgressData>;
+  rep_my_onboarding_status: RpcSpec<Record<string, never>, OnboardingProgressData>;
+  office_live_rep_visits_today: RpcSpec<Record<string, never>, LiveRepVisitRow[]>;
+  office_pipeline_funnel: RpcSpec<Record<string, never>, PipelineFunnelData>;
+  office_accountant_export_pack: RpcSpec<
+    { p_export_type: AccountantExportType; p_from?: string | null; p_to?: string | null },
+    Array<Record<string, unknown>>
+  >;
+
+  // Monthly Statements & Reconciliation (P2-06)
+  office_generate_salon_statements: RpcSpec<
+    { p_month: string; p_salon_ids?: string[] | null },
+    { period_month: string; generated_statements_count: number }
+  >;
+  office_get_salon_statements: RpcSpec<{ p_month?: string | null; p_salon_id?: string | null }, SalonStatementRow[]>;
+  salon_get_statements: RpcSpec<Record<string, never>, SalonStatementRow[]>;
+  salon_get_statement_detail: RpcSpec<{ p_statement_id: string }, SalonStatementDetail>;
+  salon_dispute_statement: RpcSpec<{ p_client_id: string; p_statement_id: string; p_reason: string }, SalonStatementRow>;
+  office_resolve_statement_dispute: RpcSpec<
+    { p_client_id: string; p_statement_id: string; p_resolution_notes: string; p_mark_reconciled?: boolean },
+    SalonStatementRow
+  >;
+  salon_balance_check: RpcSpec<
+    { p_salon_id?: string | null },
+    Array<{ salon_id: string; is_balanced: boolean; variance_paisa: number }>
+  >;
+  office_reconcile_all_statements: RpcSpec<{ p_as_of_date?: string | null }, { reconciled_count: number }>;
+  office_run_anomaly_detectors: RpcSpec<
+    { p_date?: string },
+    Array<{ code: string; severity: string; message: string; count: number }>
+  >;
+  owner_digest: RpcSpec<{ p_on?: string }, Record<string, unknown>>;
+
+  // Bank Reconciliation & Credit Rules (P2-03)
+  office_import_bank_statement: RpcSpec<
+    {
+      p_client_id: string;
+      p_bank_name: string;
+      p_lines: Array<{ entry_date: string; description: string; reference?: string | null; amount_paisa: number }>;
+    },
+    { batch_id: string; inserted_lines_count: number; total_amount_paisa: number }
+  >;
+  office_match_statement_line: RpcSpec<{ p_statement_line_id: string; p_deposit_id: string }, { matched: boolean }>;
+  office_unmatch_statement_line: RpcSpec<{ p_statement_line_id: string }, { unmatched: boolean }>;
+  office_ignore_statement_line: RpcSpec<{ p_statement_line_id: string; p_reason?: string | null }, { ignored: boolean }>;
+  office_list_statement_lines: RpcSpec<{ p_batch_id?: string | null; p_status?: string | null }, BankStatementLineRow[]>;
+  office_reconciliation_summary: RpcSpec<Record<string, never>, BankReconciliationSummary>;
+  office_overdue_escalation_board: RpcSpec<Record<string, never>, OverdueEscalationBoardData>;
+  evaluate_overdue_escalations: RpcSpec<Record<string, never>, { processed_salons: number; updated_holds: number }>;
+  evaluate_salon_credit_rule: RpcSpec<{ p_salon_id: string }, CreditSuggestionRow>;
+  recalculate_all_credit_rules: RpcSpec<Record<string, never>, { evaluated_count: number; updated_suggestions: number }>;
+  office_credit_suggestions: RpcSpec<Record<string, never>, CreditSuggestionRow[]>;
+
+  // Returns, Quarantine & Direct Credit Notes (P2-04)
+  office_record_return: RpcSpec<
+    {
+      p_client_id: string;
+      p_salon_id: string;
+      p_warehouse_id: string;
+      p_reason: string;
+      p_lines: Array<{ sku_id: string; qty: number; condition: string; lot_code?: string | null }>;
+    },
+    { return_id: string; return_no: string; lines_count: number }
+  >;
+  office_inspect_quarantine_return: RpcSpec<
+    {
+      p_client_id: string;
+      p_return_id: string;
+      p_inspection_notes: string;
+      p_dispositions: Array<{ line_id: string; disposition: string }>;
+    },
+    { return_id: string; status: string }
+  >;
+  office_issue_direct_credit_note: RpcSpec<
+    { p_client_id: string; p_salon_id: string; p_amount_paisa: number; p_reason: string; p_return_id?: string | null },
+    CreditNoteRow
+  >;
+  office_list_returns: RpcSpec<{ p_status?: string | null }, ReturnRecordRow[]>;
+  office_list_return_lines: RpcSpec<{ p_return_id: string }, ReturnLineRow[]>;
+  office_list_credit_notes: RpcSpec<{ p_salon_id?: string | null }, CreditNoteRow[]>;
+  credit_note_document: RpcSpec<{ p_credit_note_id: string }, Record<string, unknown>>;
+
+  // Safe Stock & Restock Suggestions (P2-05)
+  office_set_sku_safety_policy: RpcSpec<
+    { p_sku_id: string; p_safety_stock: number; p_lead_time_days: number },
+    { sku_id: string; safety_stock: number; lead_time_days: number }
+  >;
+  office_compute_safety_stock_and_reorder: RpcSpec<{ p_sku_id?: string | null }, { computed_count: number }>;
+  office_stock_health: RpcSpec<{ p_history_days?: number }, SafetyStockHealthRow[]>;
+  rep_catalogue_availability: RpcSpec<Record<string, never>, SalonCatalogueItem[]>;
 }
 
-/** One follow-up row as the write functions return it. due_on and closed_on are Karachi calendar days. */
-export type SalonFollowUpRow = {
-  id: string;
-  client_id: string;
-  salon_id: string;
-  set_by: string;
-  due_on: string;
-  note: string | null;
-  closed_on: string | null;
-  created_at: string;
-  updated_at: string;
-};
-
-/** One open follow-up as the two read functions return it (salon_name and area_name are null for an unnamed salon or area). */
-export type FollowUpRow = {
-  id: string;
-  salon_id: string;
-  salon_name: string | null;
-  area_name: string | null;
-  due_on: string;
-  note: string | null;
-  set_by: string;
-  created_at: string;
-  updated_at: string;
-};
+export type { FollowUpRow, SalonFollowUpRow } from "./types";
 
 export interface StorefrontRpcMap {
   catalogue: RpcSpec<Record<string, never>, StorefrontProduct[]>;

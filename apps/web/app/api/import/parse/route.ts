@@ -67,6 +67,11 @@ export async function POST(request: NextRequest) {
   } = await sb.auth.getUser();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
 
+  const { data: aalData } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aalData?.currentLevel !== "aal2") {
+    return NextResponse.json({ error: "AAL2 authentication required for office bulk imports." }, { status: 403 });
+  }
+
   const { data: sess } = await sb.schema("app").rpc("my_session");
   const role = (sess as { role?: string; status?: string } | null)?.role;
   const status = (sess as { status?: string } | null)?.status;
