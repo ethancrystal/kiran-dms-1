@@ -18,12 +18,12 @@
    - Modals and UI in `SalonProductDisputeModal`, `RepFollowupModal`, `/office/disputes`, and `/salon/invoices/[id]`.
    - Transactional Resend email templates and cron notification drains.
 **Evidence:**
-- `pnpm db:test -- supabase/tests/product-dispute-and-rep-followup.test.ts`: 1 test file passed, 23 of 23 tests passed, 0 failed.
+- `pnpm db:test -- supabase/tests/product-dispute-and-rep-followup.test.ts supabase/tests/salon-order-review-flow.test.ts supabase/tests/scorecard-commission-onboarding-reports.test.ts supabase/tests/monthly-statements-reconciliation.test.ts supabase/tests/safe-stock-restock-suggestions.test.ts supabase/tests/returns-quarantine-credit-notes.test.ts supabase/tests/bank-reconciliation-credit-rules.test.ts`: 7 test files passed, 73 of 73 tests passed, 0 failed in batch mode.
 - `pnpm typecheck`: Clean across all packages (`packages/shared`, `packages/import`, `apps/web`, `supabase/tests`).
 - `pnpm lint`: Clean (360 files checked, 0 errors).
 - `pnpm activity:check`: Clean pass on `docs/ACTIVITY.md` and new log entries.
 - `pnpm agent:preflight`: Passed with zero regressions.
-**Self-verification:** Verified complete by Antigravity Swarm on branch feat/salon-order-review-flow.
+**Self-verification:** Verified complete by Antigravity Swarm on branch feat/salon-order-review-flow under /software-development-veteran review.
 **Next / needs:** Ready to merge to main or proceed with additional salon and office workflows.
 
 Security checklist:

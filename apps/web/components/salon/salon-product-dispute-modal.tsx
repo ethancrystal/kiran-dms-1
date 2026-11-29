@@ -1,7 +1,8 @@
 "use client";
 
 import type { ProductDisputeLineReason } from "@kiran/shared";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { compressImageFile } from "@/lib/camera-compress";
 import { rupees } from "@/lib/money";
 import { rpc } from "@/lib/rpc";
 import { BilingualTooltip } from "./bilingual-tooltip";
@@ -30,14 +31,12 @@ export type SalonProductDisputeModalProps = {
 const DISPUTE_REASONS: Array<{
   value: ProductDisputeLineReason;
   labelEn: string;
-  labelUr: string;
-  labelRoman: string;
 }> = [
-  { value: "damaged_on_delivery", labelEn: "Damaged Goods", labelUr: "خراب سامان", labelRoman: "Kharab saman" },
-  { value: "expired_stock", labelEn: "Expired / Short Expiry", labelUr: "میعاد ختم", labelRoman: "Expire shuda" },
-  { value: "wrong_item_sent", labelEn: "Wrong Item Delivered", labelUr: "غلط سامان", labelRoman: "Ghalat saman" },
-  { value: "short_delivered", labelEn: "Missing from Package", labelUr: "گم شدہ / کم", labelRoman: "Ghayab ya kam" },
-  { value: "quality_defect", labelEn: "Quality Defect", labelUr: "معیاری نقص", labelRoman: "Quality kharab" },
+  { value: "damaged_on_delivery", labelEn: "Damaged Goods" },
+  { value: "expired_stock", labelEn: "Expired / Short Expiry" },
+  { value: "wrong_item_sent", labelEn: "Wrong Item Delivered" },
+  { value: "short_delivered", labelEn: "Missing from Package" },
+  { value: "quality_defect", labelEn: "Quality Defect" },
 ];
 
 const SEVENTY_TWO_HOURS_MS = 72 * 60 * 60 * 1000;
@@ -53,15 +52,70 @@ export function SalonProductDisputeModal({
 }: SalonProductDisputeModalProps) {
   const [selectedLines, setSelectedLines] = useState<Record<string, number>>({});
   const [reason, setReason] = useState<ProductDisputeLineReason>("damaged_on_delivery");
-  const [photoEvidenceUrl, setPhotoEvidenceUrl] = useState<string>("");
+
+  // Dual-slot photo checklist evidence
+  const [cartonPhotoUrl, setCartonPhotoUrl] = useState<string>("");
+  const [bottlePhotoUrl, setBottlePhotoUrl] = useState<string>("");
+  const [externalUrl, setExternalUrl] = useState<string>("");
+
+  const [compressingSlot, setCompressingSlot] = useState<"carton" | "bottle" | null>(null);
   const [notes, setNotes] = useState<string>("");
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
+  const cartonInputRef = useRef<HTMLInputElement | null>(null);
+  const bottleInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Live countdown timer state (ticks every 15 seconds)
+  const [currentTime, setCurrentTime] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const interval = setInterval(() => {
+      setCurrentTime(Date.now());
+    }, 15_000);
+    return () => clearInterval(interval);
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const invoiceTime = new Date(invoiceDate).getTime();
-  const isExpired = !Number.isNaN(invoiceTime) && Date.now() - invoiceTime > SEVENTY_TWO_HOURS_MS;
+  const elapsedMs = !Number.isNaN(invoiceTime) ? currentTime - invoiceTime : 0;
+  const remainingMs = SEVENTY_TWO_HOURS_MS - elapsedMs;
+  const isExpired = Number.isNaN(invoiceTime) || remainingMs <= 0;
+
+  const remainingHours = Math.max(0, Math.floor(remainingMs / (1000 * 60 * 60)));
+  const remainingMinutes = Math.max(0, Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60)));
+
+  const handlePhotoCapture = async (slot: "carton" | "bottle", e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setError(null);
+    setCompressingSlot(slot);
+    try {
+      const dataUrl = await compressImageFile(file, { maxWidth: 1280, maxHeight: 1280, quality: 0.8 });
+      if (slot === "carton") {
+        setCartonPhotoUrl(dataUrl);
+      } else {
+        setBottlePhotoUrl(dataUrl);
+      }
+    } catch (err) {
+      setError(`Failed to compress photo: ${(err as Error).message}`);
+    } finally {
+      setCompressingSlot(null);
+    }
+  };
+
+  const handleClearPhoto = (slot: "carton" | "bottle") => {
+    if (slot === "carton") {
+      setCartonPhotoUrl("");
+      if (cartonInputRef.current) cartonInputRef.current.value = "";
+    } else {
+      setBottlePhotoUrl("");
+      if (bottleInputRef.current) bottleInputRef.current.value = "";
+    }
+  };
 
   const handleQtyChange = (skuId: string, maxQty: number, val: string) => {
     const num = Number.parseInt(val, 10);
@@ -108,8 +162,22 @@ export function SalonProductDisputeModal({
       return;
     }
 
-    if (!photoEvidenceUrl.trim() || !photoEvidenceUrl.startsWith("http")) {
-      setError("Dated photographic evidence is mandatory. Please provide a valid photo URL.");
+    // Collect all provided photos (carton, bottle, and external url)
+    const photos: string[] = [];
+    if (cartonPhotoUrl) photos.push(cartonPhotoUrl);
+    if (bottlePhotoUrl) photos.push(bottlePhotoUrl);
+    if (externalUrl.trim()) photos.push(externalUrl.trim());
+
+    if (photos.length === 0) {
+      setError("Dated photographic evidence is mandatory. Please capture at least one clear photo.");
+      return;
+    }
+
+    const hasValidFormat = photos.every(
+      (p) => p.startsWith("data:image/") || p.startsWith("http://") || p.startsWith("https://"),
+    );
+    if (!hasValidFormat) {
+      setError("Photo evidence must be a valid camera capture or web URL (http:// or https://).");
       return;
     }
 
@@ -121,7 +189,7 @@ export function SalonProductDisputeModal({
         p_client_id: crypto.randomUUID(),
         p_invoice_id: invoiceId,
         p_lines: disputeLines,
-        p_photo_urls: [photoEvidenceUrl.trim()],
+        p_photo_urls: photos,
         p_reason: notes.trim() ? `${reasonLabel}: ${notes.trim()}` : reasonLabel,
       });
 
@@ -141,31 +209,52 @@ export function SalonProductDisputeModal({
       aria-modal="true"
       aria-labelledby="modal-product-dispute-title"
     >
-      <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl border border-slate-200 max-h-[90vh] overflow-y-auto">
+      <div className="w-full max-w-lg rounded-lg bg-white p-6 shadow-xl border border-slate-200 max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-          <h2 id="modal-product-dispute-title" className="text-base font-bold text-slate-900">
-            <BilingualTooltip en="Report Damaged / Wrong Item" ur="خراب یا غلط سامان کی اطلاع" urRoman="Kharab ya ghalat saman" />
-          </h2>
+          <div>
+            <h2 id="modal-product-dispute-title" className="text-base font-bold text-slate-900 m-0">
+              Report Damaged / Missing Item
+            </h2>
+            <p className="text-xs text-slate-500 m-0">
+              Invoice #{invoiceNumber} · <span className="font-urdu">سامان کے نقص کی اطلاع</span>
+            </p>
+          </div>
           <button
             type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 text-lg font-bold"
+            className="text-slate-400 hover:text-slate-600 text-xl font-bold leading-none p-1"
             disabled={submitting}
           >
             ×
           </button>
         </div>
 
+        {/* 72-Hour Live Countdown Banner */}
         {isExpired ? (
           <div className="mt-4 p-3 rounded bg-amber-50 border border-amber-200 text-xs text-amber-800" role="alert">
             <strong>72-Hour Window Expired:</strong> Disputes must be submitted within 72 hours of invoice issuance. For further
             inquiries, please contact the office accounts team directly.
           </div>
         ) : (
-          <p className="mt-2 text-xs text-slate-600">
-            Disputing items on Invoice <strong>{invoiceNumber}</strong> (issued {new Date(invoiceDate).toLocaleDateString()}).
-            Submissions require dated photo evidence and are reviewed directly by the office.
-          </p>
+          <div
+            className={`mt-3 p-2.5 rounded border text-xs flex flex-wrap items-center justify-between gap-2 ${
+              remainingHours < 12 ? "bg-amber-50 border-amber-300 text-amber-900" : "bg-blue-50 border-blue-200 text-blue-900"
+            }`}
+            data-testid="countdown-banner"
+          >
+            <div className="flex items-center gap-1.5">
+              <span className="font-bold">{remainingHours < 12 ? "⚠️ Urgent Claim Window:" : "⏱️ 72-Hour Claim Window:"}</span>
+              <span>
+                <strong>
+                  {remainingHours}h {remainingMinutes}m
+                </strong>{" "}
+                remaining to report
+              </span>
+            </div>
+            <span className="font-urdu text-[11px] font-semibold text-slate-700">
+              {remainingHours < 12 ? "کم وقت باقی ہے" : "رپورٹ کا وقت"}
+            </span>
+          </div>
         )}
 
         {error && (
@@ -255,29 +344,120 @@ export function SalonProductDisputeModal({
             >
               {DISPUTE_REASONS.map((r) => (
                 <option key={r.value} value={r.value}>
-                  {r.labelEn} ({r.labelRoman})
+                  {r.labelEn}
                 </option>
               ))}
             </select>
           </div>
 
+          {/* Guided 2-Photo Checklist */}
           <div>
-            <label htmlFor="photo-evidence-url" className="block text-xs font-semibold text-slate-700 mb-1">
-              Dated Photographic Evidence URL <span className="text-red-600">*</span>
-            </label>
-            <input
-              id="photo-evidence-url"
-              type="url"
-              value={photoEvidenceUrl}
-              onChange={(e) => setPhotoEvidenceUrl(e.target.value)}
-              placeholder="https://..."
-              required
-              disabled={submitting || isExpired}
-              className="w-full text-xs rounded border border-slate-300 p-2 focus:ring-1 focus:ring-blue-500"
-            />
-            <p className="text-[11px] text-slate-500 mt-1">
-              Photo showing the damage, batch lot code, or discrepancy is mandatory for anti-manipulation audit.
+            <div className="flex items-center justify-between mb-1">
+              <span className="block text-xs font-semibold text-slate-700">
+                Dated Photographic Evidence (Checklist) <span className="text-red-600">*</span>
+              </span>
+              <span className="text-[11px] text-slate-500">At least 1 required</span>
+            </div>
+            <p className="text-[11px] text-slate-500 mb-2">
+              For anti-manipulation audit and instant office verification, please provide photos of the package and item:
             </p>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Photo 1: Carton / Box label with lot code */}
+              <div className="p-2.5 rounded border border-slate-200 bg-slate-50 text-xs">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="font-semibold text-slate-800">{cartonPhotoUrl ? "✓ " : "1. "}Carton & Batch Label</span>
+                  {cartonPhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => handleClearPhoto("carton")}
+                      className="text-red-600 hover:text-red-800 text-[11px] font-semibold"
+                      disabled={submitting || isExpired}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+
+                {cartonPhotoUrl ? (
+                  <img
+                    src={cartonPhotoUrl}
+                    alt="Carton and batch label preview"
+                    className="h-24 w-full rounded object-cover border border-slate-300"
+                  />
+                ) : (
+                  <div>
+                    <input
+                      ref={cartonInputRef}
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => handlePhotoCapture("carton", e)}
+                      disabled={submitting || isExpired || compressingSlot === "carton"}
+                      className="block w-full text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[11px] file:font-semibold file:bg-blue-100 file:text-blue-800 hover:file:bg-blue-200"
+                    />
+                    {compressingSlot === "carton" && (
+                      <p className="text-[10px] text-blue-600 font-medium mt-1">Compressing photo...</p>
+                    )}
+                  </div>
+                )}
+                <span className="text-[10px] text-slate-500 block mt-1">Shows shipping label & lot number</span>
+              </div>
+
+              {/* Photo 2: Damaged / leaking item close-up */}
+              <div className="p-2.5 rounded border border-slate-200 bg-slate-50 text-xs">
+                <div className="flex items-center justify-between mb-1.5">
+                  <span className="font-semibold text-slate-800">{bottlePhotoUrl ? "✓ " : "2. "}Damaged / Leaking Item</span>
+                  {bottlePhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => handleClearPhoto("bottle")}
+                      className="text-red-600 hover:text-red-800 text-[11px] font-semibold"
+                      disabled={submitting || isExpired}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
+
+                {bottlePhotoUrl ? (
+                  <img
+                    src={bottlePhotoUrl}
+                    alt="Damaged item preview"
+                    className="h-24 w-full rounded object-cover border border-slate-300"
+                  />
+                ) : (
+                  <div>
+                    <input
+                      ref={bottleInputRef}
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={(e) => handlePhotoCapture("bottle", e)}
+                      disabled={submitting || isExpired || compressingSlot === "bottle"}
+                      className="block w-full text-[11px] text-slate-500 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[11px] file:font-semibold file:bg-blue-100 file:text-blue-800 hover:file:bg-blue-200"
+                    />
+                    {compressingSlot === "bottle" && (
+                      <p className="text-[10px] text-blue-600 font-medium mt-1">Compressing photo...</p>
+                    )}
+                  </div>
+                )}
+                <span className="text-[10px] text-slate-500 block mt-1">Shows seal, leak, or breakage</span>
+              </div>
+            </div>
+
+            {/* URL Fallback */}
+            <div className="mt-2">
+              <input
+                id="photo-evidence-url"
+                type="text"
+                value={externalUrl}
+                onChange={(e) => setExternalUrl(e.target.value)}
+                placeholder="Or paste external photo link (https://...)"
+                disabled={submitting || isExpired}
+                className="w-full text-xs rounded border border-slate-300 p-2 focus:ring-1 focus:ring-blue-500"
+              />
+            </div>
           </div>
 
           <div>
@@ -312,8 +492,13 @@ export function SalonProductDisputeModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || isExpired || Object.keys(selectedLines).length === 0}
-              className="px-4 py-2 text-xs font-semibold rounded bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
+              disabled={
+                submitting ||
+                isExpired ||
+                Object.keys(selectedLines).length === 0 ||
+                (!cartonPhotoUrl && !bottlePhotoUrl && !externalUrl.trim())
+              }
+              className="px-4 py-2 text-xs font-semibold rounded bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 transition-colors"
             >
               {submitting ? "Submitting..." : "Submit Product Dispute"}
             </button>

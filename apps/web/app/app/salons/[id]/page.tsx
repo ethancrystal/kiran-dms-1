@@ -1,6 +1,7 @@
 "use client";
 import { use, useCallback, useEffect, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
+import { DraftRecoveryBanner } from "@/components/draft-recovery-banner";
 import { LostDemand } from "@/components/lost-demand";
 import { MyCollections } from "@/components/my-collections";
 import { Notice } from "@/components/notice";
@@ -9,6 +10,7 @@ import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repP
 import { listItems, submit } from "@/lib/outbox";
 import { parkInput, visitInput } from "@/lib/outbox/actions";
 import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
+import { useFormDraft } from "@/lib/outbox/use-form-draft";
 import { rpc } from "@/lib/rpc";
 import { findSalon, label, position, type SalonDetail, VISIT_OUTCOMES } from "@/lib/salons";
 import { when } from "@/lib/time";
@@ -269,7 +271,17 @@ function VisitForm({
   onDone: (outcome: string, delivery: "sent" | "queued") => Promise<void>;
 }) {
   const [outcome, setOutcome] = useState<string>("intro");
-  const [notes, setNotes] = useState("");
+  const {
+    values: draft,
+    setValues: setDraft,
+    hasDraft,
+    draftSavedAt,
+    discardDraft,
+    clearDraft,
+  } = useFormDraft<{ notes: string }>(`rep_visit_${salonId}`, { notes: "" }, { autoRestore: true });
+  const notes = draft.notes;
+  const setNotes = (val: string) => setDraft((prev) => ({ ...prev, notes: val }));
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
@@ -300,6 +312,7 @@ function VisitForm({
             const refused = (await listItems()).find((item) => item.id === clientId);
             throw new Error(refused?.error ?? "The database refused this visit. Open the outbox to see why.");
           }
+          clearDraft();
           setNotes("");
           setClientId(crypto.randomUUID());
           await onDone(outcome, delivery);
@@ -311,6 +324,7 @@ function VisitForm({
       }}
     >
       <h2>Record a visit</h2>
+      <DraftRecoveryBanner hasDraft={hasDraft} draftSavedAt={draftSavedAt} onDiscard={discardDraft} itemName="visit note" />
       <label htmlFor="outcome">Outcome</label>
       <select id="outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
         {VISIT_OUTCOMES.map((o) => (
@@ -334,7 +348,17 @@ function VisitForm({
 }
 
 function NoteForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<void> }) {
-  const [body, setBody] = useState("");
+  const {
+    values: draft,
+    setValues: setDraft,
+    hasDraft,
+    draftSavedAt,
+    discardDraft,
+    clearDraft,
+  } = useFormDraft<{ body: string }>(`rep_note_${salonId}`, { body: "" }, { autoRestore: true });
+  const body = draft.body;
+  const setBody = (val: string) => setDraft((prev) => ({ ...prev, body: val }));
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
@@ -352,6 +376,7 @@ function NoteForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
             p_body: body.trim(),
             p_created_at_client: new Date().toISOString(),
           });
+          clearDraft();
           setBody("");
           setClientId(crypto.randomUUID());
           await onDone();
@@ -362,6 +387,7 @@ function NoteForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
         }
       }}
     >
+      <DraftRecoveryBanner hasDraft={hasDraft} draftSavedAt={draftSavedAt} onDiscard={discardDraft} itemName="note" />
       <label>
         New note
         <input value={body} onChange={(e) => setBody(e.target.value)} required maxLength={1000} />
@@ -383,12 +409,32 @@ function NoteForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
 // it. app.rep_create_card checks the rep, the approved phone, the open day and the territory, and its
 // words are shown as they are. One key per attempt (H-08).
 function CardForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<void> }) {
-  const [body, setBody] = useState("");
+  const {
+    values: draft,
+    setValues: setDraft,
+    hasDraft,
+    draftSavedAt,
+    discardDraft,
+    clearDraft,
+  } = useFormDraft<{ body: string; picks: PickLine[] }>(
+    `rep_card_${salonId}`,
+    { body: "", picks: [newPick()] },
+    { autoRestore: true },
+  );
+  const body = draft.body;
+  const setBody = (val: string) => setDraft((prev) => ({ ...prev, body: val }));
+  const picks = draft.picks;
+  const setPicks = (action: React.SetStateAction<PickLine[]>) => {
+    setDraft((prev) => ({
+      ...prev,
+      picks: typeof action === "function" ? action(prev.picks) : action,
+    }));
+  };
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
   const [options, setOptions] = useState<PickOption[]>([]);
-  const [picks, setPicks] = useState<PickLine[]>(() => [newPick()]);
   useEffect(() => {
     const read = async () => {
       try {
@@ -415,6 +461,7 @@ function CardForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
             p_visit_id: null,
             p_lines: picksPayload(picks),
           });
+          clearDraft();
           setBody("");
           setPicks([newPick()]);
           setClientId(crypto.randomUUID());
@@ -427,6 +474,7 @@ function CardForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
       }}
     >
       <h2 id="card-h">New Order Details</h2>
+      <DraftRecoveryBanner hasDraft={hasDraft} draftSavedAt={draftSavedAt} onDiscard={discardDraft} itemName="order details" />
       <p className="muted">Products, shades and quantities the salon wants. The office makes the order.</p>
       <label htmlFor="card-body">What the salon needs</label>
       <textarea

@@ -568,3 +568,89 @@ export type ProductDisputeResolutionResult = {
   resolution_note: string | null;
   message: string;
 };
+
+// Lost Demand & Shortfall Intelligence (DEM-01 to DEM-03)
+export type DemandReason = "not_in_bag" | "out_of_stock" | "not_in_catalogue" | "price" | "supply_short" | "other";
+
+export type DemandSource =
+  | "visit_tap"
+  | "order_shortfall"
+  | "delivery_shortfall"
+  | "bag_load_shortfall"
+  | "agent_purchase_shortfall";
+
+export type DemandOutcome = "lost" | "backordered" | "substituted";
+
+export type DemandSignalRow = {
+  id: string;
+  client_id: string;
+  sku_id: string | null;
+  sku_code: string | null;
+  variant: string | null;
+  product_name: string | null;
+  product_group_name: string | null;
+  qty: number;
+  reason: DemandReason;
+  source: DemandSource;
+  outcome: DemandOutcome;
+  salon_id: string | null;
+  salon_name: string | null;
+  territory_name: string | null;
+  captured_by_name: string;
+  captured_at_client: string | null;
+  created_at: string;
+};
+
+export type LostDemandReasonBreakdown = {
+  reason: DemandReason;
+  signal_count: number;
+  lost_units: number;
+  est_lost_paisa: number;
+};
+
+export type LostDemandSourceBreakdown = {
+  source: DemandSource;
+  signal_count: number;
+  lost_units: number;
+  est_lost_paisa: number;
+};
+
+export type LostDemandTopSku = {
+  sku_id: string;
+  sku_code: string;
+  variant: string;
+  product_name: string;
+  product_group_name: string;
+  list_price_paisa: number;
+  signal_count: number;
+  lost_units: number;
+  est_lost_paisa: number;
+};
+
+export type LostDemandTerritoryBreakdown = {
+  territory_id: string;
+  territory_name: string;
+  signal_count: number;
+  lost_units: number;
+  est_lost_paisa: number;
+};
+
+export type LostDemandWeeklyTrend = {
+  week_start: string;
+  signal_count: number;
+  lost_units: number;
+  est_lost_paisa: number;
+};
+
+export type LostDemandReport = {
+  period_start: string;
+  period_end: string;
+  total_signals: number;
+  total_lost_units: number;
+  total_estimated_lost_paisa: number;
+  by_reason: LostDemandReasonBreakdown[];
+  by_source: LostDemandSourceBreakdown[];
+  top_skus: LostDemandTopSku[];
+  by_territory: LostDemandTerritoryBreakdown[];
+  weekly_trend: LostDemandWeeklyTrend[];
+};

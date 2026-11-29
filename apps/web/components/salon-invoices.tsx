@@ -3,7 +3,6 @@ import type { ProductDisputeRow } from "@kiran/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Loading } from "@/components/page-state";
-import { BilingualTooltip } from "@/components/salon/bilingual-tooltip";
 import { fullDay } from "@/lib/documents";
 import { rupees } from "@/lib/money";
 import { rpc } from "@/lib/rpc";
@@ -92,33 +91,15 @@ export function SalonInvoices() {
                               : "bg-amber-100 text-amber-800"
                         }`}
                       >
-                        <BilingualTooltip
-                          en={
-                            matchingDispute.status === "credit_approved"
-                              ? `Credit Note ${matchingDispute.credit_note_number ?? ""}`
-                              : matchingDispute.status === "rejected"
-                                ? "Dispute Rejected"
-                                : "Dispute Under Review"
-                          }
-                          ur={
-                            matchingDispute.status === "credit_approved"
-                              ? "رقم واپس کر دی گئی"
-                              : matchingDispute.status === "rejected"
-                                ? "مسترد شدہ"
-                                : "زیرِ جائزہ"
-                          }
-                          urRoman={
-                            matchingDispute.status === "credit_approved"
-                              ? "Credit Note jaari"
-                              : matchingDispute.status === "rejected"
-                                ? "Mustarad"
-                                : "Jaanch mein"
-                          }
-                        />
+                        {matchingDispute.status === "credit_approved"
+                          ? `Credit Note ${matchingDispute.credit_note_number ?? ""}`
+                          : matchingDispute.status === "rejected"
+                            ? "Dispute Rejected"
+                            : "Dispute Under Review"}
                       </span>
                     ) : isEligibleForDispute ? (
                       <Link href={`/salon/invoices/${i.invoice_id}`} className="text-xs text-blue-600 hover:underline">
-                        <BilingualTooltip en="Eligible (72h)" ur="تنازعہ ممکن ہے" urRoman="72 ghantay mein tanaza mumkin" />
+                        Eligible (72h)
                       </Link>
                     ) : (
                       <span className="text-xs text-slate-400">—</span>
@@ -134,9 +115,7 @@ export function SalonInvoices() {
       {/* Product Disputes History Table */}
       {disputes && disputes.length > 0 && (
         <div className="mt-6 border-t border-slate-200 pt-4">
-          <h3 className="text-sm font-bold text-slate-800 mb-2">
-            <BilingualTooltip en="Product Disputes & Claims" ur="سامان کے تنازعات" urRoman="Saman ke tanazaat" />
-          </h3>
+          <h3 className="text-sm font-bold text-slate-800 mb-2">Product Disputes & Claims</h3>
           <table className="w-full text-xs text-left">
             <thead>
               <tr className="border-b border-slate-200 text-slate-600">
@@ -164,13 +143,7 @@ export function SalonInvoices() {
                             : "bg-amber-100 text-amber-800"
                       }`}
                     >
-                      <BilingualTooltip
-                        en={d.status.replace("_", " ").toUpperCase()}
-                        ur={d.status === "credit_approved" ? "منظور شدہ" : d.status === "rejected" ? "مسترد شدہ" : "زیرِ جائزہ"}
-                        urRoman={
-                          d.status === "credit_approved" ? "Manzoor" : d.status === "rejected" ? "Mustarad" : "Jaanch mein"
-                        }
-                      />
+                      {d.status.replace("_", " ").toUpperCase()}
                     </span>
                   </td>
                   <td className="py-2">

@@ -25,6 +25,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { errorOf, fx, MANAGER, OWNER, REP_A, REP_B, run, sqlstate, type Who } from "./helpers/db";
 import { asLoginRows, type Login, newLogin, quote, tag, uuid } from "./helpers/invite";
+import { claims } from "./setup/fixtures";
 
 const C = { commit: true };
 const id = () => randomUUID();
@@ -43,6 +44,44 @@ const PRODUCT = id();
 const SKU1 = id();
 const SKU2 = id();
 const WAREHOUSE = id();
+
+const repF1 = {
+  id: id(),
+  device: `dev-${id()}`,
+  name: `[Test] Rep F1 ${tag()}`,
+  phone: `+92300${String(Math.floor(Math.random() * 10_000_000)).padStart(7, "0")}`,
+};
+const repF2 = {
+  id: id(),
+  device: `dev-${id()}`,
+  name: `[Test] Rep F2 ${tag()}`,
+  phone: `+92301${String(Math.floor(Math.random() * 10_000_000)).padStart(7, "0")}`,
+};
+const repFNoDay = {
+  id: id(),
+  device: `dev-${id()}`,
+  name: `[Test] Rep F NoDay ${tag()}`,
+  phone: `+92302${String(Math.floor(Math.random() * 10_000_000)).padStart(7, "0")}`,
+};
+
+const asRepSql = (rep: { id: string; device: string }) => {
+  const claimsStr = claims(rep.id, "aal1");
+  const headers = JSON.stringify({ "x-kiran-device": rep.device });
+  return `reset role;
+    select set_config('request.jwt.claims', '${claimsStr}', true), set_config('request.headers', '${headers}', true);
+    set local role authenticated;`;
+};
+
+const asRepF = async (rep: { id: string; device: string }, sql: string) => {
+  const res = (await run("postgres", `${asRepSql(rep)} ${sql}`, [], C)) as unknown as Array<{
+    rows: Array<Record<string, unknown>>;
+  }>;
+  return { rows: res.at(-1)?.rows ?? [] };
+};
+
+const asRepFErr = async (rep: { id: string; device: string }, sql: string) => {
+  return errorOf("postgres", `${asRepSql(rep)} ${sql}`);
+};
 
 const PRICE_1 = 200_000; // Rs 2,000 (200,000 paisa)
 const PRICE_2 = 400_000; // Rs 4,000 (400,000 paisa)
@@ -173,6 +212,23 @@ beforeAll(async () => {
   // Assign Rep A to Territory A, Rep B to Territory B
   await run(MANAGER, "select app.office_assign_territory($1, $2)", [fx.repA.id, TERRITORY_A], C);
   await run(MANAGER, "select app.office_assign_territory($1, $2)", [fx.repB.id, TERRITORY_B], C);
+
+  // Set up dedicated test reps (repF1, repF2, repFNoDay)
+  for (const rep of [repF1, repF2, repFNoDay]) {
+    await run("postgres", "insert into auth.users (id, email) values ($1, $2)", [rep.id, `rep.${tag()}@example.test`], C);
+    await run(OWNER, "select app.owner_create_user($1, $2, 'rep'::public.app_role, $3)", [rep.id, rep.name, rep.phone], C);
+    const regRes = await asRepF(rep, `select (app.register_device('${rep.device}', 'android', 'test phone')).id as d`);
+    const devId = regRes.rows[0].d as string;
+    await run(MANAGER, "select app.approve_device($1, 'fixture')", [devId], C);
+  }
+
+  // Assign Rep F1 to Territory A, Rep F2 to Territory B
+  await run(MANAGER, "select app.office_assign_territory($1, $2)", [repF1.id, TERRITORY_A], C);
+  await run(MANAGER, "select app.office_assign_territory($1, $2)", [repF2.id, TERRITORY_B], C);
+
+  // Check in repF1 and repF2 to give them active open days
+  await asRepF(repF1, "select (app.rep_check_in('[]'::jsonb, 24.9, 67.1, now())).id");
+  await asRepF(repF2, "select (app.rep_check_in('[]'::jsonb, 24.9, 67.1, now())).id");
 
   await run(
     MANAGER,
@@ -579,100 +635,64 @@ describe("3. Dispute Listings Scoping (app.salon_list_product_disputes & app.off
   });
 });
 
-const ensureOpenDay = async (repId: string) => {
-  const today = (await run("postgres", "select app.karachi_today() as d", [], C)).rows[0].d as string;
-  const existing = await run(
-    "postgres",
-    "select id from public.rep_day where rep_id = $1 and day = $2::date and status = 'open'",
-    [repId, today],
-    C,
-  );
-  if (existing.rows.length > 0) return existing.rows[0].id;
-
-  const r = await run(
-    "postgres",
-    "insert into public.rep_day (id, rep_id, day, status, check_in_at) values (gen_random_uuid(), $1, $2::date, 'open', now()) returning id",
-    [repId, today],
-    C,
-  );
-  return r.rows[0].id;
-};
-
 describe("4. Rep Field Follow-up Scheduling & Completion (app.rep_schedule_visit_followup & app.rep_complete_followup)", () => {
   let followupId: string;
 
   it("PIP-09: Rep without open day cannot schedule follow-up", async () => {
-    const err = await errorOf(
-      REP_A,
-      "select * from app.rep_schedule_visit_followup($1, null, $2, now() + interval '2 days', 'No day check')",
-      [id(), SALON_A],
+    const err = await asRepFErr(
+      repFNoDay,
+      `select * from app.rep_schedule_visit_followup('${id()}', null, '${SALON_A}', now() + interval '2 days', 'No day check')`,
     );
     expect(err).toBeDefined();
     expect(err).toContain("check in before scheduling follow-ups");
   });
 
   it("Rep with active open day in territory schedules follow-up for unavailable decision-maker", async () => {
-    await ensureOpenDay(fx.repA.id);
-
     const clientId = id();
     const futureDue = new Date(Date.now() + 86400000 * 3).toISOString(); // 3 days in future
 
-    const res = await run(
-      REP_A,
-      "select * from app.rep_schedule_visit_followup($1, null, $2, $3::timestamptz, 'Owner at seminar, revisit Thursday')",
-      [clientId, SALON_A, futureDue],
-      C,
+    const res = await asRepF(
+      repF1,
+      `select * from app.rep_schedule_visit_followup('${clientId}', null, '${SALON_A}', '${futureDue}'::timestamptz, 'Owner at seminar, revisit Thursday')`,
     );
 
     expect(res.rows.length).toBe(1);
     const row = res.rows[0];
-    followupId = row.id;
+    followupId = row.id as string;
     expect(row.status).toBe("scheduled");
-    expect(row.rep_id).toBe(fx.repA.id);
+    expect(row.rep_id).toBe(repF1.id);
     expect(row.salon_id).toBe(SALON_A);
     expect(row.context_notes).toContain("revisit Thursday");
   });
 
   it("Territory isolation: Rep A cannot schedule follow-up for Salon B in Territory B", async () => {
-    await ensureOpenDay(fx.repA.id);
-
-    const err = await errorOf(
-      REP_A,
-      "select * from app.rep_schedule_visit_followup($1, null, $2, now() + interval '2 days', 'Foreign territory')",
-      [id(), SALON_B],
+    const err = await asRepFErr(
+      repF1,
+      `select * from app.rep_schedule_visit_followup('${id()}', null, '${SALON_B}', now() + interval '2 days', 'Foreign territory')`,
     );
     expect(err).toBeDefined();
     expect(err).toContain("own territories");
   });
 
   it("Fails when follow-up due date is in the past", async () => {
-    await ensureOpenDay(fx.repA.id);
-
-    const err = await errorOf(
-      REP_A,
-      "select * from app.rep_schedule_visit_followup($1, null, $2, now() - interval '1 hour', 'Past date')",
-      [id(), SALON_A],
+    const err = await asRepFErr(
+      repF1,
+      `select * from app.rep_schedule_visit_followup('${id()}', null, '${SALON_A}', now() - interval '1 hour', 'Past date')`,
     );
     expect(err).toBeDefined();
     expect(err).toContain("followup_due_at must be in the future");
   });
 
   it("Rep lists own scheduled follow-ups", async () => {
-    await ensureOpenDay(fx.repA.id);
-
-    const res = await run(REP_A, "select * from app.rep_list_scheduled_followups('scheduled')", [], C);
+    const res = await asRepF(repF1, "select * from app.rep_list_scheduled_followups('scheduled')");
     expect(res.rows.length).toBeGreaterThanOrEqual(1);
-    expect(res.rows.every((r) => r.rep_id === fx.repA.id)).toBe(true);
+    expect(res.rows.every((r) => r.rep_id === repF1.id)).toBe(true);
   });
 
   it("Rep completes follow-up with outcome notes", async () => {
-    await ensureOpenDay(fx.repA.id);
-
-    const res = await run(
-      REP_A,
-      "select * from app.rep_complete_followup($1, $2, 'Met owner, booked restock order of 10 units')",
-      [id(), followupId],
-      C,
+    const res = await asRepF(
+      repF1,
+      `select * from app.rep_complete_followup('${id()}', '${followupId}', 'Met owner, booked restock order of 10 units')`,
     );
     expect(res.rows.length).toBe(1);
     expect(res.rows[0].status).toBe("completed");
@@ -681,19 +701,17 @@ describe("4. Rep Field Follow-up Scheduling & Completion (app.rep_schedule_visit
   });
 
   it("Rep B cannot complete Rep A's follow-up", async () => {
-    await ensureOpenDay(fx.repA.id);
-    await ensureOpenDay(fx.repB.id);
-
-    // Schedule a new follow-up for Rep A
-    const res = await run(
-      REP_A,
-      "select * from app.rep_schedule_visit_followup($1, null, $2, now() + interval '5 days', 'Rep A followup')",
-      [id(), SALON_A],
-      C,
+    // Schedule a new follow-up for Rep F1
+    const res = await asRepF(
+      repF1,
+      `select * from app.rep_schedule_visit_followup('${id()}', null, '${SALON_A}', now() + interval '5 days', 'Rep A followup')`,
     );
-    const newFollowupId = res.rows[0].id;
+    const newFollowupId = res.rows[0].id as string;
 
-    const err = await errorOf(REP_B, "select * from app.rep_complete_followup($1, $2, 'Rep B intruding')", [id(), newFollowupId]);
+    const err = await asRepFErr(
+      repF2,
+      `select * from app.rep_complete_followup('${id()}', '${newFollowupId}', 'Rep B intruding')`,
+    );
     expect(err).toBeDefined();
     expect(err).toContain("reps may only complete their own scheduled follow-ups");
   });
@@ -731,7 +749,14 @@ describe("5. Append-Only Guards & Direct Mutation Denial", () => {
   });
 
   it("Direct DELETE or immutable UPDATE on rep_visit_followup is forbidden", async () => {
-    const anyFollowup = (await run("postgres", "select id from public.rep_visit_followup limit 1", [], C)).rows[0].id;
+    let anyFollowup = (await run("postgres", "select id from public.rep_visit_followup limit 1", [], C)).rows[0]?.id;
+    if (!anyFollowup) {
+      const res = await asRepF(
+        repF1,
+        `select * from app.rep_schedule_visit_followup('${id()}', null, '${SALON_A}', now() + interval '3 days', 'Initial followup')`,
+      );
+      anyFollowup = (res.rows[0] as any).id;
+    }
 
     const errDel = await errorOf("postgres", "delete from public.rep_visit_followup where id = $1", [anyFollowup]);
     expect(errDel).toBeDefined();

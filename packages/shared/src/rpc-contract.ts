@@ -9,8 +9,13 @@ import type {
   CommissionStatementRow,
   CreditNoteRow,
   CreditSuggestionRow,
+  DemandOutcome,
+  DemandReason,
+  DemandSignalRow,
+  DemandSource,
   FollowUpRow,
   LiveRepVisitRow,
+  LostDemandReport,
   NotificationQueueRow,
   OffboardReadiness,
   OnboardingProgressData,
@@ -314,6 +319,65 @@ export interface AppRpcMap {
       p_outcome_notes?: string | null;
     },
     RepVisitFollowupRow
+  >;
+
+  // Lost Demand & Shortfall Engine (DEM-01 to DEM-03)
+  record_order_shortfall: RpcSpec<
+    {
+      p_client_id: string;
+      p_order_id: string;
+      p_sku_id: string;
+      p_requested_qty: number;
+      p_fulfilled_qty: number;
+      p_reason?: DemandReason;
+      p_outcome?: DemandOutcome;
+      p_captured_at_client?: string | null;
+    },
+    unknown
+  >;
+  record_delivery_shortfall: RpcSpec<
+    {
+      p_client_id: string;
+      p_delivery_id: string;
+      p_sku_id: string;
+      p_ordered_qty: number;
+      p_delivered_qty: number;
+      p_reason?: DemandReason;
+      p_outcome?: DemandOutcome;
+      p_captured_at_client?: string | null;
+    },
+    unknown
+  >;
+  record_bag_load_shortfall: RpcSpec<
+    {
+      p_client_id: string;
+      p_stock_issue_id: string;
+      p_sku_id: string;
+      p_needed_qty: number;
+      p_issued_qty: number;
+      p_reason?: DemandReason;
+    },
+    unknown
+  >;
+  office_lost_demand_report: RpcSpec<
+    {
+      p_from?: string | null;
+      p_to?: string | null;
+      p_product_group_id?: string | null;
+      p_territory_id?: string | null;
+    },
+    LostDemandReport
+  >;
+  office_list_demand_signals: RpcSpec<
+    {
+      p_limit?: number;
+      p_offset?: number;
+      p_reason?: DemandReason | null;
+      p_source?: DemandSource | null;
+      p_sku_id?: string | null;
+      p_salon_id?: string | null;
+    },
+    DemandSignalRow[]
   >;
 }
 

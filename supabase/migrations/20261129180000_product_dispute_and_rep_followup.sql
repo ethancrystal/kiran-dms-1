@@ -16,7 +16,7 @@
 
 alter table control.doc_counter drop constraint if exists doc_counter_doc_type_check;
 alter table control.doc_counter add constraint doc_counter_doc_type_check
-  check (doc_type in ('INV', 'R', 'CN', 'WO', 'RET', 'CRN', 'STM', 'DSP'));
+  check (doc_type in ('INV', 'R', 'CN', 'WO', 'RET', 'CRN', 'STM', 'CMS', 'DSP'));
 
 alter table control.notification_queue drop constraint if exists notification_queue_event_kind_check;
 alter table control.notification_queue add constraint notification_queue_event_kind_check check (event_kind in (

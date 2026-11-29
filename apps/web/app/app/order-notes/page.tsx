@@ -1,8 +1,10 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { DraftRecoveryBanner } from "@/components/draft-recovery-banner";
 import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
+import { useFormDraft } from "@/lib/outbox/use-form-draft";
 import { rpc } from "@/lib/rpc";
 import { when } from "@/lib/time";
 
@@ -150,9 +152,30 @@ function AddNote({
   options: PickOption[];
   onDone: (message: string) => Promise<void>;
 }) {
-  const [salonId, setSalonId] = useState("");
-  const [body, setBody] = useState("");
-  const [picks, setPicks] = useState<PickLine[]>(() => [newPick()]);
+  const {
+    values: draft,
+    setValues: setDraft,
+    hasDraft,
+    draftSavedAt,
+    discardDraft,
+    clearDraft,
+  } = useFormDraft<{ salonId: string; body: string; picks: PickLine[] }>(
+    "rep_order_note",
+    { salonId: "", body: "", picks: [newPick()] },
+    { autoRestore: true },
+  );
+  const salonId = draft.salonId;
+  const setSalonId = (val: string) => setDraft((prev) => ({ ...prev, salonId: val }));
+  const body = draft.body;
+  const setBody = (val: string) => setDraft((prev) => ({ ...prev, body: val }));
+  const picks = draft.picks;
+  const setPicks = (action: React.SetStateAction<PickLine[]>) => {
+    setDraft((prev) => ({
+      ...prev,
+      picks: typeof action === "function" ? action(prev.picks) : action,
+    }));
+  };
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
@@ -176,6 +199,7 @@ function AddNote({
             p_visit_id: null,
             p_lines: lines,
           });
+          clearDraft();
           setBody("");
           setPicks([newPick()]);
           setClientId(crypto.randomUUID());
@@ -188,6 +212,7 @@ function AddNote({
       }}
     >
       <h2>New order note</h2>
+      <DraftRecoveryBanner hasDraft={hasDraft} draftSavedAt={draftSavedAt} onDiscard={discardDraft} itemName="order note" />
       <label htmlFor="note-salon">Salon client</label>
       <select id="note-salon" value={salonId} onChange={(e) => setSalonId(e.target.value)} required>
         <option value="">Choose a salon…</option>

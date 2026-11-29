@@ -1,4 +1,6 @@
 "use client";
+import { useState } from "react";
+import { CashReceiptQrModal } from "@/components/cash-receipt-qr-modal";
 import { ListState } from "@/components/confirm-action";
 import { useRpcRead } from "@/components/use-rpc-read";
 import { rupees } from "@/lib/money";
@@ -25,6 +27,8 @@ const METHOD_TEXT: Record<string, string> = { cash: "Cash", bank_transfer: "Bank
 export function MyCollections({ salonId, reloadKey = "" }: { salonId?: string; reloadKey?: string }) {
   const read = useRpcRead<Collection[]>("my_collections", { p_salon_id: salonId ?? null }, `${salonId ?? "all"}:${reloadKey}`);
   const list = read.data ?? [];
+  const [selectedCollection, setSelectedCollection] = useState<Collection | null>(null);
+
   return (
     <section className="card" aria-labelledby="collections-h">
       <h2 id="collections-h">{salonId ? "Payments you recorded here" : "Payments you recorded"}</h2>
@@ -38,22 +42,56 @@ export function MyCollections({ salonId, reloadKey = "" }: { salonId?: string; r
         <ul className="plain">
           {list.map((c) => (
             <li key={c.payment_id} data-testid="my-collection">
-              <strong>{c.receipt_number ?? "No receipt"}</strong> · {rupees(Number(c.amount_paisa))} ·{" "}
-              {METHOD_TEXT[c.method] ?? c.method}
-              {!salonId && <> · {c.salon_name ?? "a salon you no longer cover"}</>}
-              <br />
-              <span className="muted">{when(c.recorded_at)}</span>
-              {c.reversed && (
-                <span className="error">
-                  {" "}
-                  · Reversed by the office{c.reversed_at ? ` on ${when(c.reversed_at)}` : ""}: it no longer counts as paid.
-                </span>
-              )}
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "flex-start",
+                  flexWrap: "wrap",
+                  gap: "0.5rem",
+                }}
+              >
+                <div>
+                  <strong>{c.receipt_number ?? "No receipt"}</strong> · {rupees(Number(c.amount_paisa))} ·{" "}
+                  {METHOD_TEXT[c.method] ?? c.method}
+                  {!salonId && <> · {c.salon_name ?? "a salon you no longer cover"}</>}
+                  <br />
+                  <span className="muted">{when(c.recorded_at)}</span>
+                  {c.reversed && (
+                    <span className="error">
+                      {" "}
+                      · Reversed by the office{c.reversed_at ? ` on ${when(c.reversed_at)}` : ""}: it no longer counts as paid.
+                    </span>
+                  )}
+                </div>
+                {c.receipt_number && !c.reversed && (
+                  <button
+                    type="button"
+                    className="inline"
+                    data-testid="collection-show-qr-btn"
+                    onClick={() => setSelectedCollection(c)}
+                    style={{ fontSize: "0.8rem", padding: "0.2rem 0.5rem", margin: 0 }}
+                  >
+                    📱 QR
+                  </button>
+                )}
+              </div>
             </li>
           ))}
         </ul>
       )}
       {list.length > 0 && <p className="muted">Showing up to the newest 50.</p>}
+
+      {selectedCollection && selectedCollection.receipt_number && (
+        <CashReceiptQrModal
+          receipt={{ id: selectedCollection.payment_id, number: selectedCollection.receipt_number }}
+          amountPaisa={selectedCollection.amount_paisa}
+          salonName={selectedCollection.salon_name}
+          issuedAt={selectedCollection.recorded_at}
+          onClose={() => setSelectedCollection(null)}
+          viewReceiptHref={`/app/receipts/${selectedCollection.payment_id}`}
+        />
+      )}
     </section>
   );
 }

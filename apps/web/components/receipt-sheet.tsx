@@ -1,6 +1,90 @@
+"use client";
+import { useEffect, useState } from "react";
+import { QrCodeView } from "@/components/qr-code-view";
 import { fullDay, METHOD_TEXT, ONLY_VALID_PROOF, type ReceiptDocument } from "@/lib/documents";
 import { rupees } from "@/lib/money";
 import { when } from "@/lib/overview";
+import { buildReceiptVerificationUrl } from "@/lib/receipt-qr";
+
+function InlineReceiptQr({ doc }: { doc: ReceiptDocument }) {
+  const [verificationUrl, setVerificationUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadQr() {
+      try {
+        const origin = typeof window !== "undefined" ? window.location.origin : "https://kiran.co";
+        const url = await buildReceiptVerificationUrl(
+          {
+            receiptNumber: doc.number,
+            amountPaisa: doc.payment.amount_paisa,
+            issuedAt: doc.issued_at,
+            salonName: doc.salon.name,
+            paymentMethod: doc.payment.method,
+          },
+          origin,
+        );
+        if (active) {
+          setVerificationUrl(url);
+        }
+      } catch (err) {
+        console.error("Failed to render QR on receipt sheet", err);
+      }
+    }
+
+    void loadQr();
+
+    return () => {
+      active = false;
+    };
+  }, [doc.number, doc.payment.amount_paisa, doc.issued_at, doc.salon.name, doc.payment.method]);
+
+  if (!verificationUrl) return null;
+
+  return (
+    <div
+      className="receipt-verification-box"
+      data-testid="receipt-sheet-qr"
+      style={{
+        margin: "1.5rem 0",
+        padding: "0.75rem 1rem",
+        border: "1px dashed var(--border)",
+        borderRadius: "var(--radius-s)",
+        display: "flex",
+        alignItems: "center",
+        gap: "1rem",
+        backgroundColor: "var(--bg)",
+      }}
+    >
+      <div
+        style={{
+          background: "#ffffff",
+          padding: "4px",
+          borderRadius: "6px",
+          display: "flex",
+          flexShrink: 0,
+        }}
+      >
+        <QrCodeView value={verificationUrl} size={120} quietZone={2} />
+      </div>
+      <div>
+        <strong style={{ fontSize: "0.95rem", display: "block", color: "var(--fg)" }}>Official Verifiable Digital Receipt</strong>
+        <p className="muted" style={{ fontSize: "0.8rem", margin: "0.25rem 0" }}>
+          Scan QR with any smartphone camera to verify authentic Kiran Company payment record.
+        </p>
+        <a
+          href={verificationUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{ fontSize: "0.75rem", wordBreak: "break-all" }}
+        >
+          {verificationUrl}
+        </a>
+      </div>
+    </div>
+  );
+}
 
 // One receipt's printable body (F6; CTL-01), shared by the office and rep pages. Everything printed is
 // app.receipt_document's: nothing is added up here. The office sees why a payment was reversed; a rep sees
@@ -101,6 +185,8 @@ export function ReceiptSheet({ doc: d, showReversalReason = false }: { doc: Rece
           </tbody>
         </table>
       )}
+
+      <InlineReceiptQr doc={d} />
 
       <p className="doc-notice" data-testid="doc-proof">
         {ONLY_VALID_PROOF}

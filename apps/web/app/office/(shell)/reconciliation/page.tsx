@@ -46,6 +46,10 @@ export default function BankReconciliation() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  // Line filtering & search state
+  const [lineFilter, setLineFilter] = useState<"all" | "unmatched" | "matched" | "credits" | "debits">("all");
+  const [searchQuery, setSearchQuery] = useState("");
+
   // Import form state
   const [bankName, setBankName] = useState("Meezan Bank - Main Collection");
   const [accountNo, setAccountNo] = useState("PK00MEZN0012345678901234");
@@ -250,7 +254,75 @@ export default function BankReconciliation() {
 
       {selectedImportId && (
         <section style={{ marginTop: "2rem" }}>
-          <h3>Statement Lines Breakdown</h3>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 mb-3">
+            <h3>Statement Lines Breakdown</h3>
+
+            {/* Quick Search Input */}
+            <div className="flex items-center space-x-2">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search description / ref..."
+                className="text-xs p-1.5 border rounded border-slate-300 w-48"
+              />
+              {searchQuery && (
+                <button type="button" onClick={() => setSearchQuery("")} className="text-xs text-slate-500 hover:text-slate-800">
+                  Clear
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Filter Pills Toolbar */}
+          <div className="flex flex-wrap gap-2 mb-3">
+            <button
+              type="button"
+              onClick={() => setLineFilter("all")}
+              className={`px-2.5 py-1 text-xs rounded-full font-medium ${
+                lineFilter === "all" ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              All ({lines.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setLineFilter("unmatched")}
+              className={`px-2.5 py-1 text-xs rounded-full font-medium ${
+                lineFilter === "unmatched" ? "bg-red-700 text-white" : "bg-red-50 text-red-700 hover:bg-red-100"
+              }`}
+            >
+              Unmatched ({lines.filter((l) => l.match_status === "unmatched").length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setLineFilter("matched")}
+              className={`px-2.5 py-1 text-xs rounded-full font-medium ${
+                lineFilter === "matched" ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+              }`}
+            >
+              Matched ({lines.filter((l) => l.match_status.includes("matched")).length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setLineFilter("credits")}
+              className={`px-2.5 py-1 text-xs rounded-full font-medium ${
+                lineFilter === "credits" ? "bg-blue-700 text-white" : "bg-blue-50 text-blue-700 hover:bg-blue-100"
+              }`}
+            >
+              Deposits (Cr) ({lines.filter((l) => l.credit_paisa > 0).length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setLineFilter("debits")}
+              className={`px-2.5 py-1 text-xs rounded-full font-medium ${
+                lineFilter === "debits" ? "bg-purple-700 text-white" : "bg-purple-50 text-purple-700 hover:bg-purple-100"
+              }`}
+            >
+              Withdrawals (Dr) ({lines.filter((l) => l.debit_paisa > 0).length})
+            </button>
+          </div>
+
           <ListState loading={linesLoading} error={null} empty={lines.length === 0} emptyText="No lines in this statement." />
           {!linesLoading && lines.length > 0 && (
             <table>
@@ -268,66 +340,81 @@ export default function BankReconciliation() {
                 </tr>
               </thead>
               <tbody>
-                {lines.map((l) => (
-                  <tr key={l.line_id}>
-                    <td data-label="#">{l.line_number}</td>
-                    <td data-label="Date">{l.transaction_date}</td>
-                    <td data-label="Description">{l.description}</td>
-                    <td data-label="Ref">{l.reference_no ?? "—"}</td>
-                    <td
-                      data-label="Credit"
-                      style={{
-                        fontWeight: l.credit_paisa > 0 ? "bold" : "normal",
-                        color: l.credit_paisa > 0 ? "#16a34a" : "inherit",
-                      }}
-                    >
-                      {l.credit_paisa > 0 ? rupees(l.credit_paisa) : "—"}
-                    </td>
-                    <td data-label="Debit">{l.debit_paisa > 0 ? rupees(l.debit_paisa) : "—"}</td>
-                    <td data-label="Status">
-                      <span
+                {lines
+                  .filter((l) => {
+                    if (lineFilter === "unmatched") return l.match_status === "unmatched";
+                    if (lineFilter === "matched") return l.match_status.includes("matched");
+                    if (lineFilter === "credits") return l.credit_paisa > 0;
+                    if (lineFilter === "debits") return l.debit_paisa > 0;
+                    return true;
+                  })
+                  .filter((l) => {
+                    if (!searchQuery.trim()) return true;
+                    const q = searchQuery.toLowerCase();
+                    return (
+                      l.description.toLowerCase().includes(q) || (l.reference_no && l.reference_no.toLowerCase().includes(q))
+                    );
+                  })
+                  .map((l) => (
+                    <tr key={l.line_id}>
+                      <td data-label="#">{l.line_number}</td>
+                      <td data-label="Date">{l.transaction_date}</td>
+                      <td data-label="Description">{l.description}</td>
+                      <td data-label="Ref">{l.reference_no ?? "—"}</td>
+                      <td
+                        data-label="Credit"
                         style={{
-                          padding: "2px 8px",
-                          borderRadius: "4px",
-                          fontSize: "0.85rem",
-                          backgroundColor: l.match_status.includes("matched")
-                            ? "#dcfce7"
-                            : l.match_status === "ignored"
-                              ? "#f1f5f9"
-                              : "#fee2e2",
-                          color: l.match_status.includes("matched")
-                            ? "#166534"
-                            : l.match_status === "ignored"
-                              ? "#475569"
-                              : "#991b1b",
+                          fontWeight: l.credit_paisa > 0 ? "bold" : "normal",
+                          color: l.credit_paisa > 0 ? "#16a34a" : "inherit",
                         }}
                       >
-                        {l.match_status.replace("_", " ")}
-                      </span>
-                    </td>
-                    <td data-label="Matched">
-                      {l.matched_payment_id ? (
-                        <span className="muted">Payment: {l.matched_payment_id.slice(0, 8)}...</span>
-                      ) : null}
-                      {l.matched_deposit_id ? (
-                        <span className="muted">Bank Deposit: {l.matched_deposit_id.slice(0, 8)}...</span>
-                      ) : null}
-                      {l.match_note ? <span className="muted"> ({l.match_note})</span> : null}
-                      {!l.matched_payment_id && !l.matched_deposit_id && !l.match_note ? "—" : null}
-                    </td>
-                    <td data-label="Actions">
-                      {l.match_status !== "unmatched" ? (
-                        <button type="button" onClick={() => handleUnmatch(l.line_id)} style={{ fontSize: "0.8rem" }}>
-                          Unmatch
-                        </button>
-                      ) : (
-                        <button type="button" onClick={() => handleIgnore(l.line_id)} style={{ fontSize: "0.8rem" }}>
-                          Ignore
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                        {l.credit_paisa > 0 ? rupees(l.credit_paisa) : "—"}
+                      </td>
+                      <td data-label="Debit">{l.debit_paisa > 0 ? rupees(l.debit_paisa) : "—"}</td>
+                      <td data-label="Status">
+                        <span
+                          style={{
+                            padding: "2px 8px",
+                            borderRadius: "4px",
+                            fontSize: "0.85rem",
+                            backgroundColor: l.match_status.includes("matched")
+                              ? "#dcfce7"
+                              : l.match_status === "ignored"
+                                ? "#f1f5f9"
+                                : "#fee2e2",
+                            color: l.match_status.includes("matched")
+                              ? "#166534"
+                              : l.match_status === "ignored"
+                                ? "#475569"
+                                : "#991b1b",
+                          }}
+                        >
+                          {l.match_status.replace("_", " ")}
+                        </span>
+                      </td>
+                      <td data-label="Matched">
+                        {l.matched_payment_id ? (
+                          <span className="muted">Payment: {l.matched_payment_id.slice(0, 8)}...</span>
+                        ) : null}
+                        {l.matched_deposit_id ? (
+                          <span className="muted">Bank Deposit: {l.matched_deposit_id.slice(0, 8)}...</span>
+                        ) : null}
+                        {l.match_note ? <span className="muted"> ({l.match_note})</span> : null}
+                        {!l.matched_payment_id && !l.matched_deposit_id && !l.match_note ? "—" : null}
+                      </td>
+                      <td data-label="Actions">
+                        {l.match_status !== "unmatched" ? (
+                          <button type="button" onClick={() => handleUnmatch(l.line_id)} style={{ fontSize: "0.8rem" }}>
+                            Unmatch
+                          </button>
+                        ) : (
+                          <button type="button" onClick={() => handleIgnore(l.line_id)} style={{ fontSize: "0.8rem" }}>
+                            Ignore
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
               </tbody>
             </table>
           )}

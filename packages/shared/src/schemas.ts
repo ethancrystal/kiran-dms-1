@@ -82,3 +82,34 @@ export const CloseOrderSchema = z.object({
   order_id: UuidSchema,
   reason: z.string().trim().min(5).max(300),
 });
+
+export const DemandReasonSchema = z.enum(["not_in_bag", "out_of_stock", "not_in_catalogue", "price", "supply_short", "other"]);
+
+export const DemandSourceSchema = z.enum([
+  "visit_tap",
+  "order_shortfall",
+  "delivery_shortfall",
+  "bag_load_shortfall",
+  "agent_purchase_shortfall",
+]);
+
+export const DemandOutcomeSchema = z.enum(["lost", "backordered", "substituted"]);
+
+export const RecordDemandSchema = z.object({
+  sku_id: UuidSchema.nullable().optional(),
+  product_group_id: UuidSchema.nullable().optional(),
+  qty: z.number().int().min(1).max(10_000),
+  reason: DemandReasonSchema,
+  salon_id: UuidSchema,
+  captured_at_client: z.string().datetime().optional(),
+});
+
+export const RecordOrderShortfallSchema = z.object({
+  order_id: UuidSchema,
+  sku_id: UuidSchema,
+  requested_qty: z.number().int().min(1).max(10_000),
+  fulfilled_qty: z.number().int().min(0).max(10_000),
+  reason: DemandReasonSchema.default("out_of_stock"),
+  outcome: DemandOutcomeSchema.default("lost"),
+  captured_at_client: z.string().datetime().nullable().optional(),
+});

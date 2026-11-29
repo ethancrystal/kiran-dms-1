@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { CashReceiptQrModal } from "@/components/cash-receipt-qr-modal";
 import { Loading } from "@/components/page-state";
 import { rupees, toPaisa } from "@/lib/money";
 import { rpc } from "@/lib/rpc";
@@ -66,10 +67,12 @@ async function record(mode: MoneyMode, a: PayArgs): Promise<Receipt> {
 // the receipt to the salon is not built (B-08).
 export function MoneySection({
   salonId,
+  salonName,
   mode,
   onRecorded,
 }: {
   salonId: string;
+  salonName?: string | null;
   mode: MoneyMode;
   /** Called after the database accepted a payment (the office salon page reloads its payment list). */
   onRecorded?: () => void;
@@ -79,6 +82,8 @@ export function MoneySection({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [lastPaidPaisa, setLastPaidPaisa] = useState<number | null>(null);
+  const [showQrModal, setShowQrModal] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -109,14 +114,30 @@ export function MoneySection({
         </p>
       )}
       {receipt && (
-        <output className="ok">
-          Payment recorded. Receipt{" "}
-          {receipt.id ? (
-            <Link href={`${mode === "office" ? "/office/receipts" : "/app/receipts"}/${receipt.id}`}>{receipt.number}</Link>
-          ) : (
-            receipt.number
+        <output
+          className="ok"
+          style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: "0.5rem" }}
+        >
+          <span>
+            Payment recorded. Receipt{" "}
+            {receipt.id ? (
+              <Link href={`${mode === "office" ? "/office/receipts" : "/app/receipts"}/${receipt.id}`}>{receipt.number}</Link>
+            ) : (
+              receipt.number
+            )}
+            .
+          </span>
+          {lastPaidPaisa !== null && (
+            <button
+              type="button"
+              className="link"
+              data-testid="show-qr-receipt-btn"
+              onClick={() => setShowQrModal(true)}
+              style={{ fontSize: "0.85rem", textDecoration: "underline", cursor: "pointer" }}
+            >
+              📱 Show QR Receipt
+            </button>
           )}
-          .
         </output>
       )}
       {!loading && !error && balance && (
@@ -156,8 +177,12 @@ export function MoneySection({
             <PaymentForm
               salonId={salonId}
               mode={mode}
-              onDone={async (r) => {
+              onDone={async (r, paisa, method) => {
                 setReceipt(r);
+                setLastPaidPaisa(paisa);
+                if (method === "cash") {
+                  setShowQrModal(true);
+                }
                 onRecorded?.();
                 await load();
                 onRecorded?.();
@@ -165,6 +190,16 @@ export function MoneySection({
             />
           )}
         </>
+      )}
+
+      {showQrModal && receipt && lastPaidPaisa !== null && (
+        <CashReceiptQrModal
+          receipt={receipt}
+          amountPaisa={lastPaidPaisa}
+          salonName={salonName}
+          onClose={() => setShowQrModal(false)}
+          viewReceiptHref={receipt.id ? `${mode === "office" ? "/office/receipts" : "/app/receipts"}/${receipt.id}` : undefined}
+        />
       )}
     </section>
   );
@@ -177,7 +212,7 @@ function PaymentForm({
 }: {
   salonId: string;
   mode: MoneyMode;
-  onDone: (receipt: Receipt) => Promise<void>;
+  onDone: (receipt: Receipt, paisa: number, method: Method) => Promise<void>;
 }) {
   const [method, setMethod] = useState<Method>("cash");
   const [amount, setAmount] = useState("");
@@ -205,7 +240,7 @@ function PaymentForm({
           setBankName("");
           setBankRef("");
           setClientId(crypto.randomUUID());
-          await onDone(r);
+          await onDone(r, paisa, method);
         } catch (err) {
           setError((err as Error).message);
         } finally {
