@@ -75,8 +75,11 @@ export function SalonOrderTimeline({ steps, currentStage = "in_review", orderId,
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         {DEFAULT_STAGES.map((stage, idx) => {
           const stepData = steps?.find((s) => s.step_key === stage.step_key);
-          const isCompleted = idx < currentIdx || stepData?.status === "completed";
-          const isCurrent = idx === currentIdx || stepData?.status === "current";
+          const isCompleted =
+            idx < currentIdx || stepData?.status === "completed" || (currentStage === "delivered" && idx === currentIdx);
+          const isCurrent =
+            (idx === currentIdx && currentStage !== "delivered") ||
+            (stepData?.status === "current" && currentStage !== "delivered");
 
           return (
             <div
@@ -129,6 +132,20 @@ export function SalonOrderTimeline({ steps, currentStage = "in_review", orderId,
         <div className="mt-3 p-2.5 rounded bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-start space-x-2">
           <span className="font-bold">Status:</span>
           <span>We are in the process of sending this product to you.</span>
+        </div>
+      )}
+
+      {currentStage === "in_transit" && (
+        <div className="mt-3 p-2.5 rounded bg-purple-50 border border-purple-200 text-xs text-purple-800 flex items-start space-x-2">
+          <span className="font-bold">In Transit:</span>
+          <span>Your order is on the way with our field representative / courier.</span>
+        </div>
+      )}
+
+      {currentStage === "delivered" && (
+        <div className="mt-3 p-2.5 rounded bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start space-x-2">
+          <span className="font-bold">Delivered:</span>
+          <span>Your order has been delivered and invoiced by the office. No further action needed on your part.</span>
         </div>
       )}
     </div>

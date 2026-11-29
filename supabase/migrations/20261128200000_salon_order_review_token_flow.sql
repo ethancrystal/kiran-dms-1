@@ -584,6 +584,43 @@ begin
   end if;
 end $$;
 
+-- ------------------------------------------------- invoice delivery trigger --
+
+create or replace function control.invoice_notification_queue()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  -- Stage 4: Order Delivered & Invoiced Notification to Salon Members
+  insert into control.notification_queue (
+    event_kind, recipient_role, recipient_id, recipient_email, subject, body_text, metadata
+  )
+  select
+    'order_delivered_confirmation',
+    'salon',
+    m.user_id,
+    m.email,
+    format('Order Delivered: Invoice %s', new.number),
+    format('Your order #%s has been delivered. Invoice #%s (Rs %s) is available on your portal.', upper(left(new.order_id::text, 8)), new.number, (new.total_paisa / 100)::text),
+    jsonb_build_object(
+      'order_id', new.order_id,
+      'invoice_id', new.id,
+      'invoice_number', new.number,
+      'total_paisa', new.total_paisa,
+      'salon_id', new.salon_id
+    )
+  from public.salon_membership m
+  where m.salon_id = new.salon_id and m.status <> 'revoked';
+
+  return new;
+end $$;
+
+drop trigger if exists invoice_notification_queue_trg on public.invoice;
+create trigger invoice_notification_queue_trg
+  after insert on public.invoice
+  for each row execute function control.invoice_notification_queue();
+
+revoke execute on function control.invoice_notification_queue()
+  from public, anon, authenticated, service_role;
+
 -- ------------------------------------------------------------- grants -------
 
 revoke all on table control.order_action_token from public, anon, authenticated;

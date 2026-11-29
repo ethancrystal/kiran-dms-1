@@ -16,6 +16,7 @@ import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
 import { errorOf, fx, MANAGER, MANAGER_AAL1, OWNER, REP_A, run, sqlstate, type Who } from "./helpers/db";
 import { asLoginRows, type Login, newLogin, quote, tag, uuid } from "./helpers/invite";
+import { signOrderSql } from "./helpers/submit-approve";
 
 const C = { commit: true };
 const id = () => randomUUID();
@@ -366,6 +367,68 @@ describe("4-Stage Order Lifecycle Stepper (app.salon_order_lifecycle_steps)", ()
     expect(steps[1]).toMatchObject({ step_key: "in_progress", status: "current" });
     expect(steps[2]).toMatchObject({ step_key: "in_transit", status: "pending" });
     expect(steps[3]).toMatchObject({ step_key: "delivered", status: "pending" });
+  });
+
+  it("Stage 4: Office/Owner delivers order (app.office_deliver) -> marks Delivered, issues invoice, enqueues Resend delivery notification with zero client burden", async () => {
+    const clientId = id();
+    const lines = [{ sku_id: SKU1, qty: 2 }];
+    const reqRes = await asLoginRows(
+      salonLoginA,
+      `select app.salon_submit_order_request('${clientId}'::uuid, '${JSON.stringify(lines)}'::jsonb, 'Stage 4 test'::text) as result`,
+      C,
+    );
+    const reqId = (reqRes[0].result as { request_id: string }).request_id;
+    const rawToken = (
+      await run(
+        "postgres",
+        "select metadata->>'raw_token' as raw_token from control.notification_queue where metadata->>'request_id' = $1 and event_kind = 'order_in_review_owner_approval_needed'",
+        [reqId],
+      )
+    ).rows[0].raw_token as string;
+
+    const approveRes = (
+      await run("postgres", "select app.owner_approve_order_via_token($1, $2, 'CASH', null) as result", [id(), rawToken], C)
+    ).rows[0].result as { order_id: string };
+    const orderId = approveRes.order_id;
+
+    // Office marks order Delivered from warehouse via app.office_deliver
+    const deliverKey = id();
+    await run(
+      MANAGER,
+      `${signOrderSql(deliverKey, `'${orderId}'`)} select app.office_deliver('${deliverKey}', '${orderId}', '${WAREHOUSE}', 'Salma Receptionist')`,
+      [],
+      C,
+    );
+
+    // Verify order status is delivered
+    const orderRow = (await run("postgres", "select status from public.sales_order where id = $1", [orderId])).rows[0];
+    expect(orderRow.status).toBe("delivered");
+
+    // Verify invoice was issued
+    const invRow = (await run("postgres", "select * from public.invoice where order_id = $1", [orderId])).rows[0];
+    expect(invRow).toBeDefined();
+    expect(invRow.number).toMatch(/^INV-\d{2}-\d{6}$/);
+
+    // Verify automated Stage 4 delivery confirmation notification was queued for salon
+    const delivNotifs = (
+      await run(
+        "postgres",
+        "select * from control.notification_queue where event_kind = 'order_delivered_confirmation' and metadata->>'order_id' = $1",
+        [orderId],
+      )
+    ).rows;
+    expect(delivNotifs).toHaveLength(1);
+    expect(delivNotifs[0].recipient_role).toBe("salon");
+    expect(delivNotifs[0].recipient_email).toBe(salonLoginA.email);
+    expect(delivNotifs[0].body_text).toContain(invRow.number);
+
+    // Verify Salon client sees all 4 steps completed on timeline without having to do any completion action
+    const stepsRes = await asLoginRows(salonLoginA, `select app.salon_order_lifecycle_steps('${orderId}'::uuid) as steps`);
+    const steps = stepsRes[0].steps as Array<{ step_key: string; status: string }>;
+    expect(steps[0]).toMatchObject({ step_key: "in_review", status: "completed" });
+    expect(steps[1]).toMatchObject({ step_key: "in_progress", status: "completed" });
+    expect(steps[2]).toMatchObject({ step_key: "in_transit", status: "completed" });
+    expect(steps[3]).toMatchObject({ step_key: "delivered", status: "completed" });
   });
 
   it("tenant isolation: Salon B cannot view lifecycle steps for Salon A's order", async () => {

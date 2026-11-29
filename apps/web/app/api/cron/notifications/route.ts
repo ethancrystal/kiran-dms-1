@@ -67,6 +67,24 @@ export async function POST(req: Request) {
         html = email.html;
         text = email.text;
         subject = email.subject;
+      } else if (item.event_kind === "order_delivered_confirmation") {
+        const email = renderSalonStageNotificationEmail({
+          stage: "delivered",
+          orderNumber: item.metadata.order_id ? (item.metadata.order_id as string).slice(0, 8).toUpperCase() : undefined,
+          totalPaisa: item.metadata.total_paisa as number | undefined,
+        });
+        html = email.html;
+        text = email.text;
+        subject = email.subject;
+      } else if (item.event_kind === "order_dispatched_in_transit") {
+        const email = renderSalonStageNotificationEmail({
+          stage: "in_transit",
+          orderNumber: item.metadata.order_id ? (item.metadata.order_id as string).slice(0, 8).toUpperCase() : undefined,
+          totalPaisa: item.metadata.total_paisa as number | undefined,
+        });
+        html = email.html;
+        text = email.text;
+        subject = email.subject;
       }
 
       const res = await sendEmail({
