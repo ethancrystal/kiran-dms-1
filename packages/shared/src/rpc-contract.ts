@@ -11,6 +11,7 @@ import type {
   CreditSuggestionRow,
   FollowUpRow,
   LiveRepVisitRow,
+  NotificationQueueRow,
   OffboardReadiness,
   OnboardingProgressData,
   OpenInstallmentRow,
@@ -24,11 +25,14 @@ import type {
   SafetyStockHealthRow,
   SalonCatalogueItem,
   SalonFollowUpRow,
+  SalonOrderStep,
+  SalonOrderSubmissionResult,
   SalonStatementDetail,
   SalonStatementRow,
   Session,
   StockExpiryAlert,
   StorefrontProduct,
+  TokenApprovalResult,
 } from "./types";
 
 export type RpcSpec<Args extends Record<string, unknown>, Result> = {
@@ -245,6 +249,19 @@ export interface AppRpcMap {
   office_compute_safety_stock_and_reorder: RpcSpec<{ p_sku_id?: string | null }, { computed_count: number }>;
   office_stock_health: RpcSpec<{ p_history_days?: number }, SafetyStockHealthRow[]>;
   rep_catalogue_availability: RpcSpec<Record<string, never>, SalonCatalogueItem[]>;
+
+  // Salon Order Review & Tokenized Approval Flow (Stage 1 to 4)
+  salon_submit_order_request: RpcSpec<
+    { p_client_id: string; p_lines: Array<{ sku_id: string; qty: number }>; p_note?: string | null },
+    SalonOrderSubmissionResult
+  >;
+  owner_approve_order_via_token: RpcSpec<
+    { p_client_id: string; p_raw_token: string; p_plan?: string; p_rep_id?: string | null },
+    TokenApprovalResult
+  >;
+  salon_order_lifecycle_steps: RpcSpec<{ p_order_id: string }, SalonOrderStep[]>;
+  get_pending_notifications: RpcSpec<{ p_batch_size?: number }, NotificationQueueRow[]>;
+  mark_notification_sent: RpcSpec<{ p_notification_id: string; p_error?: string | null }, void>;
 }
 
 export type { FollowUpRow, SalonFollowUpRow } from "./types";

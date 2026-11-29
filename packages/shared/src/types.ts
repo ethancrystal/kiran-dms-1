@@ -438,3 +438,43 @@ export type FollowUpRow = {
   created_at: string;
   updated_at: string;
 };
+
+export type SalonOrderStage = "in_review" | "in_progress" | "in_transit" | "delivered" | "cancelled";
+
+export type SalonOrderSubmissionResult = {
+  request_id: string;
+  status: "in_review";
+  version: number;
+  created_at: string;
+  message: string;
+  estimate_paisa: number;
+};
+
+export type TokenApprovalResult = {
+  order_id: string;
+  status: "in_progress";
+  message: string;
+};
+
+export type SalonOrderStep = {
+  step_key: SalonOrderStage;
+  label: string;
+  label_ur: string;
+  label_roman: string;
+  status: "completed" | "current" | "pending" | "failed";
+  timestamp: string | null;
+};
+
+export type NotificationQueueRow = {
+  id: string;
+  event_kind: string;
+  recipient_role: string;
+  recipient_email: string;
+  subject: string;
+  body_text: string;
+  metadata: Record<string, unknown>;
+  sent_at: string | null;
+  retry_count: number;
+  last_error: string | null;
+  created_at: string;
+};

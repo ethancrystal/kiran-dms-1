@@ -22,7 +22,12 @@
     {
       // The activity-log check exists to find control characters (ACTIVITY Appendix C rule 2).
       "includes": ["scripts/activity-log-check.mjs"],
-      "linter": { "rules": { "suspicious": { "noControlCharactersInRegex": "off" } } }
+      "linter": {
+        "rules": {
+          "suspicious": { "noControlCharactersInRegex": "off" },
+          "complexity": { "noUselessStringRaw": "off" }
+        }
+      }
     },
     {
       // LEGACY: files that existed before Biome (2026-10-28) and do not yet pass it. Most are in
