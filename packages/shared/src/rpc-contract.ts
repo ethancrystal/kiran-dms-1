@@ -17,8 +17,13 @@ import type {
   OpenInstallmentRow,
   OverdueEscalationBoardData,
   PipelineFunnelData,
+  ProductDisputeLineReason,
+  ProductDisputeResolutionResult,
+  ProductDisputeRow,
+  ProductDisputeSubmissionResult,
   ReceivableWriteoffRow,
   RepScorecardData,
+  RepVisitFollowupRow,
   RestockSuggestionRow,
   ReturnLineRow,
   ReturnRecordRow,
@@ -262,6 +267,54 @@ export interface AppRpcMap {
   salon_order_lifecycle_steps: RpcSpec<{ p_order_id: string }, SalonOrderStep[]>;
   get_pending_notifications: RpcSpec<{ p_batch_size?: number }, NotificationQueueRow[]>;
   mark_notification_sent: RpcSpec<{ p_notification_id: string; p_error?: string | null }, void>;
+
+  // Product Dispute & Rep Visit Follow-up
+  salon_submit_product_dispute: RpcSpec<
+    {
+      p_client_id: string;
+      p_invoice_id: string;
+      p_lines: Array<{
+        sku_id: string;
+        qty: number;
+        reason?: ProductDisputeLineReason;
+        notes?: string | null;
+      }>;
+      p_photo_urls: string[];
+      p_reason: string;
+    },
+    ProductDisputeSubmissionResult
+  >;
+  office_resolve_product_dispute: RpcSpec<
+    {
+      p_client_id: string;
+      p_dispute_id: string;
+      p_action: "approve_credit" | "reject" | "investigate";
+      p_resolution_note: string;
+      p_credit_amount_paisa?: number | null;
+    },
+    ProductDisputeResolutionResult
+  >;
+  salon_list_product_disputes: RpcSpec<Record<string, never>, ProductDisputeRow[]>;
+  office_list_product_disputes: RpcSpec<{ p_status?: string | null }, ProductDisputeRow[]>;
+  rep_schedule_visit_followup: RpcSpec<
+    {
+      p_client_id: string;
+      p_visit_id?: string | null;
+      p_salon_id: string;
+      p_due_at: string;
+      p_notes?: string | null;
+    },
+    RepVisitFollowupRow
+  >;
+  rep_list_scheduled_followups: RpcSpec<{ p_status?: string | null }, RepVisitFollowupRow[]>;
+  rep_complete_followup: RpcSpec<
+    {
+      p_client_id: string;
+      p_followup_id: string;
+      p_outcome_notes?: string | null;
+    },
+    RepVisitFollowupRow
+  >;
 }
 
 export type { FollowUpRow, SalonFollowUpRow } from "./types";

@@ -1,5 +1,10 @@
 import { NextResponse } from "next/server";
-import { renderOwnerOrderReviewEmail, renderSalonStageNotificationEmail } from "@/lib/email/order-templates";
+import {
+  renderOwnerOrderReviewEmail,
+  renderProductDisputeEmail,
+  renderRepFollowupReminderEmail,
+  renderSalonStageNotificationEmail,
+} from "@/lib/email/order-templates";
 import { sendEmail } from "@/lib/email/resend";
 import { supabaseServer } from "@/lib/supabase/server";
 
@@ -81,6 +86,45 @@ export async function POST(req: Request) {
           stage: "in_transit",
           orderNumber: item.metadata.order_id ? (item.metadata.order_id as string).slice(0, 8).toUpperCase() : undefined,
           totalPaisa: item.metadata.total_paisa as number | undefined,
+        });
+        html = email.html;
+        text = email.text;
+        subject = email.subject;
+      } else if (item.event_kind === "rep_followup_reminder") {
+        const email = renderRepFollowupReminderEmail({
+          repName: item.metadata.rep_name as string | undefined,
+          salonName: (item.metadata.salon_name as string) ?? "Salon",
+          salonAddress: item.metadata.salon_address as string | undefined,
+          dueAt: (item.metadata.due_at as string) ?? item.created_at,
+          notes: item.metadata.notes as string | undefined,
+        });
+        html = email.html;
+        text = email.text;
+        subject = email.subject;
+      } else if (item.event_kind === "product_dispute_submitted") {
+        const email = renderProductDisputeEmail({
+          kind: "submitted",
+          disputeId: (item.metadata.dispute_id as string) ?? item.id,
+          disputeNo: item.metadata.dispute_no as string | undefined,
+          salonName: (item.metadata.salon_name as string) ?? "Salon",
+          invoiceNumber: (item.metadata.invoice_number as string) ?? "Invoice",
+          reason: item.metadata.reason as string | undefined,
+          photoEvidenceUrl: item.metadata.photo_evidence_url as string | undefined,
+        });
+        html = email.html;
+        text = email.text;
+        subject = email.subject;
+      } else if (item.event_kind === "product_dispute_resolved") {
+        const email = renderProductDisputeEmail({
+          kind: "resolved",
+          disputeId: (item.metadata.dispute_id as string) ?? item.id,
+          disputeNo: item.metadata.dispute_no as string | undefined,
+          salonName: (item.metadata.salon_name as string) ?? "Salon",
+          invoiceNumber: (item.metadata.invoice_number as string) ?? "Invoice",
+          status: item.metadata.status as "approved_credit" | "rejected" | "under_review" | undefined,
+          creditNoteNo: item.metadata.credit_note_no as string | undefined,
+          amountPaisa: item.metadata.amount_paisa as number | undefined,
+          resolutionNotes: item.metadata.resolution_notes as string | undefined,
         });
         html = email.html;
         text = email.text;

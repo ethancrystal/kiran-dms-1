@@ -478,3 +478,93 @@ export type NotificationQueueRow = {
   last_error: string | null;
   created_at: string;
 };
+
+export type ProductDisputeStatus = "submitted" | "under_review" | "credit_approved" | "rejected" | "investigation";
+
+export type ProductDisputeLineReason =
+  | "damaged_on_delivery"
+  | "expired_stock"
+  | "wrong_item_sent"
+  | "quality_defect"
+  | "short_delivered"
+  | "other";
+
+export type ProductDisputeLineRow = {
+  id: string;
+  dispute_id: string;
+  line_no: number;
+  sku_id: string;
+  sku_code?: string;
+  product_name?: string;
+  variant?: string;
+  disputed_qty: number;
+  unit_price_paisa: number;
+  line_total_paisa: number;
+  reason: ProductDisputeLineReason;
+  notes: string | null;
+  created_at: string;
+};
+
+export type ProductDisputeRow = {
+  id: string;
+  dispute_number: string;
+  client_id: string;
+  salon_id: string;
+  salon_name?: string;
+  invoice_id: string;
+  invoice_number?: string;
+  status: ProductDisputeStatus;
+  reason: string;
+  photo_urls: string[];
+  total_disputed_paisa: number;
+  total_credited_paisa: number;
+  credit_note_id: string | null;
+  credit_note_number?: string | null;
+  disputed_by: string;
+  disputed_by_email?: string;
+  resolved_by: string | null;
+  resolved_by_name?: string | null;
+  resolution_note: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+  lines?: ProductDisputeLineRow[];
+};
+
+export type RepVisitFollowupStatus = "scheduled" | "completed" | "cancelled";
+
+export type RepVisitFollowupRow = {
+  id: string;
+  client_id: string;
+  visit_id: string | null;
+  salon_id: string;
+  salon_name?: string;
+  rep_id: string;
+  rep_name?: string;
+  followup_due_at: string;
+  status: RepVisitFollowupStatus;
+  context_notes: string | null;
+  outcome_notes: string | null;
+  completed_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type ProductDisputeSubmissionResult = {
+  dispute_id: string;
+  dispute_number: string;
+  status: ProductDisputeStatus;
+  total_disputed_paisa: number;
+  lines_count: number;
+  message: string;
+};
+
+export type ProductDisputeResolutionResult = {
+  dispute_id: string;
+  status: ProductDisputeStatus;
+  credit_note_id: string | null;
+  credit_note_number: string | null;
+  total_credited_paisa: number;
+  resolution_note: string | null;
+  message: string;
+};
