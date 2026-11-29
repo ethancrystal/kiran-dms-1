@@ -1,6 +1,8 @@
 "use client";
-import { useCallback, useEffect, useState } from "react";
+import type { ReconciliationCandidateResult, ReconciliationCandidateRow } from "@kiran/shared";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { ListState } from "@/components/confirm-action";
+import { parseCsvStatement } from "@/lib/bank-parser";
 import { rupees } from "@/lib/money";
 import { rpc } from "@/lib/rpc";
 import { when } from "@/lib/time";
@@ -55,6 +57,66 @@ export default function BankReconciliation() {
   const [accountNo, setAccountNo] = useState("PK00MEZN0012345678901234");
   const [csvContent, setCsvContent] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  // Candidate matching state (Maker != Checker H-12)
+  const [expandedLineId, setExpandedLineId] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<ReconciliationCandidateRow[]>([]);
+  const [candidatesLoading, setCandidatesLoading] = useState(false);
+  const [matchingCandidateId, setMatchingCandidateId] = useState<string | null>(null);
+
+  // Parsed CSV preview
+  const parsedPreview = useMemo(() => {
+    if (!csvContent.trim()) return null;
+    try {
+      return parseCsvStatement(csvContent);
+    } catch {
+      return null;
+    }
+  }, [csvContent]);
+
+  const toggleCandidates = async (lineId: string) => {
+    if (expandedLineId === lineId) {
+      setExpandedLineId(null);
+      setCandidates([]);
+      return;
+    }
+    setExpandedLineId(lineId);
+    setCandidatesLoading(true);
+    setError(null);
+    try {
+      const res = await rpc<ReconciliationCandidateResult>("office_find_reconciliation_candidates", {
+        p_line_id: lineId,
+      });
+      setCandidates(res?.candidates ?? []);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setCandidatesLoading(false);
+    }
+  };
+
+  const handleMatchCandidate = async (lineId: string, candidate: ReconciliationCandidateRow) => {
+    setMatchingCandidateId(candidate.candidate_id);
+    setError(null);
+    setNotice(null);
+    try {
+      await rpc("office_match_statement_line", {
+        p_line_id: lineId,
+        p_payment_id: candidate.candidate_type === "payment" ? candidate.candidate_id : null,
+        p_deposit_id: candidate.candidate_type === "deposit" ? candidate.candidate_id : null,
+        p_notes: `Manual reconciliation with ${candidate.entity_name} (${candidate.score_reason})`,
+      });
+      setNotice(`Successfully matched line to ${candidate.entity_name}!`);
+      setExpandedLineId(null);
+      setCandidates([]);
+      if (selectedImportId) await loadLines(selectedImportId);
+      await loadSummaries();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setMatchingCandidateId(null);
+    }
+  };
 
   const loadSummaries = useCallback(async () => {
     setLoading(true);
@@ -188,6 +250,33 @@ export default function BankReconciliation() {
               style={{ width: "100%", fontFamily: "monospace" }}
             />
           </div>
+
+          {parsedPreview && (
+            <div
+              style={{
+                padding: "0.75rem",
+                backgroundColor: "#f8fafc",
+                border: "1px solid #cbd5e1",
+                borderRadius: "6px",
+                marginBottom: "1rem",
+                fontSize: "0.85rem",
+              }}
+            >
+              <div style={{ fontWeight: 600, color: "#0f172a", marginBottom: "0.25rem" }}>
+                Statement Preview ({parsedPreview.length} lines parsed)
+              </div>
+              <div style={{ color: "#334155" }}>
+                Total Inflow (Deposits):{" "}
+                <strong style={{ color: "#16a34a" }}>{rupees(parsedPreview.reduce((acc, l) => acc + l.creditPaisa, 0))}</strong> |
+                Total Outflow (Withdrawals):{" "}
+                <strong style={{ color: "#dc2626" }}>{rupees(parsedPreview.reduce((acc, l) => acc + l.debitPaisa, 0))}</strong>
+              </div>
+              <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "0.25rem" }}>
+                Channels detected: IBFT, 1LINK, Branch Cash Deposits, and Bank Fees.
+              </div>
+            </div>
+          )}
+
           <button type="submit" disabled={submitting}>
             {submitting ? "Processing Statement..." : "Import & Auto-Match Statement"}
           </button>
@@ -356,64 +445,220 @@ export default function BankReconciliation() {
                     );
                   })
                   .map((l) => (
-                    <tr key={l.line_id}>
-                      <td data-label="#">{l.line_number}</td>
-                      <td data-label="Date">{l.transaction_date}</td>
-                      <td data-label="Description">{l.description}</td>
-                      <td data-label="Ref">{l.reference_no ?? "—"}</td>
-                      <td
-                        data-label="Credit"
-                        style={{
-                          fontWeight: l.credit_paisa > 0 ? "bold" : "normal",
-                          color: l.credit_paisa > 0 ? "#16a34a" : "inherit",
-                        }}
-                      >
-                        {l.credit_paisa > 0 ? rupees(l.credit_paisa) : "—"}
-                      </td>
-                      <td data-label="Debit">{l.debit_paisa > 0 ? rupees(l.debit_paisa) : "—"}</td>
-                      <td data-label="Status">
-                        <span
+                    <Fragment key={l.line_id}>
+                      <tr>
+                        <td data-label="#">{l.line_number}</td>
+                        <td data-label="Date">{l.transaction_date}</td>
+                        <td data-label="Description">{l.description}</td>
+                        <td data-label="Ref">{l.reference_no ?? "—"}</td>
+                        <td
+                          data-label="Credit"
                           style={{
-                            padding: "2px 8px",
-                            borderRadius: "4px",
-                            fontSize: "0.85rem",
-                            backgroundColor: l.match_status.includes("matched")
-                              ? "#dcfce7"
-                              : l.match_status === "ignored"
-                                ? "#f1f5f9"
-                                : "#fee2e2",
-                            color: l.match_status.includes("matched")
-                              ? "#166534"
-                              : l.match_status === "ignored"
-                                ? "#475569"
-                                : "#991b1b",
+                            fontWeight: l.credit_paisa > 0 ? "bold" : "normal",
+                            color: l.credit_paisa > 0 ? "#16a34a" : "inherit",
                           }}
                         >
-                          {l.match_status.replace("_", " ")}
-                        </span>
-                      </td>
-                      <td data-label="Matched">
-                        {l.matched_payment_id ? (
-                          <span className="muted">Payment: {l.matched_payment_id.slice(0, 8)}...</span>
-                        ) : null}
-                        {l.matched_deposit_id ? (
-                          <span className="muted">Bank Deposit: {l.matched_deposit_id.slice(0, 8)}...</span>
-                        ) : null}
-                        {l.match_note ? <span className="muted"> ({l.match_note})</span> : null}
-                        {!l.matched_payment_id && !l.matched_deposit_id && !l.match_note ? "—" : null}
-                      </td>
-                      <td data-label="Actions">
-                        {l.match_status !== "unmatched" ? (
-                          <button type="button" onClick={() => handleUnmatch(l.line_id)} style={{ fontSize: "0.8rem" }}>
-                            Unmatch
-                          </button>
-                        ) : (
-                          <button type="button" onClick={() => handleIgnore(l.line_id)} style={{ fontSize: "0.8rem" }}>
-                            Ignore
-                          </button>
-                        )}
-                      </td>
-                    </tr>
+                          {l.credit_paisa > 0 ? rupees(l.credit_paisa) : "—"}
+                        </td>
+                        <td data-label="Debit">{l.debit_paisa > 0 ? rupees(l.debit_paisa) : "—"}</td>
+                        <td data-label="Status">
+                          <span
+                            style={{
+                              padding: "2px 8px",
+                              borderRadius: "4px",
+                              fontSize: "0.85rem",
+                              backgroundColor: l.match_status.includes("matched")
+                                ? "#dcfce7"
+                                : l.match_status === "ignored"
+                                  ? "#f1f5f9"
+                                  : "#fee2e2",
+                              color: l.match_status.includes("matched")
+                                ? "#166534"
+                                : l.match_status === "ignored"
+                                  ? "#475569"
+                                  : "#991b1b",
+                            }}
+                          >
+                            {l.match_status.replace("_", " ")}
+                          </span>
+                        </td>
+                        <td data-label="Matched">
+                          {l.matched_payment_id ? (
+                            <span className="muted">Payment: {l.matched_payment_id.slice(0, 8)}...</span>
+                          ) : null}
+                          {l.matched_deposit_id ? (
+                            <span className="muted">Bank Deposit: {l.matched_deposit_id.slice(0, 8)}...</span>
+                          ) : null}
+                          {l.match_note ? <span className="muted"> ({l.match_note})</span> : null}
+                          {!l.matched_payment_id && !l.matched_deposit_id && !l.match_note ? "—" : null}
+                        </td>
+                        <td data-label="Actions">
+                          {l.match_status !== "unmatched" ? (
+                            <button type="button" onClick={() => handleUnmatch(l.line_id)} style={{ fontSize: "0.8rem" }}>
+                              Unmatch
+                            </button>
+                          ) : (
+                            <div style={{ display: "flex", gap: "0.5rem" }}>
+                              <button
+                                type="button"
+                                onClick={() => void toggleCandidates(l.line_id)}
+                                style={{
+                                  fontSize: "0.8rem",
+                                  backgroundColor: expandedLineId === l.line_id ? "#0f172a" : "#2563eb",
+                                  color: "#ffffff",
+                                }}
+                              >
+                                {expandedLineId === l.line_id ? "Close Matches" : "Find Match"}
+                              </button>
+                              <button type="button" onClick={() => handleIgnore(l.line_id)} style={{ fontSize: "0.8rem" }}>
+                                Ignore
+                              </button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                      {expandedLineId === l.line_id && (
+                        <tr key={`${l.line_id}-candidates`}>
+                          <td
+                            colSpan={9}
+                            style={{ backgroundColor: "#f8fafc", padding: "1rem", borderBottom: "2px solid #cbd5e1" }}
+                          >
+                            <div style={{ maxWidth: "900px", margin: "0 auto" }}>
+                              <h4 style={{ margin: "0 0 0.5rem 0", fontSize: "0.95rem", color: "#0f172a" }}>
+                                Potential Matching Transactions in Kiran DMS (امکانی مماثلت)
+                              </h4>
+                              {candidatesLoading ? (
+                                <p className="muted" style={{ fontSize: "0.85rem" }}>
+                                  Searching candidate payments and bank deposits...
+                                </p>
+                              ) : candidates.length === 0 ? (
+                                <p className="muted" style={{ fontSize: "0.85rem" }}>
+                                  No matching transactions found with matching amount or within date range.
+                                </p>
+                              ) : (
+                                <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+                                  {candidates.map((cand) => (
+                                    <div
+                                      key={cand.candidate_id}
+                                      style={{
+                                        padding: "0.75rem",
+                                        backgroundColor: "#ffffff",
+                                        borderRadius: "6px",
+                                        border: "1px solid #e2e8f0",
+                                        display: "flex",
+                                        justifyContent: "space-between",
+                                        alignItems: "center",
+                                        flexWrap: "wrap",
+                                        gap: "0.5rem",
+                                      }}
+                                    >
+                                      <div>
+                                        <div
+                                          style={{
+                                            display: "flex",
+                                            alignItems: "center",
+                                            gap: "0.5rem",
+                                            marginBottom: "0.25rem",
+                                          }}
+                                        >
+                                          <span
+                                            style={{
+                                              fontSize: "0.75rem",
+                                              padding: "2px 6px",
+                                              borderRadius: "4px",
+                                              fontWeight: 600,
+                                              backgroundColor: cand.candidate_type === "payment" ? "#dbeafe" : "#fef3c7",
+                                              color: cand.candidate_type === "payment" ? "#1e40af" : "#92400e",
+                                            }}
+                                          >
+                                            {cand.candidate_type === "payment" ? "Customer Payment" : "Office Bank Deposit"}
+                                          </span>
+                                          <span style={{ fontWeight: 600, fontSize: "0.9rem" }}>{cand.entity_name}</span>
+                                          <span style={{ fontSize: "0.8rem", color: "#64748b" }}>({cand.transaction_date})</span>
+                                          <span
+                                            style={{
+                                              fontSize: "0.75rem",
+                                              padding: "1px 6px",
+                                              borderRadius: "9999px",
+                                              backgroundColor: cand.match_score >= 80 ? "#dcfce7" : "#f1f5f9",
+                                              color: cand.match_score >= 80 ? "#166534" : "#475569",
+                                              fontWeight: 600,
+                                            }}
+                                          >
+                                            {cand.match_score}% Match
+                                          </span>
+                                        </div>
+                                        <div style={{ fontSize: "0.85rem", color: "#334155" }}>
+                                          Amount: <strong>{rupees(cand.amount_paisa)}</strong>
+                                          {cand.reference && (
+                                            <span>
+                                              {" "}
+                                              | Ref: <code>{cand.reference}</code>
+                                            </span>
+                                          )}
+                                          {cand.recorder_name && (
+                                            <span>
+                                              {" "}
+                                              | Recorded by: <em>{cand.recorder_name}</em>
+                                            </span>
+                                          )}
+                                        </div>
+                                        <div style={{ fontSize: "0.75rem", color: "#64748b", marginTop: "2px" }}>
+                                          {cand.score_reason}
+                                        </div>
+                                      </div>
+
+                                      <div>
+                                        {cand.is_maker ? (
+                                          <div style={{ textAlign: "right" }}>
+                                            <div
+                                              style={{
+                                                fontSize: "0.75rem",
+                                                color: "#b45309",
+                                                backgroundColor: "#fef3c7",
+                                                padding: "4px 8px",
+                                                borderRadius: "4px",
+                                                marginBottom: "4px",
+                                                maxWidth: "280px",
+                                                lineHeight: 1.2,
+                                              }}
+                                            >
+                                              <strong>Maker ≠ Checker (H-12):</strong> You recorded this transaction. Reconciling
+                                              it requires another authorized user or owner.
+                                            </div>
+                                            <button
+                                              type="button"
+                                              disabled
+                                              title="Self-reconciliation blocked by Maker != Checker rule (H-12)"
+                                              style={{ fontSize: "0.8rem", opacity: 0.5, cursor: "not-allowed" }}
+                                            >
+                                              Match Blocked
+                                            </button>
+                                          </div>
+                                        ) : (
+                                          <button
+                                            type="button"
+                                            disabled={matchingCandidateId === cand.candidate_id}
+                                            onClick={() => void handleMatchCandidate(l.line_id, cand)}
+                                            style={{
+                                              fontSize: "0.8rem",
+                                              backgroundColor: "#16a34a",
+                                              color: "#ffffff",
+                                            }}
+                                          >
+                                            {matchingCandidateId === cand.candidate_id ? "Matching..." : "Confirm Match"}
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   ))}
               </tbody>
             </table>

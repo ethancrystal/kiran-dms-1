@@ -64,6 +64,23 @@ export const StockLotSchema = z.object({
   note: z.string().trim().max(300).nullable().optional().default(null),
 });
 
+export const DispatchCourierCodeSchema = z.enum(["TCS", "LEOPARDS", "TRAX", "OWN_VAN"]);
+
+export const CreateDispatchManifestSchema = z.object({
+  courier_code: DispatchCourierCodeSchema,
+  order_ids: z.array(UuidSchema).min(1, "Select at least one order for the manifest."),
+  driver_name: z.string().trim().min(2).max(100).nullable().optional(),
+  driver_phone: z.string().trim().min(8).max(30).nullable().optional(),
+  driver_cnic_last4: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, "Must be last 4 digits of CNIC.")
+    .nullable()
+    .optional(),
+  box_counts: z.array(z.number().int().min(1).max(20)).optional(),
+  weights_grams: z.array(z.number().int().min(1).max(100_000)).optional(),
+});
+
 export const OrderNoteSchema = z.object({
   salon_id: UuidSchema,
   body: z.string().trim().min(1).max(2000),

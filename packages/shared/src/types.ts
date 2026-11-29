@@ -318,6 +318,32 @@ export type BankStatementLineRow = {
   matched_deposit_id: string | null;
   matched_at: string | null;
   matched_by: string | null;
+  dedup_hash?: string | null;
+  suggested_payment_id?: string | null;
+  suggested_deposit_id?: string | null;
+  confidence_score?: number | null;
+  match_reason?: string | null;
+};
+
+export type ReconciliationCandidateRow = {
+  candidate_type: "payment" | "deposit";
+  candidate_id: string;
+  amount_paisa: number;
+  transaction_date: string;
+  reference: string | null;
+  entity_name: string;
+  recorder_name: string | null;
+  is_maker: boolean;
+  match_score: number;
+  score_reason: string;
+};
+
+export type ReconciliationCandidateResult = {
+  line_id: string;
+  statement_amount_paisa: number;
+  statement_date: string;
+  statement_reference: string | null;
+  candidates: ReconciliationCandidateRow[];
 };
 
 export type BankReconciliationSummary = {
@@ -653,4 +679,184 @@ export type LostDemandReport = {
   top_skus: LostDemandTopSku[];
   by_territory: LostDemandTerritoryBreakdown[];
   weekly_trend: LostDemandWeeklyTrend[];
+};
+
+export type DispatchCourierCode = "TCS" | "LEOPARDS" | "TRAX" | "OWN_VAN";
+
+export type DispatchManifestStatus = "draft" | "sealed" | "handed_over" | "in_transit" | "reconciled";
+
+export type ReadyDispatchOrderRow = {
+  id: string;
+  order_number: string;
+  salon_id: string;
+  salon_name: string;
+  salon_address: string | null;
+  salon_phone: string | null;
+  total_paisa: number;
+  item_count: number;
+  created_at: string;
+  estimated_weight_kg?: number;
+};
+
+export type DispatchManifestRow = {
+  id: string;
+  manifest_number: string;
+  courier_code: DispatchCourierCode;
+  courier_consignment_id: string | null;
+  courier_driver_name: string | null;
+  courier_driver_phone: string | null;
+  courier_driver_cnic_last4: string | null;
+  status: DispatchManifestStatus;
+  total_orders: number;
+  total_weight_grams: number;
+  total_value_paisa: number;
+  sealed_at: string | null;
+  handed_over_at: string | null;
+  manifest_sha256: string | null;
+  created_at: string;
+};
+
+export type DispatchManifestOrderLine = {
+  order_id: string;
+  order_number: string;
+  salon_name: string;
+  salon_address: string | null;
+  salon_phone: string | null;
+  box_count: number;
+  weight_grams: number;
+  order_total_paisa: number;
+  status: string;
+};
+
+export type DispatchManifestDetail = DispatchManifestRow & {
+  orders: DispatchManifestOrderLine[];
+};
+
+export type CreateDispatchManifestResult = {
+  id: string;
+  manifest_number: string;
+  courier_code: DispatchCourierCode;
+  total_orders: number;
+  total_weight_grams: number;
+  total_value_paisa: number;
+  manifest_sha256: string;
+  status: string;
+};
+
+// Slice 3.4: Executive Morning Digest HUD
+export type CriticalStockSku = {
+  sku_id: string;
+  sku_code: string;
+  product_name: string;
+  variant: string;
+  brand: string;
+  current_stock: number;
+};
+
+export type ReceivablesAging = {
+  current_paisa: number;
+  overdue_1_15_days_paisa: number;
+  overdue_16_30_days_paisa: number;
+  overdue_31_plus_days_paisa: number;
+  total_receivables_paisa: number;
+};
+
+export type ExecutiveDigestData = {
+  date: string;
+  today_cash_collected_paisa: number;
+  yesterday_cash_collected_paisa: number;
+  receivables_aging: ReceivablesAging;
+  critical_stock_skus: CriticalStockSku[];
+  pending_dispatch_manifests_count: number;
+  open_product_disputes_count: number;
+  unmatched_statement_lines_count: number;
+  reveals_at_cap: Array<{ actor_id: string; rep_name: string; count: number }>;
+  reversals_above_10k: Array<{ payment_id: string; amount_paisa: number; reversed_by: string; reason: string }>;
+  unpaid_aged_invoices_count: number;
+  open_statement_disputes_count: number;
+  unreconciled_salons_count: number;
+  audit_chain_valid: boolean;
+  freshness_timestamp: string;
+};
+
+export type OperationalDigestData = {
+  date: string;
+  pending_dispatch_manifests_count: number;
+  open_product_disputes_count: number;
+  unmatched_statement_lines_count: number;
+  unpaid_aged_invoices_count: number;
+  critical_stock_skus: CriticalStockSku[];
+  freshness_timestamp: string;
+};
+
+// Slice 3.2: Visual Merkle Audit Explorer & Daily Epoch Seals
+export type AuditEpochSealRow = {
+  id: string;
+  epoch_date: string;
+  start_seq: number;
+  end_seq: number;
+  event_count: number;
+  merkle_root: string;
+  prev_seal_hash: string | null;
+  seal_hash: string;
+  sealed_at: string;
+  sealed_by_email?: string | null;
+};
+
+export type AuditChainVerificationResult = {
+  is_valid: boolean;
+  checked_events_count: number;
+  start_seq: number | null;
+  end_seq: number | null;
+  broken_seq: number | null;
+};
+
+export type SealDailyAuditEpochResult = {
+  id?: string;
+  epoch_date?: string;
+  start_seq?: number;
+  end_seq?: number;
+  event_count?: number;
+  merkle_root?: string;
+  prev_seal_hash?: string | null;
+  seal_hash?: string;
+  already_sealed?: boolean;
+  error?: string;
+  message?: string;
+};
+
+// Slice 3.3: Multi-Branch Franchise Master Credit Limits
+export type SalonGroupRow = {
+  id: string;
+  name: string;
+  master_credit_limit_paisa: number;
+  group_status: "active" | "contagion_warning" | "quarantined" | "suspended";
+  branch_count: number;
+  total_exposure_paisa: number;
+  available_headroom_paisa: number;
+  created_at: string;
+};
+
+export type SalonGroupBranch = {
+  salon_id: string;
+  salon_name: string;
+  area: string | null;
+  stage: string;
+  plan_eligibility: string | null;
+  individual_credit_limit_paisa: number;
+  exposure_paisa: number;
+  oldest_overdue_days: number;
+};
+
+export type SalonGroupSummary = {
+  group_id: string;
+  name: string;
+  master_credit_limit_paisa: number;
+  total_exposure_paisa: number;
+  available_headroom_paisa: number;
+  max_overdue_days: number;
+  group_status: "active" | "contagion_warning" | "quarantined" | "suspended";
+  is_quarantined: boolean;
+  quarantine_reason: string | null;
+  branches: SalonGroupBranch[];
 };
