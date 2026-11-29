@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { CommandPalette } from "@/components/command-palette";
 import { OfficeNav } from "@/components/office-nav";
 import { CurrentPage, PageTitle } from "@/components/page-title";
 import type { OfficeRole } from "@/lib/office-nav";
@@ -63,6 +64,7 @@ export default async function OfficeShell({ children }: { children: React.ReactN
       <header className="topbar">
         <strong>Kiran DMS</strong>
         <CurrentPage />
+        <CommandPalette isOwner={profile.role === "owner"} />
         <span className="muted who">
           {profile.full_name} · {profile.role}
         </span>

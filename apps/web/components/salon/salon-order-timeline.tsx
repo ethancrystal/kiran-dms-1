@@ -1,12 +1,17 @@
 "use client";
 
 import type { SalonOrderStep } from "@kiran/shared";
+import { useState } from "react";
 import { BilingualTooltip } from "./bilingual-tooltip";
 
 export type SalonOrderTimelineProps = {
   steps?: SalonOrderStep[];
   currentStage?: "in_review" | "in_progress" | "in_transit" | "delivered";
   orderId?: string;
+  courierName?: string;
+  trackingNumber?: string;
+  driverPhone?: string;
+  estimatedDelivery?: string;
   className?: string;
 };
 
@@ -16,74 +21,120 @@ const DEFAULT_STAGES: Array<{
   label_ur: string;
   label_roman: string;
   description: string;
+  icon: string;
 }> = [
   {
     step_key: "in_review",
-    label: "In Review",
-    label_ur: "زیرِ جائزہ",
-    label_roman: "Jaanch mein",
-    description: "Your order is in review with office",
+    label: "1. Order Confirmed",
+    label_ur: "آرڈر منظور",
+    label_roman: "Order manzoor",
+    description: "Verified by office staff and pricing confirmed",
+    icon: "📋",
   },
   {
     step_key: "in_progress",
-    label: "In Progress",
-    label_ur: "تیاری میں",
-    label_roman: "Tayyari ho rahi hai",
-    description: "We are in the process of sending this product to you",
+    label: "2. Packed in Warehouse",
+    label_ur: "گودام میں پیکنگ",
+    label_roman: "Godam mein packing",
+    description: "Cartons sealed with lot numbers and invoice",
+    icon: "📦",
   },
   {
     step_key: "in_transit",
-    label: "In Transit",
-    label_ur: "راستے میں",
+    label: "3. Out for Delivery",
+    label_ur: "راستے میں ہے",
     label_roman: "Raste mein hai",
-    description: "Dispatched with courier/rep",
+    description: "Handed to courier / field sales van",
+    icon: "🚚",
   },
   {
     step_key: "delivered",
-    label: "Delivered",
-    label_ur: "پہنچ گیا",
+    label: "4. Delivered to Doorstep",
+    label_ur: "سیلون پہنچ گیا",
     label_roman: "Pohanch gaya",
-    description: "Received & invoiced",
+    description: "Received at salon and signed off",
+    icon: "🏠",
   },
 ];
 
-export function SalonOrderTimeline({ steps, currentStage = "in_review", orderId, className = "" }: SalonOrderTimelineProps) {
+export function SalonOrderTimeline({
+  steps,
+  currentStage = "in_review",
+  orderId,
+  courierName = "Kiran Logistics / Courier",
+  trackingNumber,
+  driverPhone,
+  estimatedDelivery,
+  className = "",
+}: SalonOrderTimelineProps) {
+  const [copied, setCopied] = useState(false);
   const stageOrder = ["in_review", "in_progress", "in_transit", "delivered"];
   const currentIdx = stageOrder.indexOf(currentStage);
 
+  const displayOrderNum = orderId ? orderId.slice(0, 8).toUpperCase() : "ORDER";
+  const displayTracking = trackingNumber || (orderId ? `TRK-${orderId.slice(0, 6).toUpperCase()}` : undefined);
+
+  const copyTracking = () => {
+    if (displayTracking) {
+      navigator.clipboard?.writeText(displayTracking);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    }
+  };
+
+  const whatsappInquiryUrl = `https://wa.me/?text=${encodeURIComponent(
+    `As-salamu alaykum Kiran DMS Support,\nI am inquiring about the delivery status of Order #${displayOrderNum}.\nPlease share tracking updates.\nThank you!`,
+  )}`;
+
   return (
-    <div className={`rounded-lg border border-slate-200 bg-white p-4 shadow-sm ${className}`} data-testid="salon-order-timeline">
-      <div className="flex items-center justify-between mb-4">
+    <div className={`rounded-xl border border-slate-200 bg-white p-5 shadow-xs ${className}`} data-testid="salon-order-timeline">
+      {/* Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-slate-100">
         <div className="flex items-center space-x-2">
-          <h3 className="text-sm font-semibold text-slate-800">
-            Order Status Lifecycle {orderId && <span className="font-normal text-slate-500">#{orderId.slice(0, 8)}</span>}
+          <span className="text-base">📦</span>
+          <h3 className="text-sm font-bold text-slate-900">
+            Where Is My Stock? (آرڈر کی صورتحال)
+            {orderId && <span className="font-mono font-normal text-slate-500 ml-1.5">#{displayOrderNum}</span>}
           </h3>
           {currentStage !== "delivered" && (
-            <span className="flex items-center text-[11px] text-blue-600 font-medium">
-              <span className="relative flex h-2 w-2 mr-1">
+            <span className="inline-flex items-center text-[11px] text-blue-700 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-full font-medium">
+              <span className="relative flex h-2 w-2 mr-1.5">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-500" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-blue-600" />
               </span>
               Live Tracking
             </span>
           )}
         </div>
-        <span
-          className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-            currentStage === "in_review"
-              ? "bg-amber-100 text-amber-800"
-              : currentStage === "in_progress"
-                ? "bg-blue-100 text-blue-800"
-                : currentStage === "in_transit"
-                  ? "bg-purple-100 text-purple-800"
-                  : "bg-emerald-100 text-emerald-800"
-          }`}
-        >
-          {DEFAULT_STAGES.find((s) => s.step_key === currentStage)?.label ?? currentStage}
-        </span>
+
+        <div className="flex items-center space-x-2">
+          <a
+            href={whatsappInquiryUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center space-x-1 px-2.5 py-1 text-xs font-semibold rounded bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100 transition-colors"
+          >
+            <span>💬</span>
+            <span>WhatsApp Support</span>
+          </a>
+          <span
+            className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+              currentStage === "in_review"
+                ? "bg-amber-100 text-amber-800"
+                : currentStage === "in_progress"
+                  ? "bg-blue-100 text-blue-800"
+                  : currentStage === "in_transit"
+                    ? "bg-purple-100 text-purple-800"
+                    : "bg-emerald-100 text-emerald-800"
+            }`}
+          >
+            {DEFAULT_STAGES.find((s) => s.step_key === currentStage)?.label ?? currentStage}
+          </span>
+        </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      {/* 4-Stage Progress Visual Grid */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3">
         {DEFAULT_STAGES.map((stage, idx) => {
           const stepData = steps?.find((s) => s.step_key === stage.step_key);
           const isCompleted =
@@ -95,17 +146,18 @@ export function SalonOrderTimeline({ steps, currentStage = "in_review", orderId,
           return (
             <div
               key={stage.step_key}
-              className={`p-3 rounded border text-left transition-all ${
+              className={`p-3 rounded-lg border text-left transition-all ${
                 isCurrent
-                  ? "border-blue-500 bg-blue-50/50 shadow-sm ring-1 ring-blue-500"
+                  ? "border-blue-500 bg-blue-50/60 shadow-xs ring-1 ring-blue-500"
                   : isCompleted
                     ? "border-emerald-200 bg-emerald-50/30"
-                    : "border-slate-100 bg-slate-50 text-slate-400"
+                    : "border-slate-100 bg-slate-50/50 text-slate-400"
               }`}
             >
-              <div className="flex items-center space-x-2 mb-1">
+              <div className="flex items-center justify-between mb-1.5">
+                <span className="text-base">{stage.icon}</span>
                 <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold ${
+                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
                     isCompleted
                       ? "bg-emerald-600 text-white"
                       : isCurrent
@@ -115,48 +167,91 @@ export function SalonOrderTimeline({ steps, currentStage = "in_review", orderId,
                 >
                   {isCompleted ? "✓" : idx + 1}
                 </span>
+              </div>
+
+              <div className="flex flex-col">
                 <BilingualTooltip
                   en={stage.label}
                   ur={stage.label_ur}
                   urRoman={stage.label_roman}
-                  className={`text-xs font-semibold ${
-                    isCurrent ? "text-blue-900" : isCompleted ? "text-emerald-900" : "text-slate-500"
+                  className={`text-xs font-bold ${
+                    isCurrent ? "text-blue-950" : isCompleted ? "text-emerald-950" : "text-slate-500"
                   }`}
                 />
+                <span className="text-[10px] text-slate-500 font-serif mt-0.5">
+                  {stage.label_ur} · <span className="italic">{stage.label_roman}</span>
+                </span>
               </div>
-              <p className="text-[11px] text-slate-600 mt-1 leading-tight">{stage.description}</p>
+
+              <p className="text-[11px] text-slate-600 mt-1.5 leading-tight">{stage.description}</p>
             </div>
           );
         })}
       </div>
 
+      {/* Transit Dispatch Information Card */}
+      {(currentStage === "in_progress" || currentStage === "in_transit") && (
+        <div className="mt-4 p-3.5 rounded-lg bg-slate-50 border border-slate-200 text-xs flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center space-x-4">
+            <div>
+              <span className="text-slate-500 block text-[10px] uppercase font-semibold">Courier / Dispatcher</span>
+              <span className="font-semibold text-slate-900">{courierName}</span>
+            </div>
+            {displayTracking && (
+              <div>
+                <span className="text-slate-500 block text-[10px] uppercase font-semibold">Tracking #</span>
+                <div className="flex items-center space-x-1.5">
+                  <span className="font-mono font-bold text-slate-800">{displayTracking}</span>
+                  <button
+                    type="button"
+                    onClick={copyTracking}
+                    className="text-[10px] text-blue-600 hover:text-blue-800 font-semibold underline"
+                  >
+                    {copied ? "Copied!" : "Copy"}
+                  </button>
+                </div>
+              </div>
+            )}
+            {driverPhone && (
+              <div>
+                <span className="text-slate-500 block text-[10px] uppercase font-semibold">Driver Contact</span>
+                <a href={`tel:${driverPhone}`} className="font-semibold text-blue-600 hover:underline">
+                  {driverPhone}
+                </a>
+              </div>
+            )}
+          </div>
+
+          <div className="text-right">
+            <span className="text-slate-500 block text-[10px] uppercase font-semibold">Estimated Delivery</span>
+            <span className="font-semibold text-slate-900">{estimatedDelivery || "Within 24 to 48 Hours"}</span>
+          </div>
+        </div>
+      )}
+
+      {/* Contextual Status Alerts */}
       {currentStage === "in_review" && (
-        <div className="mt-3 p-2.5 rounded bg-amber-50 border border-amber-200 text-xs text-amber-800 flex items-start space-x-2">
-          <span className="font-bold">Notice:</span>
-          <span>
-            Your order is currently in review. The office has been notified and will verify pricing and delivery schedule shortly.
-          </span>
-        </div>
-      )}
-
-      {currentStage === "in_progress" && (
-        <div className="mt-3 p-2.5 rounded bg-blue-50 border border-blue-200 text-xs text-blue-800 flex items-start space-x-2">
-          <span className="font-bold">Status:</span>
-          <span>We are in the process of sending this product to you.</span>
-        </div>
-      )}
-
-      {currentStage === "in_transit" && (
-        <div className="mt-3 p-2.5 rounded bg-purple-50 border border-purple-200 text-xs text-purple-800 flex items-start space-x-2">
-          <span className="font-bold">In Transit:</span>
-          <span>Your order is on the way with our field representative / courier.</span>
+        <div className="mt-3 p-3 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start space-x-2">
+          <span className="text-sm">⏳</span>
+          <div>
+            <strong className="font-semibold">Order In Review (آرڈر زیرِ جائزہ ہے):</strong>
+            <p className="mt-0.5 text-amber-800">
+              Your replenishment request has been received. The office is verifying current warehouse stock and delivery schedule.
+            </p>
+          </div>
         </div>
       )}
 
       {currentStage === "delivered" && (
-        <div className="mt-3 p-2.5 rounded bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-start space-x-2">
-          <span className="font-bold">Delivered:</span>
-          <span>Your order has been delivered and invoiced by the office. No further action needed on your part.</span>
+        <div className="mt-3 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-start space-x-2">
+          <span className="text-sm">✅</span>
+          <div>
+            <strong className="font-semibold">Delivered & Invoiced (پہنچ گیا اور انوائس تیار ہے):</strong>
+            <p className="mt-0.5 text-emerald-800">
+              Your parcel was delivered. In case of any cracked or leaking bottle, you have 72 hours to file a claim via the
+              Damaged Bottle button.
+            </p>
+          </div>
         </div>
       )}
     </div>

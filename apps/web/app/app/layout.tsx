@@ -3,6 +3,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Loading } from "@/components/page-state";
 import { PageTitle } from "@/components/page-title";
+import { RepRadialHud } from "@/components/rep-radial-hud";
 import { RepSignOut } from "@/components/rep-sign-out";
 import { SurfaceHeader } from "@/components/surface-header";
 import { heldSession, startSync } from "@/lib/outbox";
@@ -76,6 +77,7 @@ export default function RepPages({ children }: { children: React.ReactNode }) {
         <PageTitle />
         <SurfaceHeader />
         {children}
+        <RepRadialHud />
       </>
     );
   if (gate.kind === "checking")
