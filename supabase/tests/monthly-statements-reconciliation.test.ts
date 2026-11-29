@@ -32,7 +32,7 @@ const T_A = id(),
   SKU_2 = id();
 
 let INVOICE_1: { orderId: string; invId: string; docNum: string; delId: string };
-let INVOICE_2: { orderId: string; invId: string; docNum: string; delId: string };
+let _INVOICE_2: { orderId: string; invId: string; docNum: string; delId: string };
 
 const createDeliveredInvoice = async (
   salonId: string,
@@ -42,13 +42,28 @@ const createDeliveredInvoice = async (
 ) => {
   const [rd, ord, delId, invId] = [id(), id(), id(), id()];
 
-  await one(
-    "postgres",
-    `insert into public.rep_day (id, rep_id, day, status, check_out_at, closed_by)
-     values ($1, $2, (app.karachi_today() - $3::integer), 'closed', now(), $2)
-     on conflict do nothing`,
-    [rd, fx.repA.id, issuedDaysAgo],
-  );
+  let repDay = (
+    await run<{ id: string }>(
+      "postgres",
+      "select id from public.rep_day where rep_id = $1 and day = (app.karachi_today() - $2::integer)",
+      [fx.repA.id, issuedDaysAgo],
+      C,
+    )
+  ).rows[0];
+
+  if (!repDay) {
+    repDay = (
+      await run<{ id: string }>(
+        "postgres",
+        `insert into public.rep_day (id, rep_id, day, status, check_out_at, closed_by)
+         values ($1, $2, (app.karachi_today() - $3::integer), 'closed', now(), $2)
+         returning id`,
+        [rd, fx.repA.id, issuedDaysAgo],
+        C,
+      )
+    ).rows[0];
+  }
+  const repDayId = repDay.id;
 
   const subtotalPaisa = lines.reduce((acc, l) => acc + l.qty * l.unitPricePaisa, 0);
 
@@ -56,7 +71,7 @@ const createDeliveredInvoice = async (
     "postgres",
     `insert into public.sales_order (id, client_id, salon_id, rep_id, rep_day_id, plan, delivery_mode, status, subtotal_paisa, total_paisa, confirmed_at)
      values ($1, gen_random_uuid(), $2, $3, $4, $5, 'warehouse', 'delivered', $6, $6, now() - ($7::text || ' days')::interval)`,
-    [ord, salonId, fx.repA.id, rd, plan, subtotalPaisa, issuedDaysAgo],
+    [ord, salonId, fx.repA.id, repDayId, plan, subtotalPaisa, issuedDaysAgo],
   );
 
   await one(
@@ -161,7 +176,7 @@ beforeAll(async () => {
   INVOICE_1 = await createDeliveredInvoice(SALON_1, [{ skuId: SKU_1, qty: 5, unitPricePaisa: 200000 }], "INST2", 15);
 
   // Invoice 2: 4 units of SKU 2 @ Rs 3000 (total Rs 12,000 / 1,200,000 paisa) issued 5 days ago on INST2
-  INVOICE_2 = await createDeliveredInvoice(SALON_2, [{ skuId: SKU_2, qty: 4, unitPricePaisa: 300000 }], "INST2", 5);
+  _INVOICE_2 = await createDeliveredInvoice(SALON_2, [{ skuId: SKU_2, qty: 4, unitPricePaisa: 300000 }], "INST2", 5);
 });
 
 describe("Phase 2: Monthly Statements & Statement Reconciliation (CTL-10, CTL-14)", () => {

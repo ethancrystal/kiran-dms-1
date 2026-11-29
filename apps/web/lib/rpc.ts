@@ -1,4 +1,5 @@
 "use client";
+import type { AppRpcMap, StorefrontRpcMap } from "@kiran/shared";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 export type Role = "owner" | "manager" | "rep";
@@ -17,18 +18,25 @@ export function messageOf(error: unknown, fallback = "The request was refused.")
   return typeof m === "string" && m.trim() ? m : fallback;
 }
 
-/** Calls an app.* function (the only write path, H-08). Returns the data or throws the database's message. */
-export async function rpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+/** Calls an app.* function with type safety from AppRpcMap, or generic fallback. */
+export async function rpc<K extends keyof AppRpcMap>(fn: K, args?: AppRpcMap[K]["args"]): Promise<AppRpcMap[K]["result"]>;
+export async function rpc<T = unknown>(fn: string, args?: Record<string, unknown>): Promise<T>;
+export async function rpc(fn: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const { data, error } = await supabaseBrowser().schema("app").rpc(fn, args);
   if (error) throw new Error(messageOf(error));
-  return data as T;
+  return data;
 }
 
 /** Calls a storefront.* function (B-62: the anonymous catalogue reads live in their own schema). */
-export async function storefrontRpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
+export async function storefrontRpc<K extends keyof StorefrontRpcMap>(
+  fn: K,
+  args?: StorefrontRpcMap[K]["args"],
+): Promise<StorefrontRpcMap[K]["result"]>;
+export async function storefrontRpc<T = unknown>(fn: string, args?: Record<string, unknown>): Promise<T>;
+export async function storefrontRpc(fn: string, args: Record<string, unknown> = {}): Promise<unknown> {
   const { data, error } = await supabaseBrowser().schema("storefront").rpc(fn, args);
   if (error) throw new Error(messageOf(error, "Could not load the shop catalogue."));
-  return data as T;
+  return data;
 }
 
 /** Calls a vault_api.* function (P1-05: the classified compartment, doc 07). Every call is grant-checked and AAL2-checked in the database. */
@@ -48,5 +56,5 @@ export async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown
 export const db = () => supabaseBrowser();
 
 export async function mySession(): Promise<Session | null> {
-  return (await rpc<Session | null>("my_session")) ?? null;
+  return (await rpc("my_session")) ?? null;
 }

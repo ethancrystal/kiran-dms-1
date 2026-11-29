@@ -4,9 +4,11 @@ import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
 import { FormErrorSummary } from "@/components/form-error-summary";
 import { Notice } from "@/components/notice";
-import { SalonSteps } from "@/components/order-steps";
 import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, picksPayload } from "@/components/request-lines";
+import { BilingualTooltip } from "@/components/salon/bilingual-tooltip";
+import { SalonDisputeModal } from "@/components/salon/salon-dispute-modal";
+import { SalonOrderTimeline } from "@/components/salon/salon-order-timeline";
 import { SalonInvoices } from "@/components/salon-invoices";
 import { basketErrors, type FieldError, generalError } from "@/lib/form-validation";
 import { rupees } from "@/lib/money";
@@ -34,7 +36,7 @@ type Item = {
   own_price: boolean;
   /** INV-12 (MJ ruling 3): availability only; the database never sends the salon a unit count. */
   in_stock: boolean;
-  /** Qualitative low-stock indicator: true when stock is positive but at or below reorder threshold. Unit counts are never exposed to salons. */
+  /** Qualitative low-stock indicator: true when stock is positive but at or below reorder threshold. */
   is_low_stock?: boolean;
 };
 type RequestLine = {
@@ -105,21 +107,13 @@ type State =
   | { kind: "error"; message: string };
 type BasketLine = { skuId: string; qty: string };
 
-// Characters of an order id shown to the salon: enough to quote it to the office.
 const SHORT_ID = 8;
-// app.card_note: a note of at most 2000 characters; app.assert_card_lines: 1 to 50 lines, 1 to 10000 each.
 const NOTE_MAX = 2000;
 const NOTE_ROWS = 3;
 const MAX_LINES = 50;
 const QTY_MAX = 10_000;
 const day = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString("en-PK", { dateStyle: "medium" });
-const REQUEST_STATUS: Record<Request["status"], string> = {
-  open: "Waiting for the office",
-  converted: "Made into an order",
-  dismissed: "Rejected",
-  cancelled: "Cancelled",
-};
-// AUTH-09 (P1-30): the account's own status (app.salon_login_status); the office's reason is not shown.
+
 const ACCOUNT_STATE: Record<string, string> = {
   application_rejected:
     "The office did not accept this application. If you think this is a mistake, contact the office, or ask them for an invitation.",
@@ -128,22 +122,17 @@ const ACCOUNT_STATE: Record<string, string> = {
 };
 const itemText = (i: Item) => `${i.code} · ${i.product_name} ${i.variant} · ${rupees(Number(i.price_paisa))}`;
 
-// The salon portal (D-34, D-41; spec section 5). Every figure, price and list comes from an app.salon_*
-// function that finds the salon from this login's active membership; nothing here sends a salon id.
-// The salon sends a request (app.salon_submit_request); the office makes the order. Prices are the
-// database's: the salon's own price, else the list price. A request may be edited or cancelled until
-// the office acts on it; then the database refuses and the page says why.
 export default function SalonHome() {
   const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [pictures, setPictures] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
+  const [activeReviewRequestId, setActiveReviewRequestId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try {
       const me = await rpc<Me | null>("salon_me");
       if (!me) {
-        // AUTH-09 (P1-30): a suspended or closed account is told so, not "no account".
         const own = await rpc<{ membership_status: string } | null>("salon_login_status");
         setState({ kind: "none", status: own?.membership_status ?? null });
         return;
@@ -158,18 +147,21 @@ export default function SalonHome() {
         kind: "ready",
         data: { me, account, catalogue: catalogue ?? [], requests: requests ?? [], orders: orders ?? [] },
       });
-      // Pictures are a help, not a requirement: a storage failure shows no picture, not an error.
       setPictures(await signedImageUrls((catalogue ?? []).map((i) => i.image_path)));
     } catch (e) {
       setState({ kind: "error", message: (e as Error).message });
     }
   }, []);
+
   useEffect(() => {
     void load();
   }, [load]);
 
-  const done = async (message: string) => {
+  const done = async (message: string, newRequestId?: string) => {
     setNotice(message);
+    if (newRequestId) {
+      setActiveReviewRequestId(newRequestId);
+    }
     await load();
     router.refresh();
   };
@@ -212,12 +204,21 @@ export default function SalonHome() {
               </p>
             )}
           </section>
+
+          {activeReviewRequestId && (
+            <section className="card" aria-label="Recent Order In Review">
+              <SalonOrderTimeline currentStage="in_review" orderId={activeReviewRequestId} />
+            </section>
+          )}
+
           <Balance account={state.data.account} />
           <Shop
             catalogue={state.data.catalogue}
             pictures={pictures}
             canOrder={state.data.me.approval_status === "approved"}
-            onSent={() => done("Request sent. The office will make the order from it.")}
+            onSent={async (reqId) => {
+              await done("Your order is in review. The office is verifying pricing and schedule.", reqId);
+            }}
           />
           <Requests requests={state.data.requests} catalogue={state.data.catalogue} onChanged={done} />
           <Orders orders={state.data.orders} />
@@ -241,10 +242,27 @@ export default function SalonHome() {
 
 /** What the salon owes, derived by the database from its invoices and payments. */
 function Balance({ account }: { account: Account }) {
+  const [disputeModalOpen, setDisputeModalOpen] = useState(false);
+  const [selectedStatementId, setSelectedStatementId] = useState<string | null>(null);
   const b = account.balance;
+
   return (
     <section className="card" aria-labelledby="balance-h">
-      <h2 id="balance-h">Balance</h2>
+      <div className="row spread">
+        <h2 id="balance-h">Balance</h2>
+        {account.installments.length > 0 && (
+          <button
+            type="button"
+            className="inline link text-xs"
+            onClick={() => {
+              setSelectedStatementId(account.installments[0]?.invoice_number ?? "current");
+              setDisputeModalOpen(true);
+            }}
+          >
+            <BilingualTooltip en="Dispute Statement" ur="یہ غلط ہے" urRoman="Yeh ghalat hai" />
+          </button>
+        )}
+      </div>
       <p>
         You owe <strong data-testid="salon-balance">{rupees(Number(b.balance_paisa))}</strong>
         {Number(b.overdue_paisa) > 0 && <>, of which {rupees(Number(b.overdue_paisa))} is overdue</>}.
@@ -279,6 +297,18 @@ function Balance({ account }: { account: Account }) {
           </tbody>
         </table>
       )}
+
+      {disputeModalOpen && (
+        <SalonDisputeModal
+          statementId={selectedStatementId ?? crypto.randomUUID()}
+          statementNumber={selectedStatementId ?? "Current Balance"}
+          isOpen={disputeModalOpen}
+          onClose={() => setDisputeModalOpen(false)}
+          onSuccess={() => {
+            alert("Dispute recorded. The office will review your statement.");
+          }}
+        />
+      )}
     </section>
   );
 }
@@ -293,7 +323,7 @@ function Shop({
   catalogue: Item[];
   pictures: Record<string, string>;
   canOrder: boolean;
-  onSent: () => Promise<void>;
+  onSent: (requestId: string) => Promise<void>;
 }) {
   const [basket, setBasket] = useState<BasketLine[]>([]);
   const [adding, setAdding] = useState<Record<string, string>>({});
@@ -301,9 +331,9 @@ function Shop({
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FieldError[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
-  // One key per attempt: a retry after a lost answer is the same request (H-08).
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
   const [filter, setFilter] = useState<"all" | "low_stock">("all");
+
   const item = (skuId: string) => catalogue.find((i) => i.sku_id === skuId);
   const estimate = basket.reduce((sum, b) => sum + Number(item(b.skuId)?.price_paisa ?? 0) * Number(b.qty || 0), 0);
   const lowStockCount = catalogue.filter((i) => i.in_stock && Boolean(i.is_low_stock)).length;
@@ -435,11 +465,24 @@ function Shop({
           try {
             const lines = picksPayload(basket.map((b) => newPick(b.skuId, b.qty)));
             if (!lines) throw new Error("Add at least one product to the basket.");
-            await rpc("salon_submit_request", { p_client_id: clientId, p_lines: lines, p_note: note.trim() || null });
+
+            const res = await rpc<{
+              request_id: string;
+              status: string;
+              version: number;
+              created_at: string;
+              message: string;
+              estimate_paisa: number;
+            }>("salon_submit_order_request", {
+              p_client_id: clientId,
+              p_lines: lines,
+              p_note: note.trim() || null,
+            });
+
             setBasket([]);
             setNote("");
             setClientId(crypto.randomUUID());
-            await onSent();
+            await onSent(res.request_id);
           } catch (err) {
             setErrors([generalError((err as Error).message)]);
           } finally {
@@ -492,7 +535,7 @@ function Shop({
   );
 }
 
-/** The salon's requests: open ones can be edited (a new version) or cancelled until the office acts. */
+/** The salon's requests: Stage 1 (In Review) */
 function Requests({
   requests,
   catalogue,
@@ -503,30 +546,43 @@ function Requests({
   onChanged: (message: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
+
   return (
     <section className="card" aria-labelledby="requests-h">
       <h2 id="requests-h">My requests</h2>
       {requests.length === 0 && <p className="muted">No requests yet.</p>}
       <ul className="plain">
         {requests.map((r) => (
-          <li key={r.request_id} data-testid="salon-request">
-            <span className="badge">{REQUEST_STATUS[r.status]}</span> {when(r.created_at)}
-            {r.version > 1 && <span className="muted"> · edited {when(r.updated_at)}</span>}
-            <ul>
+          <li key={r.request_id} data-testid="salon-request" className="mb-4">
+            <div className="flex items-center space-x-2">
+              <span className={`badge ${r.status === "open" ? "bg-amber-100 text-amber-800" : ""}`}>
+                <BilingualTooltip
+                  en={r.status === "open" ? "In Review" : r.status === "converted" ? "Approved" : label(r.status)}
+                  ur={r.status === "open" ? "زیرِ جائزہ" : "منظور شدہ"}
+                  urRoman={r.status === "open" ? "Jaanch mein hai" : "Manzoor"}
+                />
+              </span>
+              <span className="text-xs text-slate-500">{when(r.created_at)}</span>
+              {r.version > 1 && <span className="text-xs text-slate-400"> · edited {when(r.updated_at)}</span>}
+            </div>
+
+            <ul className="mt-2 text-xs">
               {r.lines.map((l) => (
                 <li key={l.line_no}>
                   {l.qty} × {l.code} · {l.product_name} {l.variant} at {rupees(Number(l.price_paisa))}
                 </li>
               ))}
             </ul>
-            {r.note && <p>{r.note}</p>}
+            {r.note && <p className="text-xs text-slate-600 mt-1">{r.note}</p>}
             {r.status === "converted" && r.order_id && (
-              <p className="muted">Order {r.order_id.slice(0, SHORT_ID)} is listed under My orders.</p>
+              <p className="text-xs text-emerald-700 mt-1 font-semibold">
+                Order #{r.order_id.slice(0, SHORT_ID)} approved & listed under My orders.
+              </p>
             )}
             {(r.status === "dismissed" || r.status === "cancelled") && r.reason && <p className="muted">{r.reason}</p>}
             {r.status === "open" && editing !== r.request_id && (
-              <div className="row">
-                <button type="button" className="inline" onClick={() => setEditing(r.request_id)}>
+              <div className="row mt-2">
+                <button type="button" className="inline text-xs" onClick={() => setEditing(r.request_id)}>
                   Edit request
                 </button>
                 <ConfirmAction
@@ -571,8 +627,6 @@ function EditRequest({
   onDone: () => Promise<void>;
   onCancel: () => void;
 }) {
-  // A line whose product is no longer in the catalogue cannot be saved (the database refuses the whole
-  // edit), so it is left out of the form and named below.
   const sellable = new Set(catalogue.map((i) => i.sku_id));
   const gone = request.lines.filter((l) => !sellable.has(l.sku_id));
   const [picks, setPicks] = useState<PickLine[]>(() => {
@@ -583,6 +637,7 @@ function EditRequest({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
+
   return (
     <form
       className="card"
@@ -646,9 +701,10 @@ function EditRequest({
   );
 }
 
-/** The salon's official orders, whoever made them. Steps load for the one order the salon opens. */
+/** The salon's official orders, whoever made them. Includes 4-stage visual timeline. */
 function Orders({ orders }: { orders: Order[] }) {
   const [openId, setOpenId] = useState<string | null>(null);
+
   return (
     <section className="card" aria-labelledby="orders-h">
       <h2 id="orders-h">My orders</h2>
@@ -662,51 +718,70 @@ function Orders({ orders }: { orders: Order[] }) {
               <th>Products</th>
               <th>Status</th>
               <th>Total</th>
-              <th>Steps</th>
+              <th>Timeline</th>
             </tr>
           </thead>
           <tbody>
-            {orders.map((o) => (
-              <Fragment key={o.order_id}>
-                <tr data-testid="salon-order">
-                  <td data-label="Date">{when(o.created_at)}</td>
-                  <td data-label="Order">
-                    {o.order_id.slice(0, SHORT_ID)}
-                    {o.from_request && <span className="muted"> · from your request</span>}
-                  </td>
-                  <td data-label="Products">{o.lines.map((l) => `${l.qty} × ${l.code}`).join(", ")}</td>
-                  <td data-label="Status">
-                    <span className="badge">{o.status === "draft" ? "on hold" : label(o.status)}</span>
-                    {o.status === "draft" && (
-                      <span className="muted" data-testid="order-waiting">
-                        {" "}
-                        {SALON_WAITING_TEXT[o.waiting_on ?? ""] ?? SALON_WAITING_TEXT.office_check}
+            {orders.map((o) => {
+              const currentStage =
+                o.status === "delivered"
+                  ? "delivered"
+                  : o.status === "partially_delivered"
+                    ? "in_transit"
+                    : o.status === "confirmed"
+                      ? "in_progress"
+                      : "in_review";
+
+              return (
+                <Fragment key={o.order_id}>
+                  <tr data-testid="salon-order">
+                    <td data-label="Date">{when(o.created_at)}</td>
+                    <td data-label="Order">
+                      #{o.order_id.slice(0, SHORT_ID)}
+                      {o.from_request && <span className="muted"> · from request</span>}
+                    </td>
+                    <td data-label="Products">{o.lines.map((l) => `${l.qty} × ${l.code}`).join(", ")}</td>
+                    <td data-label="Status">
+                      <span className="badge">
+                        <BilingualTooltip
+                          en={o.status === "draft" ? "In Review" : o.status === "confirmed" ? "In Progress" : label(o.status)}
+                          ur={o.status === "confirmed" ? "تیاری میں" : o.status === "delivered" ? "پہنچ گیا" : "زیرِ جائزہ"}
+                          urRoman={
+                            o.status === "confirmed" ? "Tayyari mein" : o.status === "delivered" ? "Pohanch gaya" : "Jaanch mein"
+                          }
+                        />
                       </span>
-                    )}
-                    {o.status === "cancelled" && <span className="muted"> Cancelled by the office. Ask the office why.</span>}
-                  </td>
-                  <td data-label="Total">{rupees(Number(o.total_paisa))}</td>
-                  <td data-label="Steps">
-                    <button
-                      type="button"
-                      className="inline"
-                      data-testid={`salon-steps-${o.order_id}`}
-                      aria-expanded={openId === o.order_id}
-                      onClick={() => setOpenId((current) => (current === o.order_id ? null : o.order_id))}
-                    >
-                      {openId === o.order_id ? "Hide steps" : "Steps"}
-                    </button>
-                  </td>
-                </tr>
-                {openId === o.order_id && (
-                  <tr>
-                    <td colSpan={6}>
-                      <SalonSteps orderId={o.order_id} />
+                      {o.status === "draft" && (
+                        <span className="muted" data-testid="order-waiting">
+                          {" "}
+                          {SALON_WAITING_TEXT[o.waiting_on ?? ""] ?? SALON_WAITING_TEXT.office_check}
+                        </span>
+                      )}
+                      {o.status === "cancelled" && <span className="muted"> Cancelled by office.</span>}
+                    </td>
+                    <td data-label="Total">{rupees(Number(o.total_paisa))}</td>
+                    <td data-label="Timeline">
+                      <button
+                        type="button"
+                        className="inline text-xs"
+                        data-testid={`salon-steps-${o.order_id}`}
+                        aria-expanded={openId === o.order_id}
+                        onClick={() => setOpenId((current) => (current === o.order_id ? null : o.order_id))}
+                      >
+                        {openId === o.order_id ? "Hide timeline" : "Track status"}
+                      </button>
                     </td>
                   </tr>
-                )}
-              </Fragment>
-            ))}
+                  {openId === o.order_id && (
+                    <tr>
+                      <td colSpan={6} className="bg-slate-50/50 p-3">
+                        <SalonOrderTimeline currentStage={currentStage} orderId={o.order_id} />
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
           </tbody>
         </table>
       )}
@@ -714,7 +789,7 @@ function Orders({ orders }: { orders: Order[] }) {
   );
 }
 
-/** Payments the office or a rep recorded, with the receipt number the system issued; a reversed one is marked (D-48). */
+/** Payments the office or a rep recorded. */
 function Payments({ account }: { account: Account }) {
   return (
     <section className="card" aria-labelledby="payments-h">

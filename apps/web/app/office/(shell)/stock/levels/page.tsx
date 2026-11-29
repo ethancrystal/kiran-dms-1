@@ -66,9 +66,9 @@ const wholeInRange = (text: string, max: number) => {
 export default function StockLevels() {
   const [skus, setSkus] = useState<Sku[]>([]);
   const [names, setNames] = useState<Map<string, Sku>>(new Map());
-  const [available, setAvailable] = useState<Available[]>([]);
-  const [low, setLow] = useState<Low[]>([]);
-  const [rules, setRules] = useState<Rule[]>([]);
+  const [_available, setAvailable] = useState<Available[]>([]);
+  const [_low, setLow] = useState<Low[]>([]);
+  const [_rules, setRules] = useState<Rule[]>([]);
   const [healthList, setHealthList] = useState<StockHealth[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [counts, setCounts] = useState<StockCount[]>([]);

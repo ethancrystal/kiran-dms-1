@@ -153,7 +153,7 @@ export default function MyRoute() {
     setError(null);
     try {
       const session = await mySession();
-      if (!session || session.role !== "rep") {
+      if (session?.role !== "rep") {
         setDenied("This page is for reps.");
         return;
       }

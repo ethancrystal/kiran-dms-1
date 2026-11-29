@@ -48,7 +48,7 @@ export default function RepLogin() {
         <form className="card" onSubmit={send}>
           <label htmlFor="email">Email</label>
           <input id="email" type="email" inputMode="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button disabled={busy}>{busy ? "Sending…" : "Send code"}</button>
+          <button type="submit" disabled={busy}>{busy ? "Sending…" : "Send code"}</button>
         </form>
       ) : (
         <form className="card" onSubmit={verify}>
@@ -56,7 +56,7 @@ export default function RepLogin() {
           <p className="muted">Check your inbox and spam folder for the 6-digit code. If it does not arrive, send a new one.</p>
           <label htmlFor="code">Code</label>
           <input id="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} />
-          <button disabled={busy}>{busy ? "Checking…" : "Sign in"}</button>
+          <button type="submit" disabled={busy}>{busy ? "Checking…" : "Sign in"}</button>
           {/*
             AUTH-16: a delayed or deleted email is not a dead end. One extra code per 30 seconds;
             shouldCreateUser stays false, so no account can be made from the sign-in page.

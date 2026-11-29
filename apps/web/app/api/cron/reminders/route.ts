@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import pg from "pg";
 import {
@@ -44,7 +45,14 @@ function configuredAdapter(): MailAdapter {
 export async function POST(request: NextRequest) {
   const cronSecret = process.env.CRON_BEARER_TOKEN?.trim();
   const authHeader = request.headers.get("authorization") ?? "";
-  const isCronBearer = Boolean(cronSecret && authHeader === `Bearer ${cronSecret}`);
+  const expectedHeader = cronSecret ? `Bearer ${cronSecret}` : "";
+
+  let isCronBearer = false;
+  if (expectedHeader && authHeader) {
+    const a = Buffer.from(authHeader);
+    const b = Buffer.from(expectedHeader);
+    isCronBearer = a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
 
   const adapter = configuredAdapter();
 
@@ -90,6 +98,11 @@ export async function POST(request: NextRequest) {
     data: { user },
   } = await sb.auth.getUser();
   if (!user) return NextResponse.json({ error: "Authentication required." }, { status: 401 });
+
+  const { data: aalData } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aalData?.currentLevel !== "aal2") {
+    return NextResponse.json({ error: "AAL2 authentication required." }, { status: 403 });
+  }
 
   const { data: sess } = await sb.schema("app").rpc("my_session");
   if ((sess as { role?: string } | null)?.role !== "owner") {

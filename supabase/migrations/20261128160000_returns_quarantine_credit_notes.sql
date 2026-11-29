@@ -900,3 +900,32 @@ begin
     'lines', v_lines
   );
 end $$;
+
+-- ----------------------------------------------------------------- Grant execute privileges ----
+
+revoke all on function
+  control.stock_return_guard(),
+  control.stock_return_line_guard(),
+  app.ensure_quarantine_location(uuid),
+  app.installment_state(uuid),
+  app.office_receivables_ageing(text),
+  app.office_record_return(uuid, uuid, uuid, uuid, text, text, text, jsonb),
+  app.office_inspect_quarantine_return(uuid, text, text),
+  app.office_issue_direct_credit_note(uuid, uuid, uuid, bigint, text),
+  app.office_list_returns(uuid, text, integer),
+  app.office_list_return_lines(uuid),
+  app.office_list_credit_notes(uuid, integer),
+  app.credit_note_document(uuid)
+from public, anon, authenticated, service_role;
+
+grant execute on function
+  app.office_receivables_ageing(text),
+  app.office_record_return(uuid, uuid, uuid, uuid, text, text, text, jsonb),
+  app.office_inspect_quarantine_return(uuid, text, text),
+  app.office_issue_direct_credit_note(uuid, uuid, uuid, bigint, text),
+  app.office_list_returns(uuid, text, integer),
+  app.office_list_return_lines(uuid),
+  app.office_list_credit_notes(uuid, integer),
+  app.credit_note_document(uuid)
+to authenticated;
+

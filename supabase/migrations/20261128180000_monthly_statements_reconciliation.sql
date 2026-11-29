@@ -121,6 +121,10 @@ create trigger no_truncate
   before truncate on public.salon_statement
   for each statement execute function control.forbid_mutation();
 
+drop trigger if exists audit on public.salon_statement;
+create trigger audit after insert or update or delete on public.salon_statement
+  for each row execute function control.audit_row();
+
 create or replace function control.statement_dispute_guard() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -145,6 +149,10 @@ drop trigger if exists no_truncate on public.statement_dispute;
 create trigger no_truncate
   before truncate on public.statement_dispute
   for each statement execute function control.forbid_mutation();
+
+drop trigger if exists audit on public.statement_dispute;
+create trigger audit after insert or update or delete on public.statement_dispute
+  for each row execute function control.audit_row();
 
 -- RLS Policies
 create policy salon_statement_select on public.salon_statement for select to authenticated
@@ -947,6 +955,11 @@ end $$;
 
 -- Function Privileges
 revoke all on function
+  control.salon_statement_guard(),
+  control.statement_dispute_guard(),
+  control.stock_return_guard(),
+  control.stock_return_line_guard(),
+  app.karachi_today(),
   app.office_generate_salon_statements(date, date, uuid),
   app.office_get_salon_statements(uuid, date, boolean),
   app.salon_get_statements(),

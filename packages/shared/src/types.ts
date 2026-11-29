@@ -188,3 +188,293 @@ export type SalonCatalogueItem = {
   in_stock: boolean;
   is_low_stock: boolean;
 };
+
+export type RepScorecardData = {
+  rep_id: string;
+  rep_name: string;
+  period: string;
+  start_date: string;
+  end_date: string;
+  visits_count: number;
+  unique_salons_visited: number;
+  orders_count: number;
+  booked_paisa: number;
+  delivered_orders_count: number;
+  delivered_paisa: number;
+  strike_rate_pct: number;
+  collections_count: number;
+  collected_paisa: number;
+  new_salons_activated: number;
+};
+
+export type CommissionStatementRow = {
+  id: string;
+  statement_no: string;
+  rep_id?: string;
+  rep_name?: string;
+  period_month: string;
+  invoiced_sales_paisa: number;
+  base_commission_paisa: number;
+  new_salons_activated: number;
+  new_salon_bonus_paisa: number;
+  total_earned_paisa: number;
+  commission_paid_paisa: number;
+  net_payable_paisa: number;
+  generated_at: string;
+};
+
+export type OnboardingMilestoneItem = {
+  code: string;
+  title: string;
+  completed: boolean;
+  completed_at: string | null;
+  completed_by: string | null;
+  evidence: string | null;
+};
+
+export type OnboardingProgressData = {
+  rep_id: string;
+  total_milestones: number;
+  completed_milestones: number;
+  progress_pct: number;
+  milestones: OnboardingMilestoneItem[];
+};
+
+export type LiveRepVisitRow = {
+  visit_id: string;
+  rep_id: string;
+  rep_name: string;
+  salon_id: string;
+  salon_name: string;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  arrived_at: string;
+  outcome: string;
+  notes: string | null;
+  has_order: boolean;
+  order_total_paisa: number;
+  has_payment: boolean;
+  payment_amount_paisa: number;
+};
+
+export type FunnelStageItem = {
+  stage: string;
+  label: string;
+  count: number;
+};
+
+export type PipelineFunnelData = {
+  total_salons: number;
+  stages: FunnelStageItem[];
+  conversion_rate_pct: number;
+};
+
+export type AccountantExportType = "sales_register" | "receipts_register" | "aged_receivables" | "inventory_valuation";
+
+export type SalonStatementRow = {
+  id: string;
+  statement_no: string;
+  salon_id?: string;
+  salon_name?: string;
+  period_month: string;
+  opening_balance_paisa: number;
+  invoiced_paisa: number;
+  paid_paisa: number;
+  closing_balance_paisa: number;
+  status: "issued" | "disputed" | "resolved" | "reconciled";
+  dispute_reason?: string | null;
+  resolution_notes?: string | null;
+  generated_at: string;
+};
+
+export type SalonStatementDetail = {
+  statement: SalonStatementRow;
+  invoices: Array<{
+    id: string;
+    number: string;
+    issued_at: string;
+    total_paisa: number;
+    paid_paisa: number;
+  }>;
+  payments: Array<{
+    id: string;
+    receipt_no: string;
+    recorded_at: string;
+    amount_paisa: number;
+    method: string;
+  }>;
+};
+
+export type BankStatementLineRow = {
+  id: string;
+  batch_id: string;
+  bank_name: string;
+  entry_date: string;
+  description: string;
+  reference: string | null;
+  amount_paisa: number;
+  match_status: "unmatched" | "matched" | "ignored";
+  matched_deposit_id: string | null;
+  matched_at: string | null;
+  matched_by: string | null;
+};
+
+export type BankReconciliationSummary = {
+  total_statement_lines: number;
+  matched_lines_count: number;
+  unmatched_lines_count: number;
+  ignored_lines_count: number;
+  total_statement_paisa: number;
+  matched_paisa: number;
+  unmatched_paisa: number;
+  ledger_unmatched_deposits_count: number;
+  ledger_unmatched_paisa: number;
+  reconciliation_variance_paisa: number;
+};
+
+export type OverdueEscalationBoardData = {
+  overdue_salons_count: number;
+  total_overdue_paisa: number;
+  critical_count: number;
+  escalated_count: number;
+  items: Array<{
+    salon_id: string;
+    salon_name: string;
+    area_name: string | null;
+    oldest_overdue_days: number;
+    total_overdue_paisa: number;
+    open_installments_count: number;
+    credit_hold: boolean;
+    rep_name: string | null;
+  }>;
+};
+
+export type CreditSuggestionRow = {
+  salon_id: string;
+  salon_name: string;
+  current_credit_limit_paisa: number;
+  suggested_credit_limit_paisa: number;
+  score: number;
+  reason: string;
+  action: "increase" | "decrease" | "hold" | "suspend";
+};
+
+export type ReturnRecordRow = {
+  id: string;
+  return_no: string;
+  salon_id: string;
+  salon_name: string;
+  warehouse_id: string;
+  warehouse_name: string;
+  reason: string;
+  status: "quarantined" | "inspected" | "restocked" | "scrapped";
+  inspection_notes: string | null;
+  created_at: string;
+  lines_count: number;
+  total_units: number;
+};
+
+export type ReturnLineRow = {
+  id: string;
+  return_id: string;
+  sku_id: string;
+  sku_code: string;
+  product_name: string;
+  variant: string;
+  qty: number;
+  condition: "good" | "damaged" | "expired" | "wrong_item";
+  lot_code: string | null;
+  disposition: "restock" | "scrap" | "pending";
+};
+
+export type CreditNoteRow = {
+  id: string;
+  credit_note_no: string;
+  salon_id: string;
+  salon_name: string;
+  return_id: string | null;
+  amount_paisa: number;
+  reason: string;
+  issued_at: string;
+  issued_by_name: string;
+};
+
+export type SafetyStockHealthRow = {
+  sku_id: string;
+  code: string;
+  product_name: string;
+  variant: string;
+  on_hand: number;
+  safety_stock: number;
+  reorder_point: number;
+  status: "healthy" | "low_stock" | "stock_out" | "overstocked";
+  lead_time_days: number;
+  daily_demand_avg: number;
+};
+
+/** One follow-up row as the write functions return it. due_on and closed_on are Karachi calendar days. */
+export type SalonFollowUpRow = {
+  id: string;
+  client_id: string;
+  salon_id: string;
+  set_by: string;
+  due_on: string;
+  note: string | null;
+  closed_on: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+/** One open follow-up as the two read functions return it (salon_name and area_name are null for an unnamed salon or area). */
+export type FollowUpRow = {
+  id: string;
+  salon_id: string;
+  salon_name: string | null;
+  area_name: string | null;
+  due_on: string;
+  note: string | null;
+  set_by: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SalonOrderStage = "in_review" | "in_progress" | "in_transit" | "delivered" | "cancelled";
+
+export type SalonOrderSubmissionResult = {
+  request_id: string;
+  status: "in_review";
+  version: number;
+  created_at: string;
+  message: string;
+  estimate_paisa: number;
+};
+
+export type TokenApprovalResult = {
+  order_id: string;
+  status: "in_progress";
+  message: string;
+};
+
+export type SalonOrderStep = {
+  step_key: SalonOrderStage;
+  label: string;
+  label_ur: string;
+  label_roman: string;
+  status: "completed" | "current" | "pending" | "failed";
+  timestamp: string | null;
+};
+
+export type NotificationQueueRow = {
+  id: string;
+  event_kind: string;
+  recipient_role: string;
+  recipient_email: string;
+  subject: string;
+  body_text: string;
+  metadata: Record<string, unknown>;
+  sent_at: string | null;
+  retry_count: number;
+  last_error: string | null;
+  created_at: string;
+};
