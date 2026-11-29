@@ -95,14 +95,28 @@ beforeAll(async () => {
 describe("P2-07: Rep Scorecards, Commission Statements, Onboarding & Reports", () => {
   it("TC-01: FLD-02 - Rep Scorecard calculation and authorization", async () => {
     // 1. Rep A check-in day & visit
-    const rdId = id();
-    await one(
-      "postgres",
-      `insert into public.rep_day (id, rep_id, day, status, check_out_at, closed_by)
-       values ($1, $2, (now() at time zone 'Asia/Karachi')::date, 'closed', now(), $2)
-       on conflict do nothing`,
-      [rdId, fx.repA.id],
-    );
+    let repDay = (
+      await run<{ id: string }>(
+        "postgres",
+        "select id from public.rep_day where rep_id = $1 and day = app.karachi_today()",
+        [fx.repA.id],
+        C,
+      )
+    ).rows[0];
+
+    if (!repDay) {
+      repDay = (
+        await run<{ id: string }>(
+          "postgres",
+          `insert into public.rep_day (id, rep_id, day, status, check_out_at, closed_by)
+           values ($1, $2, app.karachi_today(), 'closed', now(), $2)
+           returning id`,
+          [id(), fx.repA.id],
+          C,
+        )
+      ).rows[0];
+    }
+    const rdId = repDay.id;
 
     const visitId = id();
     await one(
@@ -165,7 +179,7 @@ describe("P2-07: Rep Scorecards, Commission Statements, Onboarding & Reports", (
   });
 
   it("TC-02: FLD-03 - Generate Commission Statements with CMS-YY-NNNNNN", async () => {
-    const curMonth = new Date().toISOString().slice(0, 7) + "-01";
+    const curMonth = `${new Date().toISOString().slice(0, 7)}-01`;
     const genRes = await one(OWNER, "select app.office_generate_commission_statements($1::date, 500000) as res", [curMonth]);
     expect(genRes.res.period_month).toBe(curMonth);
 

@@ -11,7 +11,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { approveSalon, fx, MANAGER, OWNER, REP_A, run, sqlstate, type Who } from "./helpers/db";
+import { approveSalon, fx, MANAGER, OWNER, REP_A, run, type Who } from "./helpers/db";
 
 const C = { commit: true };
 const id = () => randomUUID();

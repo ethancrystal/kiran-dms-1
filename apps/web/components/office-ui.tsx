@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import type { HTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TableHTMLAttributes } from "react";
+import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TableHTMLAttributes } from "react";
 import { Loading } from "@/components/page-state";
 
 /**

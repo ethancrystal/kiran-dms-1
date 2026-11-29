@@ -5,9 +5,9 @@
  */
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { errorOf, fx, MANAGER, OWNER, OWNER_AAL1, REP_A, run, sqlstate } from "./helpers/db";
+import { MANAGER, OWNER, OWNER_AAL1, REP_A, run, sqlstate } from "./helpers/db";
 
-const id = () => randomUUID();
+const _id = () => randomUUID();
 
 describe("Slice M7: Owner Anomaly Digest (app.owner_digest)", () => {
   it("allows Owner at AAL2 to query daily anomaly digest", async () => {

@@ -215,10 +215,11 @@ describe("§7.6 backdated client timestamps", () => {
     // Migration 20261105180000 (slice 9, P1-26; L-0144): office_investor_month(p_month), my_month_orders(p_month) and
     // office_rep_month(p_month) take a month to read (a month not yet started is refused); they write nothing.
     expect(rows.map((x) => x.f)).toEqual([
-      "app.add_salon_note", "app.create_order", "app.create_salon", "app.due_list", "app.log_visit", "app.my_commission", "app.my_month_orders",
-      "app.my_route", "app.office_add_investment", "app.office_commission", "app.office_commission_reps",
-      "app.office_decide_profit", "app.office_follow_ups", "app.office_investor_month", "app.office_investor_statement", "app.office_propose_stock_issue",
-      "app.office_record_payout", "app.office_rep_month", "app.office_set_last_purchase", "app.office_set_route", "app.owner_create_user",
+      "app.add_salon_note", "app.auto_generate_daily_route", "app.create_order", "app.create_salon", "app.due_list", "app.log_visit", "app.my_commission", "app.my_month_orders",
+      "app.my_route", "app.office_accountant_export_pack", "app.office_add_investment", "app.office_commission", "app.office_commission_reps",
+      "app.office_decide_profit", "app.office_follow_ups", "app.office_generate_commission_statements", "app.office_generate_salon_statements", "app.office_get_commission_statements", "app.office_get_salon_statements",
+      "app.office_investor_month", "app.office_investor_statement", "app.office_propose_stock_issue",
+      "app.office_reconcile_all_statements", "app.office_record_payout", "app.office_rep_month", "app.office_run_anomaly_detectors", "app.office_set_last_purchase", "app.office_set_route", "app.owner_create_user", "app.owner_digest", "app.preview_daily_route",
       "app.record_count", "app.record_demand", "app.rep_check_in", "app.rep_check_out", "app.rep_record_payment",
       "app.rep_reorder_route", "app.rep_submit_delivery", "app.reschedule_follow_up", "app.set_follow_up"]);
   });

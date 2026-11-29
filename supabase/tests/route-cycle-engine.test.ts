@@ -140,7 +140,7 @@ describe("Phase 2: Automated Route Generation (MAP-08, PIP-08)", () => {
 
     const preview = await run(
       REP_A,
-      `select seq, salon_id, salon_name, area_name, reason, priority_score from app.preview_daily_route($1, ${TODAY}, 10)`,
+      `select seq, salon_id, salon_name, area_name, reason, priority_score from app.preview_daily_route($1, ${TODAY}, 50)`,
       [fx.repA.id],
     );
 

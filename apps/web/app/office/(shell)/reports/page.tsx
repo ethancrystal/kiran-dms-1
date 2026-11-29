@@ -279,7 +279,7 @@ export default function ReportsAndAccountantPackPage() {
                   <tbody className="divide-y divide-slate-100 bg-white">
                     {exportData.records.map((row, rIdx) => {
                       const rowKey = String(
-                        row["Invoice Number"] || row["Receipt Number"] || row["SKU"] || row["Salon Name"] || rIdx,
+                        row["Invoice Number"] || row["Receipt Number"] || row.SKU || row["Salon Name"] || rIdx,
                       );
                       return (
                         <tr key={rowKey} className="hover:bg-slate-50/80">

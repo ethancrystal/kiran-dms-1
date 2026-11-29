@@ -23,6 +23,7 @@ export default defineConfig({
     globalSetup: ["./setup/global-setup.ts"],
     // One shared throwaway database; tests isolate themselves with rolled-back transactions.
     fileParallelism: false,
+    isolate: false,
     sequence: { sequencer: ByName },
     testTimeout: 30_000,
     hookTimeout: 180_000,
