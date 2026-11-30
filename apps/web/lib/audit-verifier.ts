@@ -19,17 +19,15 @@ export type ChainValidationSummary = {
  */
 export async function sha256Hex(data: string | Uint8Array): Promise<string> {
   const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
-  if (typeof window !== "undefined" && window.crypto?.subtle) {
-    // Slice ArrayBuffer safely to satisfy BufferSource type
+  const subtle = globalThis.crypto?.subtle;
+  if (subtle) {
     const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
-    const hashBuffer = await window.crypto.subtle.digest("SHA-256", buffer);
+    const hashBuffer = await subtle.digest("SHA-256", buffer);
     return Array.from(new Uint8Array(hashBuffer))
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");
   }
-  // Node.js fallback for unit tests
-  const nodeCrypto = await import("node:crypto");
-  return nodeCrypto.createHash("sha256").update(bytes).digest("hex");
+  throw new Error("Web Crypto API (subtle) is unavailable in this environment");
 }
 
 /**
