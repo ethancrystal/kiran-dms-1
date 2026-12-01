@@ -2,7 +2,7 @@
 # Every cell is filled from docs/coverage/population-source.md (120 in-scope rows, 16 domains).
 # Status is normalized to exactly one ACTIVITY.md section 7 word; the full source status cell is kept at the head of notes.
 # Route names from the population source are mapped to repo-root page paths on disk; the plan's /app/rep-day is apps/web/app/app/day/page.tsx on disk.
-# Seventeen pages exist on disk without a population-source name and are attributed in notes: apps/web/app/page.tsx and apps/web/app/app/account/page.tsx (SEC-03), apps/web/app/app/orders/page.tsx (ORD-04), apps/web/app/salon/login/page.tsx (SEC-13), plus 13 shell/utility routes (credit-rules, salons/groups, returns, demand, disputes, statements, escalations, verify/receipt, reconciliation, credit-notes, digest, scorecards, reports).
+# Nineteen pages exist on disk without a population-source name and are attributed in notes: apps/web/app/page.tsx and apps/web/app/app/account/page.tsx (SEC-03), apps/web/app/app/orders/page.tsx (ORD-04), apps/web/app/salon/login/page.tsx (SEC-13), plus 13 shell/utility routes (credit-rules, salons/groups, returns, demand, disputes, statements, escalations, verify/receipt, reconciliation, credit-notes, digest, scorecards, reports), plus forgot-password and change-password (SEC-02).
 version: 1
 generated: 2026-11-22
 sources: docs/coverage/population-source.md (row universe and cells); docs/03-requirements.md (requirement text); docs/16-project-completion-goal.md (roles); docs/ACTIVITY.md sections 7, 12, 14 (status words, board rows, blockers)
@@ -27,12 +27,12 @@ rows:
     refs: 03; 06 §7; 16; audit:snw
     backend: app.is_aal2, assert_actor_ready (20261024223304); Supabase Auth MFA
     database: user_profile read; auth schema
-    frontend: apps/web/app/office/login/page.tsx; apps/web/app/office/mfa/page.tsx; apps/web/proxy.ts
+    frontend: apps/web/app/office/login/page.tsx; apps/web/app/office/mfa/page.tsx; apps/web/proxy.ts; apps/web/app/forgot-password/page.tsx; apps/web/app/change-password/page.tsx
     roles: O, Mg
     calculations: n/a
-    evidence: supabase/tests/foundation.test.ts | owner at AAL1 cannot create users; supabase/tests/function-gates.test.ts | TOTP enforced for office
+    evidence: supabase/tests/foundation.test.ts | owner at AAL1 cannot create users; supabase/tests/function-gates.test.ts | TOTP enforced for office; apps/web/e2e/password-flow.spec.ts | password reset and change password flow
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P0-05 IN PROGRESS; DB gate VERIFIED under P1-01, L-0116). e2e uses forged JWT claims, no real GoTrue enrol (audit:snw §3.12); hosted TOTP settings are MJ steps (B-53c)
+    notes: Status cell: IN PROGRESS (P0-05 IN PROGRESS; DB gate VERIFIED under P1-01, L-0116). e2e uses forged JWT claims, no real GoTrue enrol (audit:snw §3.12); hosted TOTP settings are MJ steps (B-53c). Matrix attribution: apps/web/app/forgot-password/page.tsx and apps/web/app/change-password/page.tsx are on-disk pages attributed to office password reset and change password flows
   - id: SEC-03
     domain: Auth and devices
     requirement: Rep login by email one-time code; device binding; new device needs office approval

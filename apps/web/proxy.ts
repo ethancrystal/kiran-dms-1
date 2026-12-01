@@ -11,6 +11,8 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, supabaseConfigured } from "@/lib/env";
  *              checked by the database (app.salon_me), not here. /salon/login and /salon/signup are
  *              open to a signed-out visitor (sign-up: MJ 2026-11-09).
  *   /invite/*  only refreshes the session: the page itself signs the invitee in (D-39).
+ *   Auth recovery routes (/forgot-password, /auth/callback, /change-password) are ungated
+ *   by office MFA so users in recovery sessions can update their password.
  * This is convenience only. The control is RLS and the app.* functions (doc 06 §2).
  */
 export async function proxy(req: NextRequest) {
@@ -30,6 +32,11 @@ export async function proxy(req: NextRequest) {
 
   const { data: { user } } = await sb.auth.getUser();
   const path = req.nextUrl.pathname;
+
+  // Recovery routes must never be blocked or redirected to office MFA before password update
+  if (path === "/forgot-password" || path.startsWith("/auth/") || path === "/change-password") {
+    return res;
+  }
   const redirect = (to: string) => {
     const url = req.nextUrl.clone();
     url.pathname = to;

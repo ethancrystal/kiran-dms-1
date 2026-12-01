@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { Loading } from "@/components/page-state";
 import { PageTitle } from "@/components/page-title";
+import { RepBottomNav } from "@/components/rep-bottom-nav";
 import { RepRadialHud } from "@/components/rep-radial-hud";
 import { RepSignOut } from "@/components/rep-sign-out";
 import { SurfaceHeader } from "@/components/surface-header";
@@ -44,11 +45,6 @@ export default function RepPages({ children }: { children: React.ReactNode }) {
   const open = UNGATED.has(path);
   const [gate, setGate] = useState<Gate>({ kind: "checking" });
 
-  // P1-09: the queue moves while the app is open — on reconnect, when the tab comes back to the
-  // front, and every 30 s — not only when a rep opens /app/outbox. One mount per tab; overlapping
-  // drains in other tabs are serialised by the lock inside sync(), so an item is never sent twice.
-  useEffect(() => startSync(), []);
-
   useEffect(() => {
     if (open) return;
     let live = true;
@@ -72,42 +68,53 @@ export default function RepPages({ children }: { children: React.ReactNode }) {
     };
   }, [open, path]);
 
+  useEffect(() => {
+    if (path === "/app/login") return;
+    if (!open && gate.kind !== "ok") return;
+    return startSync();
+  }, [path, open, gate.kind]);
+
   if (open || gate.kind === "ok")
     return (
-      <>
+      <div className={path === "/app/login" ? "rep-auth-surface" : "rep-surface"}>
         <PageTitle />
         <SurfaceHeader />
-        <OfflineIndicator />
+        {path !== "/app/login" && <OfflineIndicator />}
         {children}
-        <RepRadialHud />
-      </>
+        {path !== "/app/login" && <RepBottomNav />}
+        {path !== "/app/login" && <RepRadialHud />}
+      </div>
     );
   if (gate.kind === "checking")
     return (
-      <main>
-        <PageTitle />
-        <Loading />
-      </main>
+      <div className="rep-surface">
+        <main>
+          <PageTitle />
+          <Loading />
+        </main>
+      </div>
     );
   return (
-    <main>
-      <PageTitle />
-      <p>
-        <a href="/app">← Today</a>
-      </p>
-      <p className="error" role="alert" data-testid="rep-gate">
-        {gate.message}
-      </p>
-      {gate.kind === "stop" && gate.salon && (
+    <div className="rep-surface">
+      <main>
+        <PageTitle />
         <p>
-          <a className="btn" href="/salon">
-            Open the salon portal
-          </a>
+          <a href="/app">← Today</a>
         </p>
-      )}
-      <p>
-        <RepSignOut />
-      </p>
-    </main>
+        <p className="error" role="alert" data-testid="rep-gate">
+          {gate.message}
+        </p>
+        {gate.kind === "stop" && gate.salon && (
+          <p>
+            <a className="btn" href="/salon">
+              Open the salon portal
+            </a>
+          </p>
+        )}
+        <p>
+          <RepSignOut />
+        </p>
+      </main>
+    </div>
   );
 }

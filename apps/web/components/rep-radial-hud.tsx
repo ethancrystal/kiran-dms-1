@@ -89,7 +89,7 @@ export function RepRadialHud() {
   };
 
   return (
-    <aside className="fixed bottom-5 right-5 z-40 select-none print:hidden" aria-label="Motorbike Quick Action Wheel">
+    <aside className="fixed bottom-20 right-4 z-40 select-none print:hidden" aria-label="Motorbike Quick Action Wheel">
       {/* Backdrop overlay when open */}
       {isOpen && (
         <button
