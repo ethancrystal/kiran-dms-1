@@ -32,11 +32,15 @@ export default defineConfig({
   webServer: {
     command: `pnpm build && pnpm start --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/app/login`,
-    timeout: 240_000,
+    timeout: 360_000,
     reuseExistingServer: !process.env.CI,
     env: {
-      NEXT_PUBLIC_SUPABASE_URL: `https://${PLACEHOLDER}.supabase.co`,
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: PLACEHOLDER,
+      NEXT_PUBLIC_SUPABASE_URL:
+        process.env.NEXT_PUBLIC_SUPABASE_URL ??
+        (process.argv.some((a) => a.includes("lifecycle") || a.includes("owner-manager") || a.includes("sales-rep"))
+          ? "http://127.0.0.1:54321"
+          : `https://${PLACEHOLDER}.supabase.co`),
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? PLACEHOLDER,
     },
   },
 });

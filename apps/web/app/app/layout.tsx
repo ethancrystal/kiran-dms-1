@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { OfflineIndicator } from "@/components/OfflineIndicator";
 import { Loading } from "@/components/page-state";
 import { PageTitle } from "@/components/page-title";
 import { RepRadialHud } from "@/components/rep-radial-hud";
@@ -76,6 +77,7 @@ export default function RepPages({ children }: { children: React.ReactNode }) {
       <>
         <PageTitle />
         <SurfaceHeader />
+        <OfflineIndicator />
         {children}
         <RepRadialHud />
       </>

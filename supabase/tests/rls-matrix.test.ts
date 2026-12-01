@@ -1163,6 +1163,237 @@ const MATRIX: Row[] = [
     writeCol: "action",
     select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
   },
+  // --------------------------------------------------------- 20 new tables ----
+  // control.order_action_token
+  {
+    table: "control.order_action_token",
+    writeCol: "token_hash",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  // control.notification_queue
+  {
+    table: "control.notification_queue",
+    writeCol: "subject",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  // control.audit_epoch_seal
+  {
+    table: "control.audit_epoch_seal",
+    writeCol: "seal_hash",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  // public.stock_return
+  {
+    table: "public.stock_return",
+    writeCol: "notes",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  // public.stock_return_line
+  {
+    table: "public.stock_return_line",
+    writeCol: "qty",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  // public.credit_note
+  {
+    table: "public.credit_note",
+    writeCol: "reason",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  // public.credit_note_allocation
+  {
+    table: "public.credit_note_allocation",
+    writeCol: "amount_paisa",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  // public.product_dispute
+  {
+    table: "public.product_dispute",
+    writeCol: "reason",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  // public.product_dispute_line
+  {
+    table: "public.product_dispute_line",
+    writeCol: "reason",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  // public.rep_visit_followup
+  {
+    table: "public.rep_visit_followup",
+    writeCol: "status",
+    select: Object.fromEntries(Object.keys(P).map((k) => [k, "denied"])),
+  },
+  // public.area_route_day
+  {
+    table: "public.area_route_day",
+    writeCol: "weekday",
+    select: {
+      anon: "denied",
+      repA: "true",
+      repAWrongDevice: "false",
+      repB: "true",
+      manager: "true",
+      managerAal1: "true",
+      owner: "true",
+      ownerAal1: "true",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  // public.bank_statement_import
+  {
+    table: "public.bank_statement_import",
+    writeCol: "filename",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  // public.bank_statement_line
+  {
+    table: "public.bank_statement_line",
+    writeCol: "description",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  // public.salon_statement
+  {
+    table: "public.salon_statement",
+    writeCol: "closing_balance_paisa",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "denied",
+    },
+  },
+  // public.statement_dispute
+  {
+    table: "public.statement_dispute",
+    writeCol: "dispute_reason",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "denied",
+    },
+  },
+  // public.rep_commission_statement
+  {
+    table: "public.rep_commission_statement",
+    writeCol: "statement_no",
+    select: {
+      anon: "denied",
+      repA: `rep_id = ${me("repA")}`,
+      repAWrongDevice: "false",
+      repB: `rep_id = ${me("repB")}`,
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  // public.rep_onboarding_milestone
+  {
+    table: "public.rep_onboarding_milestone",
+    writeCol: "completed_at",
+    select: {
+      anon: "denied",
+      repA: `rep_id = ${me("repA")}`,
+      repAWrongDevice: "false",
+      repB: `rep_id = ${me("repB")}`,
+      manager: "true",
+      managerAal1: "false",
+      owner: "true",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  // public.dispatch_manifest
+  {
+    table: "public.dispatch_manifest",
+    writeCol: "manifest_number",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "false",
+      managerAal1: "false",
+      owner: "false",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  // public.dispatch_manifest_order
+  {
+    table: "public.dispatch_manifest_order",
+    writeCol: "status",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "false",
+      managerAal1: "false",
+      owner: "false",
+      ownerAal1: "false",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
+  // public.salon_group
+  {
+    table: "public.salon_group",
+    writeCol: "name",
+    select: {
+      anon: "denied",
+      repA: "false",
+      repAWrongDevice: "false",
+      repB: "false",
+      manager: "true",
+      managerAal1: "true",
+      owner: "true",
+      ownerAal1: "true",
+      suspended: "false",
+      service_role: "true",
+    },
+  },
 ];
 
 // The rows of a table that match a predicate, as a sorted list of whole-row text: row identity,

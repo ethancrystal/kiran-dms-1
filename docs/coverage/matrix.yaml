@@ -2,7 +2,7 @@
 # Every cell is filled from docs/coverage/population-source.md (120 in-scope rows, 16 domains).
 # Status is normalized to exactly one ACTIVITY.md section 7 word; the full source status cell is kept at the head of notes.
 # Route names from the population source are mapped to repo-root page paths on disk; the plan's /app/rep-day is apps/web/app/app/day/page.tsx on disk.
-# Four pages exist on disk without a population-source name and are attributed in notes: apps/web/app/page.tsx and apps/web/app/app/account/page.tsx (SEC-03), apps/web/app/app/orders/page.tsx (ORD-04), apps/web/app/salon/login/page.tsx (SEC-13).
+# Seventeen pages exist on disk without a population-source name and are attributed in notes: apps/web/app/page.tsx and apps/web/app/app/account/page.tsx (SEC-03), apps/web/app/app/orders/page.tsx (ORD-04), apps/web/app/salon/login/page.tsx (SEC-13), plus 13 shell/utility routes (credit-rules, salons/groups, returns, demand, disputes, statements, escalations, verify/receipt, reconciliation, credit-notes, digest, scorecards, reports).
 version: 1
 generated: 2026-11-22
 sources: docs/coverage/population-source.md (row universe and cells); docs/03-requirements.md (requirement text); docs/16-project-completion-goal.md (roles); docs/ACTIVITY.md sections 7, 12, 14 (status words, board rows, blockers)
@@ -63,12 +63,12 @@ rows:
     refs: 03; 09; 10; audit:mcv
     backend: app.owner_set_config (20261024223304); office_upsert_product_group (20261028050000); office_upsert_territory/_area (20261028060000); config_number
     database: app_config, product_group, territory, area
-    frontend: apps/web/app/office/(shell)/settings/page.tsx; apps/web/app/office/(shell)/territories/page.tsx; apps/web/app/office/(shell)/products/page.tsx
+    frontend: apps/web/app/office/(shell)/settings/page.tsx; apps/web/app/office/(shell)/territories/page.tsx; apps/web/app/office/(shell)/products/page.tsx; apps/web/app/office/(shell)/credit-rules/page.tsx
     roles: O; product groups manager per D-62
     calculations: n/a
-    evidence: supabase/tests/foundation.test.ts | config defaults; owner-only config; supabase/tests/inventory.test.ts | manager structures catalogue
+    evidence: supabase/tests/foundation.test.ts | config defaults; owner-only config; supabase/tests/inventory.test.ts | manager structures catalogue; supabase/tests/bank-reconciliation-credit-rules.test.ts | credit rules
     status: IN PROGRESS
-    notes: Status cell: VERIFIED for definitions (P0-08, L-0030); screens IN PROGRESS (P1-30). Seeded keys read by no function, [default-unconfirmed] (audit:mcv gap 6); D-62 groups manager-editable but page owner-only (B-41)
+    notes: Status cell: VERIFIED for definitions (P0-08, L-0030); screens IN PROGRESS (P1-30). Seeded keys read by no function, [default-unconfirmed] (audit:mcv gap 6); D-62 groups manager-editable but page owner-only (B-41). Matrix attribution: apps/web/app/office/(shell)/credit-rules/page.tsx is an on-disk page attributed to credit rules configuration
   - id: ADM-02
     domain: Admin, config and approvals
     requirement: Company profile for documents (name, logo, address, phone)
@@ -147,12 +147,12 @@ rows:
     refs: 03; 09; 13; audit:smr
     backend: owner_set_credit, office_raise_limit, office_set_blocked, salon_credit_status, salon_exposure (20261028090000; exposure redefined 20261105230000 H4)
     database: salon_credit, credit_event, installment, payment
-    frontend: apps/web/app/app/salons/[id]/page.tsx; apps/web/app/office/(shell)/salons/[id]/page.tsx; apps/web/components/salon-credit.tsx
+    frontend: apps/web/app/app/salons/[id]/page.tsx; apps/web/app/office/(shell)/salons/[id]/page.tsx; apps/web/components/salon-credit.tsx; apps/web/app/office/(shell)/salons/groups/page.tsx
     roles: O sets plan/limit; M raises within cap; O/Mg block (cap)
     calculations: app.salon_exposure = owed on installment invoices + undelivered value of open installment orders (H4); salon_credit_status renders terms
-    evidence: supabase/tests/orders.test.ts | only the owner sets plan and limit, with a reason — each change is a credit event; supabase/tests/audit-fixes.test.ts | H4 exposure falls as salon pays
+    evidence: supabase/tests/orders.test.ts | only the owner sets plan and limit, with a reason — each change is a credit event; supabase/tests/audit-fixes.test.ts | H4 exposure falls as salon pays; supabase/tests/salon-group-franchise-credit.test.ts | salon group franchise credit
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-02 credit profile built in P1-06 part a, L-0165; P1-30). Overdue part now derivable via app.salon_balance (20261103154528); the exposure figure on screen is asserted by no test (verification-infra §5)
+    notes: Status cell: IN PROGRESS (P1-02 credit profile built in P1-06 part a, L-0165; P1-30). Overdue part now derivable via app.salon_balance (20261103154528); the exposure figure on screen is asserted by no test (verification-infra §5). Matrix attribution: apps/web/app/office/(shell)/salons/groups/page.tsx is an on-disk page attributed to franchise group credit limits
   - id: SAL-05
     domain: Territories and salons
     requirement: One salon timeline (visits, orders, deliveries, payments, messages, notes, stages); office sees who did what from control.audit_event (D-39)
@@ -399,12 +399,12 @@ rows:
     refs: 03; 10; H-06; audit:soa
     backend: office_post_adjustment, owner_adjust_stock (D-45, 20261105230000), office_receive_stock (20261121010000), rep_confirm_stock_issue; sale via finalise_delivery
     database: stock_movement (append-only), stock_location, stock_issue, pending_stock_resolution
-    frontend: apps/web/app/office/(shell)/stock/page.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx; apps/web/app/office/(shell)/deliveries/page.tsx; apps/web/app/app/stock/page.tsx
+    frontend: apps/web/app/office/(shell)/stock/page.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx; apps/web/app/office/(shell)/deliveries/page.tsx; apps/web/app/app/stock/page.tsx; apps/web/app/office/(shell)/returns/page.tsx
     roles: O/Mg post; R confirm issue
     calculations: app.on_hand sums movements (no running balance)
-    evidence: supabase/tests/inventory.test.ts | no movement may leave a location below zero — movements, counts and demand append-only; supabase/tests/stock-receipt-restock.test.ts | receipt single-use and audit chain
+    evidence: supabase/tests/inventory.test.ts | no movement may leave a location below zero — movements, counts and demand append-only; supabase/tests/stock-receipt-restock.test.ts | receipt single-use and audit chain; supabase/tests/returns-quarantine-credit-notes.test.ts | returns and quarantine stock
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-04 DONE self-reported; P1-25/P1-29/P1-30). Write-off movement path missing (B-39 roles decided; consumer open); office_receive_stock has no UI (C1); return_in is Phase 2
+    notes: Status cell: IN PROGRESS (P1-04 DONE self-reported; P1-25/P1-29/P1-30). Write-off movement path missing (B-39 roles decided; consumer open); office_receive_stock has no UI (C1); return_in is Phase 2. Matrix attribution: apps/web/app/office/(shell)/returns/page.tsx is an on-disk page attributed to stock returns and quarantine
   - id: INV-04
     domain: Inventory and stock
     requirement: Live stock by location and SKU; rep sees own bag and warehouse availability (quantities only)
@@ -519,12 +519,12 @@ rows:
     refs: 03; 10; audit:smr
     backend: none found (office RLS read only; reorder_rule manual)
     database: demand_signal, reorder_rule
-    frontend: none
+    frontend: apps/web/app/office/(shell)/demand/page.tsx
     roles: O/Mg
     calculations: none found
-    evidence: none
+    evidence: supabase/tests/lost-demand-shortfall.test.ts | lost demand shortfall intelligence
     status: NOT STARTED
-    notes: Status cell: NOT STARTED (P1-17 report part; P2 rest). Inventory-07 restock estimate (P2-05) exists backend-side with tests (20261121010000) but is Phase 2. Evidence cell: none found
+    notes: Status cell: NOT STARTED (P1-17 report part; P2 rest). Inventory-07 restock estimate (P2-05) exists backend-side with tests (20261121010000) but is Phase 2. Evidence cell: none found. Matrix attribution: apps/web/app/office/(shell)/demand/page.tsx is an on-disk page attributed to lost-demand reporting
   - id: ORD-01
     domain: Orders and deliveries
     requirement: Office creates an official order (lines, salon price else list, discounts with approval, plan, delivery mode, optional delivering rep per A-16)
@@ -567,12 +567,12 @@ rows:
     refs: 03; 09; 16; D-32; D-49; audit:soa
     backend: rep_submit_delivery, office_approve_delivery → finalise_delivery, office_reject_delivery, office_resolve_pending, office_deliver, office_attach_signature (20261105130100; 20261105220000; 20261105230000)
     database: delivery_submission, delivery_submission_decision, pending_stock_resolution, delivery, delivery_line, invoice, stock_movement, delivery_signature
-    frontend: apps/web/app/app/orders/[id]/deliver/page.tsx; apps/web/app/app/orders/page.tsx; apps/web/app/app/deliveries/page.tsx; apps/web/app/office/(shell)/deliveries/page.tsx; apps/web/app/office/(shell)/orders/[id]/page.tsx
+    frontend: apps/web/app/app/orders/[id]/deliver/page.tsx; apps/web/app/app/orders/page.tsx; apps/web/app/app/deliveries/page.tsx; apps/web/app/office/(shell)/deliveries/page.tsx; apps/web/app/office/(shell)/orders/[id]/page.tsx; apps/web/app/office/(shell)/disputes/page.tsx
     roles: R submit; O/Mg approve; O settle pending
     calculations: invoice number via next_doc_number; commission rate stamped in finalise_delivery
-    evidence: supabase/tests/delivery-approval.test.ts | pending goods, approval writes once, rejection settlement; supabase/tests/deliveries.test.ts | deliveries
+    evidence: supabase/tests/delivery-approval.test.ts | pending goods, approval writes once, rejection settlement; supabase/tests/deliveries.test.ts | deliveries; supabase/tests/product-dispute-and-rep-followup.test.ts | product dispute lifecycle
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-21 merged PR 59; P1-31 merged PR 68). B-31(d) one invoice per delivery open; B-46(e) unsigned-delivery exception open; A-18 still an open assumption though a page exists. Matrix attribution: apps/web/app/app/orders/page.tsx (rep orders list reading app.my_territory_orders, capped 50) is an on-disk page not named in the population source; it feeds the delivery flow cited here
+    notes: Status cell: IN PROGRESS (P1-21 merged PR 59; P1-31 merged PR 68). B-31(d) one invoice per delivery open; B-46(e) unsigned-delivery exception open; A-18 still an open assumption though a page exists. Matrix attribution: apps/web/app/app/orders/page.tsx (rep orders list reading app.my_territory_orders, capped 50) and apps/web/app/office/(shell)/disputes/page.tsx (post-delivery product disputes) are on-disk pages not named in the population source; they feed the delivery and post-delivery dispute flow cited here
   - id: ORD-05
     domain: Orders and deliveries
     requirement: Invoice/receipt document (branding, lines, totals, schedule, numbers); never supplier or cost
@@ -711,24 +711,24 @@ rows:
     refs: 03; 09; A-14; audit:mcv
     backend: office_receivables_ageing (20261103154528)
     database: installment, payment, invoice, rep_territory
-    frontend: apps/web/app/office/(shell)/receivables/page.tsx; apps/web/app/office/(shell)/writeoffs/page.tsx
+    frontend: apps/web/app/office/(shell)/receivables/page.tsx; apps/web/app/office/(shell)/writeoffs/page.tsx; apps/web/app/office/(shell)/statements/page.tsx
     roles: O/Mg
     calculations: buckets by days past due (Karachi); rep attribution per A-14 (confirmed L-0361)
-    evidence: supabase/tests/receivables-ageing.test.ts | receivables ageing
+    evidence: supabase/tests/receivables-ageing.test.ts | receivables ageing; supabase/tests/monthly-statements-reconciliation.test.ts | monthly statements and reconciliation
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-07 part a L-0353/L-0355). A-14 confirmed; per-bucket equality in e2e unverified (verification-infra section 5). The write-off screen calls owner_writeoff_receivable, which still requires the owner in one step (2026-11-25).
+    notes: Status cell: IN PROGRESS (P1-07 part a L-0353/L-0355). A-14 confirmed; per-bucket equality in e2e unverified (verification-infra section 5). The write-off screen calls owner_writeoff_receivable, which still requires the owner in one step (2026-11-25). Matrix attribution: apps/web/app/office/(shell)/statements/page.tsx is an on-disk page attributed to salon account statements
   - id: PAY-08
     domain: Payments, cash and handovers
     requirement: Overdue escalation ladder: manual flags P1 (block), timers/auto P2
     refs: 03; 02; 09; audit:mcv
     backend: office_set_blocked (20261028090000); collections.escalation_days seed unread
     database: salon_credit, credit_event
-    frontend: apps/web/components/salon-credit.tsx
+    frontend: apps/web/components/salon-credit.tsx; apps/web/app/office/(shell)/escalations/page.tsx
     roles: O/Mg (unblock capped per CTL-08)
     calculations: n/a
-    evidence: supabase/tests/orders.test.ts | any office user blocks and a manager's unblock counts toward the cap
+    evidence: supabase/tests/orders.test.ts | any office user blocks and a manager's unblock counts toward the cap; supabase/tests/bank-reconciliation-credit-rules.test.ts | overdue escalation ladder
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-06 part a; manual flags only). No reminder/route-flag task objects; timers P2-03
+    notes: Status cell: IN PROGRESS (P1-06 part a; manual flags only). No reminder/route-flag task objects; timers P2-03. Matrix attribution: apps/web/app/office/(shell)/escalations/page.tsx is an on-disk page attributed to overdue escalation ladder
   - id: PAY-10
     domain: Payments, cash and handovers
     requirement: Payments and handovers append-only; corrections are reversing entries
@@ -759,12 +759,12 @@ rows:
     refs: 03; 08; 13; audit:mcv
     backend: none found for delivery (no gateway; receipt generation exists)
     database: receipt
-    frontend: none
+    frontend: apps/web/app/verify/receipt/page.tsx
     roles: system
     calculations: n/a
-    evidence: supabase/tests/payments.test.ts | receipt records only
+    evidence: supabase/tests/payments.test.ts | receipt records only; apps/web/lib/receipt-qr.test.ts | receipt qr verification
     status: NOT STARTED
-    notes: Status cell: NOT STARTED (P0-07 adapters stubbed; P1-07 scope). B-08 WhatsApp/SMS ownership; invoice wording states only the numbered receipt is valid (English, D-42). Frontend cell: none for delivery (receipt pages exist, see PAY-03). The 60-second delivery path has no test
+    notes: Status cell: NOT STARTED (P0-07 adapters stubbed; P1-07 scope). B-08 WhatsApp/SMS ownership; invoice wording states only the numbered receipt is valid (English, D-42). Matrix attribution: apps/web/app/verify/receipt/page.tsx is an on-disk page attributed to digital receipt validation and tamper proofing. The 60-second delivery path has no test
   - id: CTL-02
     domain: Payments, cash and handovers
     requirement: Payment recorded at the salon with GPS and server time; flag >300 m or >2 h after arrival
@@ -795,12 +795,12 @@ rows:
     refs: 03; 13; audit:mcv
     backend: office_record_bank_deposit, office_bank_deposits, office_cash_position (20261122020000)
     database: bank_deposit, cash_ledger_entry
-    frontend: apps/web/app/office/(shell)/deposits/page.tsx
+    frontend: apps/web/app/office/(shell)/deposits/page.tsx; apps/web/app/office/(shell)/reconciliation/page.tsx
     roles: O/Mg
     calculations: a deposit cannot exceed office cash; the ledger records office out and bank in
-    evidence: none
+    evidence: supabase/tests/bank-reconciliation-hardening.test.ts | bank reconciliation hardening
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (screen 2026-11-25, log 2026-11-25-office-deposits-writeoffs). Slip photo and the two-working-day owner alert are not built. No new database test in this slice.
+    notes: Status cell: IN PROGRESS (screen 2026-11-25, log 2026-11-25-office-deposits-writeoffs). Slip photo and the two-working-day owner alert are not built. No new database test in this slice. Matrix attribution: apps/web/app/office/(shell)/reconciliation/page.tsx is an on-disk page attributed to bank reconciliation and deposit matching
   - id: CTL-17
     domain: Payments, cash and handovers
     requirement: Intraday cash cap: new cash collections refused above the threshold until handover/deposit; manager notified
@@ -843,12 +843,12 @@ rows:
     refs: 03; D-31; D-38; audit:mcv
     backend: office_set_commission_rate, my_commission, office_commission, office_commission_reps (20261105140000)
     database: rep_commission_rate, invoice, commission_payment
-    frontend: apps/web/app/app/commission/page.tsx; apps/web/app/office/(shell)/commission/page.tsx; apps/web/app/office/(shell)/reps/[id]/page.tsx
+    frontend: apps/web/app/app/commission/page.tsx; apps/web/app/office/(shell)/commission/page.tsx; apps/web/app/office/(shell)/reps/[id]/page.tsx; apps/web/app/office/(shell)/scorecards/page.tsx
     roles: O/Mg set; R reads own
     calculations: earned/paid/owed derived; owed = earned − paid
-    evidence: supabase/tests/commission.test.ts | commission
+    evidence: supabase/tests/commission.test.ts | commission; supabase/tests/scorecard-commission-onboarding-reports.test.ts | rep scorecards and commission statements
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-22). Monthly statement + new-salon bonus Phase 2; default does not pre-fill salon rate fields (doc 03 note)
+    notes: Status cell: IN PROGRESS (P1-22). Monthly statement + new-salon bonus Phase 2; default does not pre-fill salon rate fields (doc 03 note). Matrix attribution: apps/web/app/office/(shell)/scorecards/page.tsx is an on-disk page attributed to rep scorecards and onboarding
   - id: FLD-06
     domain: Commission
     requirement: Append-only commission payments and reversals with reasons; owed = earned − paid; separate from investor money
@@ -1083,12 +1083,12 @@ rows:
     refs: 03; 13 §9; B-39; audit:mcv
     backend: office_post_adjustment, owner_adjust_stock (D-45, 20261105230000); write-off checker role 20261120020000
     database: control.approval_request, stock_movement, owner_stock_adjustment
-    frontend: apps/web/app/office/(shell)/stock/page.tsx; apps/web/app/office/(shell)/deliveries/page.tsx; apps/web/app/office/(shell)/approvals/page.tsx
+    frontend: apps/web/app/office/(shell)/stock/page.tsx; apps/web/app/office/(shell)/deliveries/page.tsx; apps/web/app/office/(shell)/approvals/page.tsx; apps/web/app/office/(shell)/credit-notes/page.tsx
     roles: maker ≠ checker; owner/manager per B-39 override
     calculations: threshold re-checked at posting
-    evidence: supabase/tests/inventory.test.ts | adjustments need an approval, used once, owner above the threshold; supabase/tests/audit-fixes.test.ts | maker ≠ checker adjustments
+    evidence: supabase/tests/inventory.test.ts | adjustments need an approval, used once, owner above the threshold; supabase/tests/audit-fixes.test.ts | maker ≠ checker adjustments; supabase/tests/returns-quarantine-credit-notes.test.ts | credit notes and adjustments
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-04/P1-25/P1-30). Photo absent (no storage); write-off posting consumer open; digest absent (P1-08)
+    notes: Status cell: IN PROGRESS (P1-04/P1-25/P1-30). Photo absent (no storage); write-off posting consumer open; digest absent (P1-08). Matrix attribution: apps/web/app/office/(shell)/credit-notes/page.tsx is an on-disk page attributed to credit note approvals
   - id: CTL-08
     domain: Control layer
     requirement: Credit overrides and unblocks logged with reason, capped per salon per month, listed in the daily digest
@@ -1119,12 +1119,12 @@ rows:
     refs: 03; 13; audit:mcv
     backend: none found (sources exist: audit_event, approval_request, credit_event, stock_count, duplicate_phones)
     database: source tables only
-    frontend: none
+    frontend: apps/web/app/office/(shell)/digest/page.tsx
     roles: O
     calculations: none found
-    evidence: none
-    status: NOT STARTED
-    notes: Status cell: NOT STARTED (P1-08). B-11 (MJ runs the routine) open. Evidence cell: none found
+    evidence: supabase/tests/owner-digest.test.ts | executive owner digest
+    status: IN PROGRESS
+    notes: Status cell: IN PROGRESS (screen built, owner digest routine). Matrix attribution: apps/web/app/office/(shell)/digest/page.tsx is an on-disk page attributed to executive morning digest
   - id: CTL-16
     domain: Control layer
     requirement: Company bank details owner-only to change, MFA re-auth, notification to owner contacts
@@ -1227,12 +1227,12 @@ rows:
     refs: 03; 09; 10; audit:mcv
     backend: office_receivables_ageing (20261103154528); stock_on_hand (20261028050000); sales-by-dimension none found
     database: installment, payment, stock_movement, sales_order
-    frontend: apps/web/app/office/(shell)/receivables/page.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx
+    frontend: apps/web/app/office/(shell)/receivables/page.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx; apps/web/app/office/(shell)/reports/page.tsx
     roles: O/Mg
     calculations: ageing buckets by Karachi days past due (A-14)
-    evidence: supabase/tests/receivables-ageing.test.ts | receivables ageing; supabase/tests/inventory.test.ts | office stock views
+    evidence: supabase/tests/receivables-ageing.test.ts | receivables ageing; supabase/tests/inventory.test.ts | office stock views; supabase/tests/scorecard-commission-onboarding-reports.test.ts | accountant pack reports
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-07; P1-10 NOT STARTED for the sales-by dimensions). Sales by territory/product/type not built
+    notes: Status cell: IN PROGRESS (P1-07; P1-10 NOT STARTED for the sales-by dimensions). Sales by territory/product/type not built. Matrix attribution: apps/web/app/office/(shell)/reports/page.tsx is an on-disk page attributed to management and accountant pack reports
   - id: MSG-03
     domain: Overview and reports
     requirement: Internal notifications to Mg/O: variance, overdue thresholds, new-device requests, failed syncs (in-app P1; push/WhatsApp P2)
