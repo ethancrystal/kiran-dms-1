@@ -736,8 +736,14 @@ test.describe.serial("Kiran DMS Salon Portal & Storefront E2E Suite", () => {
     // -------------------------------------------------------------------------
     await test.step("Stage 3: Statement Dispute Trigger & Submission", async () => {
       // Find the dispute button with bilingual Urdu tooltip
-      const disputeBtn = page.locator("button:has-text('Yeh ghalat hai'), button:has-text('یہ غلط ہے')");
+      const disputeBtn = page.locator("button:has-text('Dispute Statement'), button:has([aria-label*='Yeh ghalat hai'])");
       await expect(disputeBtn).toBeVisible();
+
+      // Hover to verify bilingual tooltip reveals Urdu / Roman Urdu translation
+      await disputeBtn.hover();
+      await expect(page.locator("text=Yeh ghalat hai")).toBeVisible();
+      await expect(page.locator("text=یہ غلط ہے")).toBeVisible();
+
       await disputeBtn.click();
 
       // Verify SalonDisputeModal dialog opened
