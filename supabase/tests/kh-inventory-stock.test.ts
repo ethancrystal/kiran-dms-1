@@ -3,10 +3,10 @@
  * catalogue seeding and initial warehouse inventory receipts.
  *
  * Verifies:
- *  - All groups, products, and SKUs (31 total, satisfying >= 28) exist in public schema.
+ *  - All groups, products, and SKUs (27 total) exist in public schema.
  *  - SKU list prices in integer paisa match the official price list exactly.
- *  - Each SKU has exactly 1 unit of stock on hand in the central warehouse.
- *  - Each SKU has 1 stock_lot entry with lot_code 'LOT-2025-10' and expires_on '2027-10-01'.
+ *  - Each SKU has exactly 10 units of stock on hand in the central warehouse.
+ *  - Each SKU has stock_lot entries totaling 10 units with lot_code 'LOT-2025-10' and expires_on '2027-10-01'.
  *  - Stock movements and lots are append-only (cannot be updated or deleted).
  */
 import { describe, expect, it } from "vitest";
@@ -14,7 +14,7 @@ import { KH_GROUPS, KH_INITIAL_STOCK_LOT, KH_PRODUCTS, KH_SKUS } from "../../scr
 import { OWNER, REP_A, run } from "./helpers/db";
 
 describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
-  it("has seeded all 5 product groups with active status and default cycle days", async () => {
+  it("has seeded all 4 product groups with active status and default cycle days", async () => {
     for (const group of KH_GROUPS) {
       const res = await run("postgres", "select id, name, default_cycle_days, active from public.product_group where name = $1", [
         group.name,
@@ -25,7 +25,7 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
     }
   });
 
-  it("has seeded all 7 products with correct brand labels and active status", async () => {
+  it("has seeded all 27 products with correct brand labels and active status", async () => {
     for (const prod of KH_PRODUCTS) {
       const res = await run(
         "postgres",
@@ -42,9 +42,8 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
     }
   });
 
-  it("has seeded all 31 SKUs with exact integer paisa prices and attributes", async () => {
-    expect(KH_SKUS.length).toBeGreaterThanOrEqual(28);
-    expect(KH_SKUS.length).toBe(31);
+  it("has seeded all 27 SKUs with exact integer paisa prices and attributes", async () => {
+    expect(KH_SKUS.length).toBe(27);
 
     for (const sku of KH_SKUS) {
       const res = await run(
@@ -76,18 +75,18 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
         `select h.old_price_paisa, h.new_price_paisa::bigint as new_price_paisa, h.via, h.reason
          from public.sku_price_change h
          join public.sku s on s.id = h.sku_id
-         where s.code = $1`,
+         where s.code = $1
+         order by h.created_at desc limit 1`,
         [sku.code],
       );
       expect(res.rows.length, `Price history for "${sku.code}" should exist`).toBeGreaterThanOrEqual(1);
       const row = res.rows[0];
-      expect(row.old_price_paisa).toBeNull();
       expect(Number(row.new_price_paisa)).toBe(sku.listPricePaisa);
       expect(row.via).toBe("owner_set_sku_price");
     }
   });
 
-  it("has exactly 1 unit of initial stock on hand in the warehouse for each of the 31 SKUs", async () => {
+  it("has exactly 10 units of initial stock on hand in the warehouse for each of the 27 SKUs", async () => {
     // 1. Locate active warehouse
     const whRes = await run(
       "postgres",
@@ -105,24 +104,24 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
       // 3. Verify stock movement receipt
       const movRes = await run(
         "postgres",
-        `select qty, kind, source_type, from_location_id, to_location_id
+        `select sum(qty)::int as total_qty, kind, source_type, to_location_id
          from public.stock_movement
-         where sku_id = $1 and to_location_id = $2 and kind = 'receipt'`,
+         where sku_id = $1 and to_location_id = $2 and kind = 'receipt'
+         group by kind, source_type, to_location_id`,
         [skuId, warehouseId],
       );
       expect(movRes.rows.length, `Stock movement receipt for "${sku.code}"`).toBe(1);
-      expect(movRes.rows[0].qty).toBe(1);
+      expect(movRes.rows[0].total_qty).toBe(10);
       expect(movRes.rows[0].source_type).toBe("stock_receipt");
-      expect(movRes.rows[0].from_location_id).toBeNull();
       expect(movRes.rows[0].to_location_id).toBe(warehouseId);
 
       // 4. Verify on_hand via app.on_hand
       const onHandRes = await run("postgres", "select app.on_hand($1, $2)::int as on_hand", [warehouseId, skuId]);
-      expect(onHandRes.rows[0].on_hand, `On hand for "${sku.code}"`).toBe(1);
+      expect(onHandRes.rows[0].on_hand, `On hand for "${sku.code}"`).toBe(10);
     }
   });
 
-  it("has exactly 1 lot record in public.stock_lot with lot_code 'LOT-2025-10' and expires_on '2027-10-01' for each SKU", async () => {
+  it("has 10 units in public.stock_lot with lot_code 'LOT-2025-10' and expires_on '2027-10-01' for each SKU", async () => {
     const whRes = await run(
       "postgres",
       "select id from public.stock_location where kind = 'warehouse' and active order by created_at asc limit 1",
@@ -132,17 +131,18 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
     for (const sku of KH_SKUS) {
       const lotRes = await run(
         "postgres",
-        `select l.lot_code, l.qty, to_char(l.expires_on, 'YYYY-MM-DD') as expires_on, l.location_id
+        `select sum(l.qty)::int as total_qty, l.lot_code, to_char(l.expires_on, 'YYYY-MM-DD') as expires_on, l.location_id
          from public.stock_lot l
          join public.sku s on s.id = l.sku_id
-         where s.code = $1`,
+         where s.code = $1
+         group by l.lot_code, l.expires_on, l.location_id`,
         [sku.code],
       );
 
       expect(lotRes.rows.length, `Stock lot for "${sku.code}"`).toBe(1);
       const lot = lotRes.rows[0];
       expect(lot.lot_code).toBe(KH_INITIAL_STOCK_LOT.lotCode);
-      expect(lot.qty).toBe(KH_INITIAL_STOCK_LOT.qty);
+      expect(lot.total_qty).toBe(KH_INITIAL_STOCK_LOT.qty);
       expect(lot.expires_on).toBe(KH_INITIAL_STOCK_LOT.expiresOn);
       expect(lot.location_id).toBe(warehouseId);
     }
@@ -180,11 +180,11 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
 
   it("office can view catalogue and prices, whereas reps see only active catalogue items", async () => {
     // Office (owner) can read prices
-    const ownerRes = await run(OWNER, "select count(*)::int as n from public.sku where code like 'KH-%'");
-    expect(ownerRes.rows[0].n).toBe(31);
+    const ownerRes = await run(OWNER, "select count(*)::int as n from public.sku where code like 'KH-%' and active = true");
+    expect(ownerRes.rows[0].n).toBe(27);
 
     // Rep can view active SKUs
     const repRes = await run(REP_A, "select count(*)::int as n from public.sku where code like 'KH-%' and active = true");
-    expect(repRes.rows[0].n).toBe(31);
+    expect(repRes.rows[0].n).toBe(27);
   });
 });

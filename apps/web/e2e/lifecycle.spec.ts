@@ -7,7 +7,7 @@ import { KH_SKUS } from "../../../scripts/lib/kh-catalogue.mjs";
 
 /**
  * End-to-end multi-stage lifecycle test covering Kiran DMS:
- *   Stage 1: Warehouse stock verification of all 31 KH Enterprises SKUs with 1 unit quantity each
+ *   Stage 1: Warehouse stock verification of all 27 KH Enterprises SKUs with 10 units quantity each
  *   Stage 2: Salon order placement via <OrderForm> at /office/orders
  *   Stage 3: Batch dispatch manifest generation, cryptographic sealing (SHA-256), and handover at /office/deliveries
  *   Stage 4: Invoice billing verification at /office/invoices and printable sheet at /office/invoices/[id]
@@ -20,7 +20,7 @@ const ORDER_ID = "33333333-3333-3333-3333-333333333333";
 const MANIFEST_ID = "44444444-4444-4444-4444-444444444444";
 const INVOICE_ID = "55555555-5555-5555-5555-555555555555";
 
-// Build 31 database SKU items matching scripts/lib/kh-catalogue.mjs
+// Build 27 database SKU items matching scripts/lib/kh-catalogue.mjs
 const SKUS = KH_SKUS.map((s, index) => {
   const id = `00000000-0000-0000-0000-${(100 + index).toString().padStart(12, "0")}`;
   return {
@@ -38,11 +38,11 @@ const SKUS = KH_SKUS.map((s, index) => {
   };
 });
 
-// 31 stock-on-hand records: 1 unit each in Main Central Warehouse
+// 27 stock-on-hand records: 10 units each in Main Central Warehouse
 const STOCK_ON_HAND = SKUS.map((sku) => ({
   location_id: WAREHOUSE_ID,
   sku_id: sku.id,
-  on_hand: 1,
+  on_hand: 10,
 }));
 
 let mockServer: http.Server | null = null;
@@ -774,17 +774,17 @@ test.describe
       await page.goto("/office/stock");
       await expect(page.getByRole("heading", { name: "Stock", level: 1 })).toBeVisible();
 
-      // Verify stock table displays all 31 KH Enterprises SKUs with 1 unit quantity
+      // Verify stock table displays all 27 KH Enterprises SKUs with 10 unit quantity
       const onHandRows = page.locator('tr[data-testid="on-hand"]');
-      await expect(onHandRows).toHaveCount(31);
+      await expect(onHandRows).toHaveCount(27);
 
-      // Verify all 31 KH Enterprises SKUs display location and on-hand quantity of 1 in Main Central Warehouse
+      // Verify all 27 KH Enterprises SKUs display location and on-hand quantity of 10 in Main Central Warehouse
       for (const sku of KH_SKUS) {
         const row = onHandRows.filter({ hasText: sku.code });
         await expect(row, `SKU row for ${sku.code} should be visible`).toBeVisible();
         await expect(row.locator('td[data-label="Location"]')).toContainText("Main Central Warehouse");
         await expect(row.locator('td[data-label="SKU"]')).toContainText(sku.code);
-        await expect(row.locator('td[data-label="On hand"]')).toHaveText("1");
+        await expect(row.locator('td[data-label="On hand"]')).toHaveText("10");
       }
 
       // Capture Stage 1 visual screenshot
@@ -810,7 +810,11 @@ test.describe
       await orderForm.locator(`select#order-salon option[value="${SALON_ID}"]`).waitFor({ state: "attached", timeout: 15_000 });
       await salonSelect.selectOption({ value: SALON_ID });
 
-      // Select SKU for line 1
+      // Search and select SKU for line 1
+      const skuSearch = orderForm.locator('input[id^="sku-search-"]').first();
+      await expect(skuSearch).toBeVisible();
+      await skuSearch.fill(SKUS[0].code);
+
       const skuSelect = orderForm.locator('select[id^="sku-"]').first();
       await orderForm
         .locator(`select[id^="sku-"] option[value="${SKUS[0].id}"]`)

@@ -28,7 +28,7 @@ const RECON_IMPORT_ID = "44444444-4444-4444-4444-444444444444";
 const STATEMENT_LINE_ID = "99999999-9999-9999-9999-999999999991";
 const CANDIDATE_PAYMENT_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
 
-// Build 31 database SKU items matching scripts/lib/kh-catalogue.mjs
+// Build 27 database SKU items matching scripts/lib/kh-catalogue.mjs
 const SKUS = KH_SKUS.map((s, index) => {
   const id = `00000000-0000-0000-0000-${(100 + index).toString().padStart(12, "0")}`;
   return {
@@ -65,7 +65,7 @@ let orderCreditHoldReleased = false;
 const stockOnHand = SKUS.map((sku) => ({
   location_id: WAREHOUSE_ID,
   sku_id: sku.id,
-  on_hand: 5,
+  on_hand: 10,
 }));
 
 function getActiveUserId(reqHeaders?: http.IncomingHttpHeaders | Record<string, string>): string {

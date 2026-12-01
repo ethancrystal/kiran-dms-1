@@ -5,6 +5,7 @@
 // else the list price) and refuses any price sent with a line. Used by the rep's order card form, the
 // rep's card edit and the salon's request edit.
 
+import { useState } from "react";
 import { db, rows } from "@/lib/rpc";
 
 const SKU_LIMIT = 1000;
@@ -49,6 +50,18 @@ export function picksPayload(lines: PickLine[]): Array<{ sku_id: string; qty: nu
   return chosen.map((l) => ({ sku_id: l.skuId, qty: Number(l.qty) }));
 }
 
+function getFilteredOptions(options: PickOption[], query: string | undefined, selectedId: string): PickOption[] {
+  const q = (query ?? "").trim().toLowerCase();
+  if (!q) return options;
+  const terms = q.split(/\s+/).filter(Boolean);
+  const matched = options.filter((o) => terms.every((t) => o.label.toLowerCase().includes(t)));
+  if (selectedId && !matched.some((o) => o.id === selectedId)) {
+    const sel = options.find((o) => o.id === selectedId);
+    if (sel) return [sel, ...matched];
+  }
+  return matched;
+}
+
 /** The picker. `name` keeps the labels unique on a page with more than one picker. */
 export function LinePicker({
   name,
@@ -61,6 +74,7 @@ export function LinePicker({
   lines: PickLine[];
   onChange: (lines: PickLine[]) => void;
 }) {
+  const [filters, setFilters] = useState<Record<string, string>>({});
   const set = (key: string, change: Partial<PickLine>) => onChange(lines.map((l) => (l.key === key ? { ...l, ...change } : l)));
   return (
     <>
@@ -72,9 +86,18 @@ export function LinePicker({
           <label htmlFor={`${name}-sku-${l.key}`}>
             {name} product {n + 1}
           </label>
+          <input
+            id={`${name}-search-${l.key}`}
+            type="text"
+            placeholder="Search products..."
+            value={filters[l.key] ?? ""}
+            onChange={(e) => setFilters((prev) => ({ ...prev, [l.key]: e.target.value }))}
+            autoComplete="off"
+            data-testid={`${name}-search-${n + 1}`}
+          />
           <select id={`${name}-sku-${l.key}`} value={l.skuId} onChange={(e) => set(l.key, { skuId: e.target.value })}>
             <option value="">No product</option>
-            {options.map((o) => (
+            {getFilteredOptions(options, filters[l.key], l.skuId).map((o) => (
               <option key={o.id} value={o.id}>
                 {o.label}
               </option>
