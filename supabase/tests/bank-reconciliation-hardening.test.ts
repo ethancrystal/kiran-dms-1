@@ -3,7 +3,7 @@
  * Verifies Maker != Checker (H-12) segregation of duties and candidate matching.
  */
 import { randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { approveSalon, fx, MANAGER, OWNER, REP_A, run, sqlstate, type Who } from "./helpers/db";
 
 const C = { commit: true };
@@ -16,9 +16,12 @@ let DEPOSIT_BY_MANAGER_ID: string;
 let STATEMENT_LINE_1_ID: string;
 let STATEMENT_LINE_2_ID: string;
 
+let reconTerritoryId = "";
+
 beforeAll(async () => {
   // Setup test territory and area
   const tId = id();
+  reconTerritoryId = tId;
   const aId = id();
   await one(MANAGER, "select app.office_upsert_territory($1, $2)", [tId, `[Test] Recon T ${id().slice(0, 6)}`]);
   await one(MANAGER, "select app.office_upsert_area($1, $2, '[Test] Recon Area A')", [aId, tId]);
@@ -120,6 +123,15 @@ beforeAll(async () => {
   // Unmatch lines so we can test manual matching and candidate finding
   await one(OWNER, "select app.office_unmatch_statement_line($1, 'Setup for manual test')", [STATEMENT_LINE_1_ID]);
   await one(OWNER, "select app.office_unmatch_statement_line($1, 'Setup for manual test')", [STATEMENT_LINE_2_ID]);
+});
+
+afterAll(async () => {
+  if (reconTerritoryId) {
+    await one(MANAGER, "select app.office_end_territory($1, $2, 'bank hardening tests finished')", [
+      fx.repA.id,
+      reconTerritoryId,
+    ]);
+  }
 });
 
 describe("Bank Reconciliation Hardening: Maker != Checker (H-12)", () => {

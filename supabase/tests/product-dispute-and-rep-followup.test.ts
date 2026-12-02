@@ -22,7 +22,7 @@
  * 5. Append-only trigger guards and RLS deny-by-default enforcement
  */
 import { randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { errorOf, fx, MANAGER, OWNER, REP_A, REP_B, run, sqlstate, type Who } from "./helpers/db";
 import { asLoginRows, type Login, newLogin, quote, tag, uuid } from "./helpers/invite";
 import { claims } from "./setup/fixtures";
@@ -272,6 +272,13 @@ beforeAll(async () => {
 
   // INVOICE_SALON_B: issued 5 hours ago for Salon B
   INVOICE_SALON_B = await createDeliveredInvoiceFixture(SALON_B, [{ skuId: SKU1, qty: 4, unitPricePaisa: PRICE_1 }], 5);
+});
+
+afterAll(async () => {
+  await run(MANAGER, "select app.office_end_territory($1, $2, 'dispute tests finished')", [fx.repA.id, TERRITORY_A], C);
+  await run(MANAGER, "select app.office_end_territory($1, $2, 'dispute tests finished')", [fx.repB.id, TERRITORY_B], C);
+  await run(MANAGER, "select app.office_end_territory($1, $2, 'dispute tests finished')", [repF1.id, TERRITORY_A], C);
+  await run(MANAGER, "select app.office_end_territory($1, $2, 'dispute tests finished')", [repF2.id, TERRITORY_B], C);
 });
 
 describe("1. Salon Product Dispute Submission (app.salon_submit_product_dispute)", () => {

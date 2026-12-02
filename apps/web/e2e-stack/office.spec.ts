@@ -530,7 +530,9 @@ test("a manager makes an order from the rep's card; the card leaves the queue an
   await expect(mine).toContainText("confirmed");
   await expect(mine).toContainText(total);
   await expect(mine).toContainText("Assigned to you");
-  await expect(phone.getByRole("button")).toHaveCount(0);
+  await expect(phone.getByRole("button", { name: /order|Create|Save|Deliver/ })).toHaveCount(0);
+  await expect(phone.getByRole("link", { name: "order" })).toHaveCount(0);
+  await expect(phone.getByRole("button", { name: "Open 1-Thumb Motorbike Quick Actions" })).toHaveCount(1);
   await phone.goto("/app/cards");
   await expect(phone.getByRole("listitem").filter({ hasText: CARD_TEXT }).getByText("Converted", { exact: true })).toBeVisible();
   await phoneContext.close();

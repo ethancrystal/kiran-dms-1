@@ -403,11 +403,7 @@ describe("internal functions are not callable by app roles", () => {
       order by 1`);
     // The reminder job is the only service-role execute (H-18). Both functions still refuse a JWT that is not
     // service_role. The reminder log itself has no grant.
-    expect(sr.rows.map((r) => r.f)).toEqual([
-      "app.approval_reminders_due",
-      "app.office_find_reconciliation_candidates",
-      "app.record_approval_reminders",
-    ]);
+    expect(sr.rows.map((r) => r.f)).toEqual(["app.approval_reminders_due", "app.record_approval_reminders"]);
   });
 });
 

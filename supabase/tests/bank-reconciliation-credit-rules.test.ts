@@ -9,7 +9,7 @@
  *  - Role boundaries: Reps/Anonymous are denied (42501); Office requires authenticated role.
  */
 import { randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { approveSalon, fx, MANAGER, OWNER, REP_A, run, sqlstate, type Who } from "./helpers/db";
 
 const C = { commit: true };
@@ -127,6 +127,10 @@ beforeAll(async () => {
     [id(), `DEP-${tag().toUpperCase()}`],
   );
   BANK_DEPOSIT_ID = depRes.id;
+});
+
+afterAll(async () => {
+  await one(MANAGER, "select app.office_end_territory($1, $2, 'bank credit tests finished')", [fx.repA.id, T_A]);
 });
 
 describe("P2-03: Bank Reconciliation Engine (PAY-06)", () => {

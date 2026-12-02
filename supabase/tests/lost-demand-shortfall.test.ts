@@ -26,7 +26,7 @@
  *    - Append-only guards: UPDATE and DELETE denied for all roles on public.demand_signal
  */
 import { randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { errorOf, fx, MANAGER, OWNER, REP_A, REP_B, run, sqlstate } from "./helpers/db";
 import { tag } from "./helpers/invite";
 
@@ -136,31 +136,36 @@ describe("Lost Demand & Shortfall Capture Engine (DEM-01 to DEM-03)", () => {
       );
     }
 
-    const repDay1Res = (
-      await run(
-        "postgres",
-        `insert into public.rep_day (id, rep_id, day, status, check_in_at, check_in_lat, check_in_lng)
-       values ($1, $2, (now() at time zone 'Asia/Karachi')::date, 'open', now(), 24.8607, 67.0011)
-       on conflict (rep_id, day) do update set status = 'open', check_out_at = null, closed_by = null, close_reason = null
-       returning id`,
-        [id(), fx.repA.id],
-        C,
-      )
-    ).rows[0];
-    const repDay1 = repDay1Res?.id as string;
-
-    const repDay2Res = (
-      await run(
-        "postgres",
-        `insert into public.rep_day (id, rep_id, day, status, check_in_at, check_in_lat, check_in_lng)
-       values ($1, $2, (now() at time zone 'Asia/Karachi')::date, 'open', now(), 24.8610, 67.0020)
-       on conflict (rep_id, day) do update set status = 'open', check_out_at = null, closed_by = null, close_reason = null
-       returning id`,
-        [id(), fx.repB.id],
-        C,
-      )
-    ).rows[0];
-    const repDay2 = repDay2Res?.id as string;
+    // A closed day on a free past Karachi date. Today's open row is one per rep, and a committed
+    // open day makes later files (payments, visits) skip the check-in guard. Reopening a closed
+    // day is what control.rep_day_guard refuses. Shortfall capture only needs the foreign key.
+    const closedDay = async (repId: string, lat: number, lng: number) => {
+      const day = (
+        await run(
+          "postgres",
+          `select (app.karachi_today() - n)::text as d from generate_series(1, 365) n
+           where not exists (
+             select 1 from public.rep_day r where r.rep_id = $1 and r.day = app.karachi_today() - n
+           )
+           order by n limit 1`,
+          [repId],
+          C,
+        )
+      ).rows[0].d as string;
+      const row = (
+        await run(
+          "postgres",
+          `insert into public.rep_day (id, rep_id, day, status, check_in_at, check_in_lat, check_in_lng, check_out_at, closed_by)
+           values ($1, $2, $3::date, 'closed', now(), $4, $5, now(), $2)
+           returning id`,
+          [id(), repId, day, lat, lng],
+          C,
+        )
+      ).rows[0];
+      return row.id as string;
+    };
+    const repDay1 = await closedDay(fx.repA.id, 24.8607, 67.0011);
+    const repDay2 = await closedDay(fx.repB.id, 24.861, 67.002);
 
     await run(
       "postgres",
@@ -179,6 +184,11 @@ describe("Lost Demand & Shortfall Capture Engine (DEM-01 to DEM-03)", () => {
       [],
       C,
     );
+  });
+
+  afterAll(async () => {
+    await run(MANAGER, "select app.office_end_territory($1, $2, 'lost demand tests finished')", [fx.repA.id, TERRITORY_A], C);
+    await run(MANAGER, "select app.office_end_territory($1, $2, 'lost demand tests finished')", [fx.repB.id, TERRITORY_B], C);
   });
 
   describe("1. Order Shortfall Recording (app.record_order_shortfall - DEM-02)", () => {

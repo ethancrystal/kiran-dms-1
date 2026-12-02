@@ -10,7 +10,7 @@
  *  - Reps are denied administrative group management (H-13).
  */
 import { randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { approveSalon, errorOf, fx, MANAGER, OWNER, REP_A, run, type Who } from "./helpers/db";
 import { asLoginError, asLoginRows, type Login, newLogin, tag, uuid } from "./helpers/invite";
 
@@ -34,9 +34,12 @@ const inviteSalon = async (salonId: string, label: string) => {
   return l;
 };
 
+let franchiseTerritoryId = "";
+
 beforeAll(async () => {
   // Setup territory and area
   const tId = id();
+  franchiseTerritoryId = tId;
   const aId = id();
   await one(MANAGER, "select app.office_upsert_territory($1, $2)", [tId, `[Test] Franchise T ${id().slice(0, 6)}`]);
   await one(MANAGER, "select app.office_upsert_area($1, $2, '[Test] Franchise Area A')", [aId, tId]);
@@ -70,6 +73,12 @@ beforeAll(async () => {
   // Set individual credit limits (500,000 Rs = 50,000,000 paisa)
   await one(OWNER, "select app.owner_set_credit($1, 'INST2', 50000000, 'Test franchise setup')", [SALON_A]);
   await one(OWNER, "select app.owner_set_credit($1, 'INST2', 50000000, 'Test franchise setup')", [SALON_B]);
+});
+
+afterAll(async () => {
+  if (franchiseTerritoryId) {
+    await one(MANAGER, "select app.office_end_territory($1, $2, 'franchise tests finished')", [fx.repA.id, franchiseTerritoryId]);
+  }
 });
 
 describe("Slice 3.3: Multi-Branch Franchise Master Credit Limits", () => {

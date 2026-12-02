@@ -248,7 +248,7 @@ test("sidebar: grouped, collapsible by keyboard, the current page marked, and us
   ]);
   await page.reload();
   await expect(navLink(page, "Supplier vault")).toHaveCount(0);
-  await expect(nav.locator("summary")).toHaveCount(6);
+  await expect(nav.locator("summary")).toHaveCount(7);
   await sql(OWNER, "select app.owner_set_vault_grant($1, true, $2)", [
     manager.id,
     "[Test] restore the vault grant after the sidebar check",

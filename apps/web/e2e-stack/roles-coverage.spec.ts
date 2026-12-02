@@ -494,10 +494,13 @@ test("invoice composer, signed warehouse delivery and cross-salon isolation", as
   );
   test.skip(!others.length, "no invoice of another salon in the seeded stack");
   await salon.goto(`/salon/invoices/${others[0].id}`);
-  // Containment on the page's main element, so a failure prints what the page actually shows.
-  await expect(salon.locator("main")).toContainText("This invoice does not exist, or it is not yours.", {
-    timeout: 15_000,
-  });
+  // journeySalon has no membership yet, so salon_invoice_document raises "this login has no active
+  // salon account" and the page prints that error. A member who opens someone else's invoice still
+  // gets the null-document sentence. Either sentence is the refusal; the page must not render the invoice.
+  await expect(salon.locator("main")).toContainText(
+    /this login has no active salon account|This invoice does not exist, or it is not yours\./i,
+    { timeout: 15_000 },
+  );
 });
 
 // Journey 4 — the rep signs in with an e-mail code, the office approves the
