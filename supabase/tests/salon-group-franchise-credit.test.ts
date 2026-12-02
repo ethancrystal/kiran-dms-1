@@ -11,7 +11,8 @@
  */
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { approveSalon, fx, MANAGER, OWNER, REP_A, run, type Who } from "./helpers/db";
+import { approveSalon, errorOf, fx, MANAGER, OWNER, REP_A, run, type Who } from "./helpers/db";
+import { asLoginError, asLoginRows, type Login, newLogin, tag, uuid } from "./helpers/invite";
 
 const C = { commit: true };
 const id = () => randomUUID();
@@ -19,7 +20,19 @@ const one = async (who: Who, sql: string, params: unknown[] = []) => (await run(
 
 const SALON_A = id();
 const SALON_B = id();
+const SALON_UNRELATED = id();
 let GROUP_ID: string;
+let salonLoginA: Login;
+let salonLoginUnrelated: Login;
+
+const inviteSalon = async (salonId: string, label: string) => {
+  const email = `salon.grp.${tag()}@example.test`;
+  const r = await run(MANAGER, "select app.office_invite($1, 'salon', $2, $3, $4) as r", [uuid(), label, email, salonId], C);
+  const token = (r.rows[0].r as { token: string }).token;
+  const l = await newLogin({ email });
+  await asLoginRows(l, `select app.redeem_invitation('${token}') as r`, { commit: true });
+  return l;
+};
 
 beforeAll(async () => {
   // Setup territory and area
@@ -43,6 +56,16 @@ beforeAll(async () => {
     aId,
   ]);
   await approveSalon(SALON_B);
+
+  await one(REP_A, "select app.create_salon($1, $2, 'ladies_parlor', $3, 'map_pin', null, 24.93, 67.13)", [
+    SALON_UNRELATED,
+    `Unrelated Salon ${id().slice(0, 4)}`,
+    aId,
+  ]);
+  await approveSalon(SALON_UNRELATED);
+
+  salonLoginA = await inviteSalon(SALON_A, "Member Salon A");
+  salonLoginUnrelated = await inviteSalon(SALON_UNRELATED, "Member Unrelated");
 
   // Set individual credit limits (500,000 Rs = 50,000,000 paisa)
   await one(OWNER, "select app.owner_set_credit($1, 'INST2', 50000000, 'Test franchise setup')", [SALON_A]);
@@ -101,6 +124,38 @@ describe("Slice 3.3: Multi-Branch Franchise Master Credit Limits", () => {
     expect(summary.master_credit_limit_paisa).toBe(120000000);
     expect(summary.is_quarantined).toBe(false);
     expect(summary.branches).toHaveLength(2);
+  });
+
+  it("salon member belonging to the group can evaluate group credit, while unrelated salon is denied", async () => {
+    // Unrelated salon member is denied
+    const unauthErr = await asLoginError(salonLoginUnrelated, `select app.evaluate_salon_group_credit('${GROUP_ID}')`);
+    expect(unauthErr).toContain("salons can only view their own group credit");
+
+    // Legitimate salon member in the franchise group succeeds
+    const evalRows = await asLoginRows(salonLoginA, `select app.evaluate_salon_group_credit('${GROUP_ID}') as ev`);
+    expect(evalRows).toHaveLength(1);
+    const ev = evalRows[0].ev as {
+      group_id: string;
+      master_credit_limit_paisa: number;
+      total_exposure_paisa: number;
+      group_status: string;
+      is_quarantined: boolean;
+    };
+    expect(ev.group_id).toBe(GROUP_ID);
+    expect(ev.master_credit_limit_paisa).toBe(120000000);
+    expect(ev.group_status).toBe("active");
+    expect(ev.is_quarantined).toBe(false);
+
+    // Unauthenticated callers fail closed (anon has no schema usage)
+    await expect(run("anon", `select app.evaluate_salon_group_credit('${GROUP_ID}')`)).rejects.toThrow();
+
+    // Reps and unprivileged authenticated users are denied with unauthorized credit evaluation
+    const repErr = await errorOf(REP_A, `select app.evaluate_salon_group_credit('${GROUP_ID}')`);
+    expect(repErr).toContain("unauthorized credit evaluation");
+
+    const unpriv = await newLogin();
+    const unprivErr = await asLoginError(unpriv, `select app.evaluate_salon_group_credit('${GROUP_ID}')`);
+    expect(unprivErr).toContain("unauthorized credit evaluation");
   });
 
   const createTestInvoice = async (salonId: string, amountPaisa: number, overdueDays: number) => {

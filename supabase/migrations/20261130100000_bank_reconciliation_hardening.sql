@@ -21,7 +21,7 @@ alter table public.bank_statement_line
   add column if not exists match_reason text;
 
 create unique index if not exists uq_bank_statement_line_dedup
-  on public.bank_statement_line (import_id, dedup_hash)
+  on public.bank_statement_line (dedup_hash)
   where dedup_hash is not null;
 
 create index if not exists idx_bank_statement_line_suggested_pay
@@ -50,6 +50,7 @@ declare
   v_elem jsonb;
   v_line_no integer := 0;
   v_total_lines integer := 0;
+  v_inserted_lines integer := 0;
   v_auto_matched integer := 0;
   v_date date;
   v_desc text;
@@ -98,11 +99,23 @@ begin
     v_match_reason := null;
     v_confidence := null;
 
-    -- Calculate SHA-256 line deduplication hash
+    -- Calculate SHA-256 line deduplication hash based on stable statement fields
     v_dedup_hash := encode(sha256(convert_to(
-      v_line_no::text || '|' || v_date::text || '|' || v_amount::text || '|' || coalesce(v_ref, '') || '|' || v_desc,
+      coalesce(btrim(p_bank_name), '') || '|' ||
+      coalesce(btrim(p_account_number), '') || '|' ||
+      v_date::text || '|' ||
+      v_amount::text || '|' ||
+      coalesce(v_ref, '') || '|' ||
+      v_desc,
       'utf8'
     )), 'hex');
+
+    -- Skip duplicate line if already imported
+    if exists (select 1 from public.bank_statement_line where dedup_hash = v_dedup_hash) then
+      continue;
+    end if;
+
+    v_inserted_lines := v_inserted_lines + 1;
 
     -- Only attempt match for inflow (positive amount)
     if v_amount > 0 then
@@ -167,11 +180,13 @@ begin
     );
   end loop;
 
+  update public.bank_statement_import set line_count = v_inserted_lines where id = v_import_id;
+
   return jsonb_build_object(
     'import_id', v_import_id,
-    'line_count', v_total_lines,
+    'line_count', v_inserted_lines,
     'auto_matched_count', v_auto_matched,
-    'unmatched_count', v_total_lines - v_auto_matched
+    'unmatched_count', v_inserted_lines - v_auto_matched
   );
 end;
 $$;

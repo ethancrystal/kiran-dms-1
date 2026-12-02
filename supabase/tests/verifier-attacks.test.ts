@@ -280,8 +280,8 @@ describe("internal functions are not callable by app roles", () => {
       where n.nspname in ('app', 'control', 'vault_api', 'public')
         and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
     expect(rows.map((r) => r.proname)).toEqual([
-      "add_salon_note", "approve_device", "auto_generate_daily_route", "calculate_salon_cycle_estimate", "cancel_approval", "cancel_order", "close_follow_up", "create_order", "create_salon", "credit_note_document",
-      "decide_approval", "delivery_ack_text", "due_list", "duplicate_phones", "evaluate_overdue_escalations", "evaluate_salon_credit_rule", "evaluate_salon_group_credit", "get_pending_notifications", "has_vault_grant", "invitation_preview", "invoice_document",
+      "add_salon_note", "approve_device", "auto_generate_daily_route", "cancel_approval", "cancel_order", "close_follow_up", "create_order", "create_salon", "credit_note_document",
+      "decide_approval", "delivery_ack_text", "due_list", "duplicate_phones", "enqueue_due_rep_followups", "evaluate_overdue_escalations", "evaluate_salon_credit_rule", "evaluate_salon_group_credit", "get_pending_notifications", "has_vault_grant", "invitation_preview", "invoice_document",
       "is_aal2", "is_office", "is_owner", "is_rep", "karachi_today", "log_visit", "low_stock", "mark_notification_sent", "may_read_product_images", "my_areas", "my_bag", "my_bag_id", "my_cards", "my_cash_position", "my_collections", "my_commission", "my_day", "my_follow_ups", "my_handovers", "my_issue_skus",
       "my_month_orders", "my_orders", "my_pending_issues", "my_route", "my_salon", "my_salons", "my_session", "my_signature_status", "my_submissions", "my_territory_ids",
       "my_territory_order", "my_territory_orders", "office_accountant_export_pack", "office_add_investment", "office_adjustment_checker", "office_approve_delivery", "office_assign_salon_group", "office_assign_salon_rep",

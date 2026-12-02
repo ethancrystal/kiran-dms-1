@@ -286,6 +286,7 @@ export interface AppRpcMap {
   salon_order_lifecycle_steps: RpcSpec<{ p_order_id: string }, SalonOrderStep[]>;
   get_pending_notifications: RpcSpec<{ p_batch_size?: number }, NotificationQueueRow[]>;
   mark_notification_sent: RpcSpec<{ p_notification_id: string; p_error?: string | null }, void>;
+  enqueue_due_rep_followups: RpcSpec<Record<string, never>, number>;
 
   // Product Dispute & Rep Visit Follow-up
   salon_submit_product_dispute: RpcSpec<
@@ -403,6 +404,7 @@ export interface AppRpcMap {
       p_driver_cnic_last4?: string | null;
       p_box_counts?: number[] | null;
       p_weights_grams?: number[] | null;
+      p_consignment_id?: string | null;
     },
     CreateDispatchManifestResult
   >;
@@ -417,6 +419,7 @@ export interface AppRpcMap {
       p_driver_name?: string | null;
       p_driver_phone?: string | null;
       p_driver_cnic_last4?: string | null;
+      p_client_id?: string | null;
     },
     { id: string; manifest_number: string; status: string; handed_over_at: string }
   >;

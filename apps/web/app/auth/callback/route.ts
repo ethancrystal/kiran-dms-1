@@ -2,15 +2,15 @@ import { createServerClient } from "@supabase/ssr";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { type NextRequest, NextResponse } from "next/server";
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
+import { safeRelativePath } from "@/lib/safe-relative-path";
 
 export async function GET(request: NextRequest) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
   const token_hash = searchParams.get("token_hash");
   const type = searchParams.get("type") as EmailOtpType | null;
-  const rawNext = searchParams.get("next") ?? "/change-password";
-  // Safe relative redirect to prevent open redirect vulnerabilities
-  const next = rawNext.startsWith("/") && !rawNext.startsWith("//") ? rawNext : "/change-password";
+  const rawNext = searchParams.get("next");
+  const next = safeRelativePath(rawNext, "/change-password");
   const errorDescription = searchParams.get("error_description") || searchParams.get("error");
 
   if (errorDescription) {

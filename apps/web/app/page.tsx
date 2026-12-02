@@ -101,31 +101,31 @@ export default function Home() {
         aria-label="System Performance and Scale Metrics"
       >
         <div className="portal-kpi-card">
-          <span className="portal-kpi-num">350+</span>
-          <span className="portal-kpi-label">Active Salons</span>
+          <span className="portal-kpi-num">Offline-First</span>
+          <span className="portal-kpi-label">Field PWA</span>
           <span className="portal-kpi-desc">
-            Verified B2B accounts across Karachi territories
+            Autonomous field operations and queue synchronization
           </span>
         </div>
         <div className="portal-kpi-card">
-          <span className="portal-kpi-num">27</span>
-          <span className="portal-kpi-label">Wholesale SKUs</span>
+          <span className="portal-kpi-num">Zero Float</span>
+          <span className="portal-kpi-label">Integer Paisa</span>
           <span className="portal-kpi-desc">
-            Cosmetic &amp; salon supply lines in stock
+            Exact integer accounting across all orders and ledger entries
           </span>
         </div>
         <div className="portal-kpi-card">
-          <span className="portal-kpi-num">100%</span>
-          <span className="portal-kpi-label">Offline PWA</span>
+          <span className="portal-kpi-num">Dual Control</span>
+          <span className="portal-kpi-label">Maker-Checker</span>
           <span className="portal-kpi-desc">
-            Autonomous field sync with zero packet loss
+            Role separation for approvals, price overrides, and reversals
           </span>
         </div>
         <div className="portal-kpi-card">
           <span className="portal-kpi-num">SHA-256</span>
-          <span className="portal-kpi-label">Merkle Audit</span>
+          <span className="portal-kpi-label">Audit Chain</span>
           <span className="portal-kpi-desc">
-            Cryptographic append-only event ledger
+            Cryptographic append-only hash-chained event ledger
           </span>
         </div>
       </section>

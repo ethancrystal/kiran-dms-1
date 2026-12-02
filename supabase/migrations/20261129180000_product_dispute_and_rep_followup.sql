@@ -238,10 +238,7 @@ begin
     );
   end if;
 
-  v_salon_id := app.my_salon_id();
-  if v_salon_id is null then
-    perform app.raise_denied('only salon accounts can submit product disputes');
-  end if;
+  v_salon_id := app.assert_salon_member();
 
   -- Validate invoice existence & ownership
   select id, number, salon_id, delivery_id, order_id, issued_at into v_inv
@@ -414,7 +411,7 @@ begin
     raise exception using errcode = '22023', message = 'action must be approve_credit, reject, or investigate';
   end if;
 
-  select * into v_dispute from public.product_dispute where id = p_dispute_id;
+  select * into v_dispute from public.product_dispute where id = p_dispute_id for update;
   if v_dispute.id is null then
     raise exception using errcode = '22023', message = 'product dispute not found';
   end if;
@@ -506,7 +503,9 @@ begin
           'dispute_number', v_dispute.dispute_number,
           'credit_note_id', v_crn_id,
           'credit_note_number', v_crn_no,
-          'total_credited_paisa', v_credit_paisa
+          'total_credited_paisa', v_credit_paisa,
+          'status', 'approved',
+          'resolution_note', p_resolution_note
         )
       );
     end if;
@@ -605,11 +604,8 @@ returns table (
 )
 language plpgsql stable security definer set search_path = '' as $$
 declare
-  v_salon_id uuid := app.my_salon_id();
+  v_salon_id uuid := app.assert_salon_member();
 begin
-  if v_salon_id is null then
-    perform app.raise_denied('only salon accounts can view disputes');
-  end if;
 
   return query
   select
@@ -902,6 +898,75 @@ begin
   return v_rec;
 end $$;
 
+create or replace function app.enqueue_due_rep_followups()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_count integer := 0;
+  v_rec record;
+begin
+  perform app.assert_office();
+
+  for v_rec in
+    select
+      f.id as followup_id,
+      f.rep_id,
+      u.full_name as rep_name,
+      au.email as rep_email,
+      s.id as salon_id,
+      s.name as salon_name,
+      s.address as salon_address,
+      f.followup_due_at,
+      f.context_notes
+    from public.rep_visit_followup f
+    join public.user_profile u on u.id = f.rep_id
+    left join auth.users au on au.id = f.rep_id
+    join public.salon s on s.id = f.salon_id
+    where f.status = 'scheduled'
+      and f.followup_due_at <= now()
+      and not exists (
+        select 1 from control.notification_queue q
+        where q.event_kind = 'rep_followup_reminder'
+          and (q.metadata->>'followup_id')::uuid = f.id
+      )
+  loop
+    if v_rec.rep_email is not null then
+      insert into control.notification_queue (
+        event_kind,
+        recipient_role,
+        recipient_id,
+        recipient_email,
+        subject,
+        body_text,
+        metadata
+      ) values (
+        'rep_followup_reminder',
+        'rep',
+        v_rec.rep_id,
+        v_rec.rep_email,
+        'Reminder: Follow-up visit due for ' || v_rec.salon_name,
+        'You have a scheduled follow-up visit for ' || v_rec.salon_name || ' scheduled for ' || to_char(v_rec.followup_due_at, 'YYYY-MM-DD HH24:MI') || '. Notes: ' || coalesce(v_rec.context_notes, 'None'),
+        jsonb_build_object(
+          'followup_id', v_rec.followup_id,
+          'rep_name', v_rec.rep_name,
+          'salon_id', v_rec.salon_id,
+          'salon_name', v_rec.salon_name,
+          'salon_address', v_rec.salon_address,
+          'due_at', v_rec.followup_due_at,
+          'notes', v_rec.context_notes
+        )
+      );
+      v_count := v_count + 1;
+    end if;
+  end loop;
+
+  return v_count;
+end;
+$$;
+
 -- ------------------------------------------------------------- grants --------
 
 grant execute on function app.salon_submit_product_dispute(uuid, uuid, jsonb, text[], text) to authenticated;
@@ -911,3 +976,4 @@ grant execute on function app.office_list_product_disputes(text) to authenticate
 grant execute on function app.rep_schedule_visit_followup(uuid, uuid, uuid, timestamptz, text) to authenticated;
 grant execute on function app.rep_list_scheduled_followups(text) to authenticated;
 grant execute on function app.rep_complete_followup(uuid, uuid, text) to authenticated;
+grant execute on function app.enqueue_due_rep_followups() to authenticated;

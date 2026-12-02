@@ -20,10 +20,11 @@ export function CashReceiptQrModal({
   receipt,
   amountPaisa,
   salonName,
-  issuedAt = new Date().toISOString(),
+  issuedAt: initialIssuedAt,
   onClose,
   viewReceiptHref,
 }: CashReceiptQrModalProps) {
+  const [issuedAt] = useState(() => initialIssuedAt || new Date().toISOString());
   const [verificationUrl, setVerificationUrl] = useState<string | null>(null);
   const [whatsAppUrl, setWhatsAppUrl] = useState<string | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);

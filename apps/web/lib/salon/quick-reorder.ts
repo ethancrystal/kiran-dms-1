@@ -54,9 +54,7 @@ export function computeUsualOrderData(orders: SalonOrderHistory[], catalogue: Ca
   let outOfStockCount = 0;
 
   for (const line of recentOrder.lines) {
-    const catItem = catalogue.find(
-      (c) => c.code.toLowerCase() === line.code.toLowerCase() || c.product_name === line.product_name,
-    );
+    const catItem = catalogue.find((c) => c.code.toLowerCase() === line.code.toLowerCase());
 
     if (!catItem) continue;
 

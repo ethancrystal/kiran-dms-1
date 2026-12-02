@@ -1,5 +1,6 @@
 import { rupees } from "./money";
 import { generateQrCode } from "./qr";
+import { computeReceiptSignature } from "./receipt-server";
 
 export interface ReceiptQrData {
   receiptNumber: string;
@@ -10,40 +11,41 @@ export interface ReceiptQrData {
   paymentMethod?: string;
 }
 
-const SALT = "kiran-dms-receipt-v1-seal";
-
 /**
  * Computes a deterministic, tamper-evident 16-character hex checksum
- * for a receipt based on its immutable core attributes.
+ * for a receipt based on its immutable core attributes using the server-held secret.
  */
 export async function generateReceiptSignature(params: {
   receiptNumber: string;
   amountPaisa: number | bigint;
   issuedAt: string;
 }): Promise<string> {
-  const normDate = new Date(params.issuedAt).toISOString().split("T")[0]; // normalized date component
-  const message = `${params.receiptNumber}:${params.amountPaisa.toString()}:${normDate}:${SALT}`;
-
-  if (typeof crypto !== "undefined" && crypto.subtle) {
-    const encoder = new TextEncoder();
-    const digest = await crypto.subtle.digest("SHA-256", encoder.encode(message));
-    const hex = Array.from(new Uint8Array(digest))
-      .map((b) => b.toString(16).padStart(2, "0"))
-      .join("");
-    return hex.slice(0, 16);
+  if (typeof window !== "undefined") {
+    try {
+      const res = await fetch("/api/receipts/sign", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          receiptNumber: params.receiptNumber,
+          amountPaisa: params.amountPaisa.toString(),
+          issuedAt: params.issuedAt,
+        }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.signature) return data.signature;
+      }
+    } catch {
+      // Fallback to local server-held computation if offline/testing
+    }
   }
 
-  // Pure JS fallback if SubtleCrypto is unavailable
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < message.length; i++) {
-    hash ^= message.charCodeAt(i);
-    hash += (hash << 1) + (hash << 4) + (hash << 7) + (hash << 8) + (hash << 24);
-  }
-  return (hash >>> 0).toString(16).padStart(8, "0");
+  return computeReceiptSignature(params);
 }
 
 /**
  * Validates whether a provided receipt signature matches the canonical receipt details.
+ * Evaluates against the server-held key.
  */
 export async function verifyReceiptSignature(
   params: {
@@ -54,7 +56,27 @@ export async function verifyReceiptSignature(
   signature: string,
 ): Promise<boolean> {
   if (!signature || signature.length < 8) return false;
-  const expected = await generateReceiptSignature(params);
+
+  if (typeof window !== "undefined") {
+    try {
+      const url = new URL("/api/receipts/verify", window.location.origin);
+      url.searchParams.set("num", params.receiptNumber);
+      url.searchParams.set("amt", params.amountPaisa.toString());
+      url.searchParams.set("dt", params.issuedAt);
+      url.searchParams.set("sig", signature);
+
+      const res = await fetch(url.toString());
+      if (res.ok) {
+        const data = await res.json();
+        return Boolean(data.valid);
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  }
+
+  const expected = await computeReceiptSignature(params);
   return expected.toLowerCase() === signature.toLowerCase();
 }
 

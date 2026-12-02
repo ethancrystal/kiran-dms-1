@@ -442,7 +442,7 @@ describe("1. Salon Product Dispute Submission (app.salon_submit_product_dispute)
       "Rep dispute attempt",
     ]);
     expect(errRep).toBeDefined();
-    expect(errRep).toContain("only salon accounts can submit product disputes");
+    expect(errRep).toContain("this login has no active salon account");
   });
 });
 

@@ -32,18 +32,10 @@ create index if not exists audit_epoch_seal_date_idx on control.audit_epoch_seal
 create index if not exists audit_epoch_seal_seq_idx on control.audit_epoch_seal (start_seq, end_seq);
 
 -- 2. Append-Only Immutability Trigger
-create or replace function control.forbid_audit_epoch_mutation()
-returns trigger
-language plpgsql as $$
-begin
-  raise exception 'audit epoch seals are append-only and cannot be updated or deleted (H-06, H-17)';
-end;
-$$;
-
 drop trigger if exists trg_audit_epoch_seal_immutable on control.audit_epoch_seal;
 create trigger trg_audit_epoch_seal_immutable
   before update or delete on control.audit_epoch_seal
-  for each row execute function control.forbid_audit_epoch_mutation();
+  for each row execute function control.forbid_mutation();
 
 -- 3. RLS Select Policy
 drop policy if exists audit_epoch_seal_select_policy on control.audit_epoch_seal;
@@ -221,51 +213,24 @@ returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare
   v_role public.app_role := app.assert_actor_ready();
+  v_res record;
   v_min_seq bigint;
   v_max_seq bigint;
-  v_count integer := 0;
-  v_broken_seq bigint := null;
-  r record;
-  v_expected_prev_hash text := null;
 begin
   if v_role not in ('owner', 'manager') then
     perform app.raise_denied('only office managers and owners verify the audit chain');
   end if;
 
-  select coalesce(p_start_seq, min(seq)), coalesce(p_end_seq, max(seq))
-  into v_min_seq, v_max_seq
-  from control.audit_event;
+  select ok, checked, first_bad_seq into v_res from control.verify_audit_chain();
 
-  if v_min_seq is null or v_max_seq is null then
-    return jsonb_build_object(
-      'is_valid', true,
-      'checked_events_count', 0,
-      'start_seq', null,
-      'end_seq', null,
-      'broken_seq', null
-    );
-  end if;
-
-  for r in (
-    select seq, prev_hash, hash
-    from control.audit_event
-    where seq between v_min_seq and v_max_seq
-    order by seq asc
-  ) loop
-    v_count := v_count + 1;
-    if v_expected_prev_hash is not null and r.prev_hash <> v_expected_prev_hash then
-      v_broken_seq := r.seq;
-      exit;
-    end if;
-    v_expected_prev_hash := r.hash;
-  end loop;
+  select min(seq), max(seq) into v_min_seq, v_max_seq from control.audit_event;
 
   return jsonb_build_object(
-    'is_valid', (v_broken_seq is null),
-    'checked_events_count', v_count,
+    'is_valid', coalesce(v_res.ok, true),
+    'checked_events_count', coalesce(v_res.checked, 0),
     'start_seq', v_min_seq,
     'end_seq', v_max_seq,
-    'broken_seq', v_broken_seq
+    'broken_seq', v_res.first_bad_seq
   );
 end;
 $$;

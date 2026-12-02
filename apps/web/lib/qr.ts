@@ -459,6 +459,16 @@ export function generateQrCode(text: string, ecLevel: ErrorCorrectionLevel = "M"
     isFunction[size - 1 - i][8] = true;
   }
 
+  // Reserve version info modules for version >= 7
+  if (version >= 7) {
+    for (let r = 0; r < 6; r++) {
+      for (let c = 0; c < 3; c++) {
+        isFunction[r][size - 11 + c] = true;
+        isFunction[size - 11 + c][r] = true;
+      }
+    }
+  }
+
   // 6. Encode data and place codewords
   const codewords = encodeData(data, version, ecLevel);
   const dataBits: boolean[] = [];
@@ -514,6 +524,31 @@ export function generateQrCode(text: string, ecLevel: ErrorCorrectionLevel = "M"
     // Split between top-right and bottom-left
     if (i < 8) matrix[size - 1 - i][8] = bit;
     else matrix[8][size - 15 + i] = bit;
+  }
+
+  // 9. Place Version Information (18-bit BCH code for versions 7-10 per ISO/IEC 18004)
+  const VERSION_INFO: Record<number, number> = {
+    7: 0x07c94,
+    8: 0x085bc,
+    9: 0x09a99,
+    10: 0x0a4d3,
+  };
+
+  if (version >= 7) {
+    const vInfo = VERSION_INFO[version];
+    if (vInfo !== undefined) {
+      for (let i = 0; i < 18; i++) {
+        const bit = ((vInfo >>> i) & 1) === 1;
+        const rowOffset = i % 3;
+        const colOffset = Math.floor(i / 3);
+
+        // Bottom-left 3x6 block (above bottom-left finder)
+        matrix[size - 11 + rowOffset][colOffset] = bit;
+
+        // Top-right 6x3 block (left of top-right finder)
+        matrix[colOffset][size - 11 + rowOffset] = bit;
+      }
+    }
   }
 
   return {

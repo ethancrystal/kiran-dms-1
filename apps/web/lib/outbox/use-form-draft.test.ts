@@ -1,7 +1,25 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { hasMeaningfulContent, readStoredDraft, removeStoredDraft, writeStoredDraft } from "./use-form-draft";
+import {
+  clearStoredDrafts,
+  getDraftStorageKey,
+  hasMeaningfulContent,
+  readStoredDraft,
+  removeStoredDraft,
+  writeStoredDraft,
+} from "./use-form-draft";
 
 describe("use-form-draft helper functions", () => {
+  describe("getDraftStorageKey", () => {
+    it("scopes storage key with accountId when provided", () => {
+      expect(getDraftStorageKey("visit_123", "account_abc")).toBe("kiran_draft_account_abc_visit_123");
+    });
+
+    it("uses standard key when accountId is null or undefined", () => {
+      expect(getDraftStorageKey("visit_123", null)).toBe("kiran_draft_visit_123");
+      expect(getDraftStorageKey("visit_123")).toBe("kiran_draft_visit_123");
+    });
+  });
+
   describe("hasMeaningfulContent", () => {
     it("returns false for completely empty or falsy object values", () => {
       expect(hasMeaningfulContent({ notes: "", outcome: null, location: undefined })).toBe(false);
@@ -43,6 +61,10 @@ describe("use-form-draft helper functions", () => {
         clear: vi.fn(() => {
           mockStorage = {};
         }),
+        get length() {
+          return Object.keys(mockStorage).length;
+        },
+        key: vi.fn((index: number) => Object.keys(mockStorage)[index] ?? null),
       };
 
       vi.stubGlobal("window", {
@@ -90,6 +112,34 @@ describe("use-form-draft helper functions", () => {
 
       const result = readStoredDraft(key);
       expect(result).toBeNull();
+    });
+
+    it("clears stored drafts scoped to a specific accountId", () => {
+      writeStoredDraft("kiran_draft_acc1_basket", { item: "shampoo" });
+      writeStoredDraft("kiran_draft_acc1_notes", { note: "hello" });
+      writeStoredDraft("kiran_draft_acc2_basket", { item: "conditioner" });
+      mockStorage["other_key"] = "keep";
+
+      clearStoredDrafts("acc1");
+
+      expect(readStoredDraft("kiran_draft_acc1_basket")).toBeNull();
+      expect(readStoredDraft("kiran_draft_acc1_notes")).toBeNull();
+      expect(readStoredDraft("kiran_draft_acc2_basket")).not.toBeNull();
+      expect(mockStorage["other_key"]).toBe("keep");
+    });
+
+    it("clears all stored drafts when accountId is null or omitted", () => {
+      writeStoredDraft("kiran_draft_acc1_basket", { item: "shampoo" });
+      writeStoredDraft("kiran_draft_acc2_basket", { item: "conditioner" });
+      writeStoredDraft("kiran_draft_unscoped", { note: "test" });
+      mockStorage["other_key"] = "keep";
+
+      clearStoredDrafts();
+
+      expect(readStoredDraft("kiran_draft_acc1_basket")).toBeNull();
+      expect(readStoredDraft("kiran_draft_acc2_basket")).toBeNull();
+      expect(readStoredDraft("kiran_draft_unscoped")).toBeNull();
+      expect(mockStorage["other_key"]).toBe("keep");
     });
   });
 });

@@ -5,6 +5,11 @@
 --               Zero Supplier Cost Leakage (H-01, H-05).
 -- =============================================================================
 
+-- 0. Update doc_counter constraint to permit 'MAN' manifest document numbers
+alter table control.doc_counter drop constraint if exists doc_counter_doc_type_check;
+alter table control.doc_counter add constraint doc_counter_doc_type_check
+  check (doc_type in ('INV', 'R', 'CN', 'WO', 'RET', 'CRN', 'STM', 'CMS', 'DSP', 'MAN'));
+
 -- 1. Dispatch Manifest Header
 create table if not exists public.dispatch_manifest (
   id                         uuid primary key default gen_random_uuid(),
@@ -156,7 +161,8 @@ create or replace function app.office_create_dispatch_manifest(
   p_driver_phone text default null,
   p_driver_cnic_last4 text default null,
   p_box_counts integer[] default null,
-  p_weights_grams integer[] default null
+  p_weights_grams integer[] default null,
+  p_consignment_id text default null
 )
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -215,12 +221,12 @@ begin
 
   -- Insert manifest header
   insert into public.dispatch_manifest (
-    id, manifest_number, courier_code, courier_driver_name, courier_driver_phone,
+    id, manifest_number, courier_code, courier_consignment_id, courier_driver_name, courier_driver_phone,
     courier_driver_cnic_last4, status, total_orders, total_weight_grams,
     total_value_paisa, created_by, created_at, updated_at
   )
   values (
-    v_manifest_id, v_manifest_num, p_courier_code, p_driver_name, p_driver_phone,
+    v_manifest_id, v_manifest_num, p_courier_code, p_consignment_id, p_driver_name, p_driver_phone,
     p_driver_cnic_last4, 'draft', v_order_count, 0,
     v_total_value_paisa, auth.uid(), now(), now()
   );
@@ -280,7 +286,7 @@ end;
 $$;
 
 grant execute on function app.office_create_dispatch_manifest(
-  text, uuid[], text, text, text, integer[], integer[]
+  text, uuid[], text, text, text, integer[], integer[], text
 ) to authenticated;
 
 -- 5.3 Seal dispatch manifest
@@ -326,7 +332,8 @@ create or replace function app.office_handover_dispatch_manifest(
   p_consignment_id text default null,
   p_driver_name text default null,
   p_driver_phone text default null,
-  p_driver_cnic_last4 text default null
+  p_driver_cnic_last4 text default null,
+  p_client_id uuid default null
 )
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -369,7 +376,7 @@ end;
 $$;
 
 grant execute on function app.office_handover_dispatch_manifest(
-  uuid, text, text, text, text
+  uuid, text, text, text, text, uuid
 ) to authenticated;
 
 -- 5.5 List dispatch manifests

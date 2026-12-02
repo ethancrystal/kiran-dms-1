@@ -14,7 +14,7 @@ import { SalonQuickReorder } from "@/components/salon/salon-quick-reorder";
 import { SalonInvoices } from "@/components/salon-invoices";
 import { basketErrors, type FieldError, generalError } from "@/lib/form-validation";
 import { rupees } from "@/lib/money";
-import { useFormDraft } from "@/lib/outbox/use-form-draft";
+import { clearStoredDrafts, useFormDraft } from "@/lib/outbox/use-form-draft";
 import { SALON_WAITING_TEXT } from "@/lib/overview";
 import { signedImageUrls } from "@/lib/product-images";
 import { rpc } from "@/lib/rpc";
@@ -261,6 +261,7 @@ export default function SalonHome() {
         type="button"
         className="inline link"
         onClick={async () => {
+          clearStoredDrafts();
           await supabaseBrowser().auth.signOut();
           window.location.assign("/salon/login");
         }}

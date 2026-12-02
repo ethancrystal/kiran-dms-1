@@ -131,6 +131,7 @@ beforeAll(async () => {
 
 describe("P2-03: Bank Reconciliation Engine (PAY-06)", () => {
   it("imports bank statement lines and auto-matches matching transfer payments and deposits", async () => {
+    const today = (await one("postgres", "select app.karachi_today()::text as d")).d as string;
     const importRes = await run(
       MANAGER,
       `select app.office_import_bank_statement(
@@ -142,28 +143,28 @@ describe("P2-03: Bank Reconciliation Engine (PAY-06)", () => {
       [
         JSON.stringify([
           {
-            txn_date: "2026-11-28",
+            txn_date: today,
             description: "Online IBFT Salon Transfer",
             reference: null,
             amount_paisa: 1500000,
             balance_paisa: 11500000,
           },
           {
-            txn_date: "2026-11-28",
+            txn_date: today,
             description: "Cash Deposit at Branch",
             reference: null,
             amount_paisa: 5000000,
             balance_paisa: 16500000,
           },
           {
-            txn_date: "2026-11-28",
+            txn_date: today,
             description: "Unknown IBFT Transfer",
             reference: "MISC-999",
             amount_paisa: 320000,
             balance_paisa: 16820000,
           },
           {
-            txn_date: "2026-11-28",
+            txn_date: today,
             description: "SMS Alert Fee",
             reference: "CHG-001",
             amount_paisa: -5000,

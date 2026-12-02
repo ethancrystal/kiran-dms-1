@@ -191,4 +191,30 @@ describe("computeUsualOrderData", () => {
     expect(result?.availableLines).toHaveLength(0);
     expect(result?.estimatedTotalPaisa).toBe(0);
   });
+
+  it("does not match catalogue items by product_name when SKU code differs", () => {
+    const orders: SalonOrderHistory[] = [
+      {
+        order_id: "ord-diff-code",
+        created_at: "2026-11-27T10:00:00.000Z",
+        status: "delivered",
+        lines: [
+          {
+            line_no: 1,
+            code: "SH-OLD",
+            product_name: "Clarifying Shampoo 500ml",
+            variant: "500ml",
+            qty: 2,
+            unit_price_paisa: 120000,
+            line_total_paisa: 240000,
+          },
+        ],
+      },
+    ];
+
+    const result = computeUsualOrderData(orders, catalogue);
+    expect(result).not.toBeNull();
+    expect(result?.lines).toHaveLength(0);
+    expect(result?.estimatedTotalPaisa).toBe(0);
+  });
 });

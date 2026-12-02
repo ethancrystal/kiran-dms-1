@@ -6,6 +6,7 @@ import { enqueue } from "./queue";
 import { CANNOT_END, ownOutbox, type SignOutOutcome, signOutOfPhone } from "./sign-out";
 import { openIdbStore } from "./store-idb";
 import type { Dependency, OutboxFn, OutboxItem, SyncAttempt } from "./types";
+import { clearStoredDrafts } from "./use-form-draft";
 
 // The rep app's way to save an action (P1-09, NFR-01): `submit` writes it to the phone first and
 // then tries to send it. With signal the rep gets the database's answer at once; without, the item
@@ -130,6 +131,9 @@ const captureUserId = async (): Promise<string> => captureOwner(await liveSessio
 
 const forgetRep = (): void => {
   try {
+    const rememberedId = window.localStorage.getItem(USER_KEY);
+    clearStoredDrafts(rememberedId);
+    clearStoredDrafts(null);
     window.localStorage.removeItem(USER_KEY);
   } catch {
     // A browser that blocks this storage never remembered the rep either.
@@ -281,6 +285,7 @@ const signingOut = async (): Promise<string | null> => holder(await liveSession(
  * of theirs is unsent. The remembered rep is dropped by sign-out itself, once the session has ended.
  */
 async function wipeOwnData(): Promise<void> {
+  clearStoredDrafts();
   await ownOutbox(openIdbStore, signingOut).wipe();
   changed({ held: "none", lastSyncAt: null, error: null });
 }

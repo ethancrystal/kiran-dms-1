@@ -234,7 +234,7 @@ export default function AuditAndRemindersPage() {
               Immutable end-of-day blocks (`control.audit_epoch_seal`) with composite SHA-256 Merkle roots.
             </p>
           </div>
-          {(session?.role === "owner" || session?.role === "manager") && (
+          {session?.role === "owner" && (
             <button
               type="button"
               className="inline text-sm bg-emerald-700 text-white hover:bg-emerald-800 px-3 py-1.5 rounded"

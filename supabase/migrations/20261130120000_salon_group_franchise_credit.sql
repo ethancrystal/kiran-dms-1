@@ -63,6 +63,17 @@ declare
   v_is_quarantined    boolean := false;
   v_reason            text := null;
 begin
+  -- Caller authorization: Office (with AAL2) can view any; Salon can only view own group
+  if app.is_office() then
+    null;
+  elsif app.my_salon_id() is not null then
+    if not exists (select 1 from public.salon s where s.id = app.assert_salon_member() and s.salon_group_id = p_group_id) then
+      perform app.raise_denied('salons can only view their own group credit');
+    end if;
+  else
+    perform app.raise_denied('unauthorized credit evaluation');
+  end if;
+
   -- Advisory transactional lock to prevent concurrent multi-branch credit overdrawing
   perform pg_advisory_xact_lock(hashtext('salon_group_credit_' || p_group_id::text));
 
@@ -78,18 +89,13 @@ begin
   where s.salon_group_id = p_group_id;
 
   -- Detect oldest overdue installment among any branch in the group
-  select coalesce(max(greatest(app.karachi_today() - i.due_on, 0)), 0)::integer
+  select coalesce(max(greatest(app.karachi_today() - inst.due_on, 0)), 0)::integer
   into v_max_overdue_days
-  from public.installment i
-  left join (
-    select pa0.installment_id, sum(pa0.amount_paisa) as paid
-    from public.payment_allocation pa0
-    group by pa0.installment_id
-  ) pa on pa.installment_id = i.id
-  join public.salon s on s.id = i.salon_id
+  from public.salon s
+  cross join lateral app.installment_state(s.id) inst
   where s.salon_group_id = p_group_id
-    and (i.amount_due_paisa - coalesce(pa.paid, 0)) > 0
-    and i.due_on < app.karachi_today();
+    and inst.remaining_paisa > 0
+    and inst.due_on < app.karachi_today();
 
   -- Contagion and quarantine logic
   if v_group.group_status = 'suspended' then
@@ -280,16 +286,10 @@ begin
     'individual_credit_limit_paisa', coalesce(sc.credit_limit_paisa, 0)::bigint,
     'exposure_paisa', app.salon_exposure(s.id),
     'oldest_overdue_days', coalesce((
-      select max(greatest(app.karachi_today() - i.due_on, 0))
-      from public.installment i
-      left join (
-        select pa0.installment_id, sum(pa0.amount_paisa) as paid
-        from public.payment_allocation pa0
-        group by pa0.installment_id
-      ) pa on pa.installment_id = i.id
-      where i.salon_id = s.id
-        and (i.amount_due_paisa - coalesce(pa.paid, 0)) > 0
-        and i.due_on < app.karachi_today()
+      select max(greatest(app.karachi_today() - inst.due_on, 0))
+      from app.installment_state(s.id) inst
+      where inst.remaining_paisa > 0
+        and inst.due_on < app.karachi_today()
     ), 0)::integer
   ) order by s.name asc), '[]'::jsonb)
   into v_branches
@@ -418,8 +418,12 @@ end;
 $$;
 
 create or replace function app.office_evaluate_order_credit(p_order_id uuid) returns public.sales_order
-language sql security definer set search_path = '' as $$
-  select app.evaluate_order(p_order_id);
+language plpgsql security definer set search_path = '' as $$
+declare
+  v_role public.app_role := app.assert_office();
+begin
+  return app.evaluate_order(p_order_id);
+end;
 $$;
 
 -- 11. Privileges

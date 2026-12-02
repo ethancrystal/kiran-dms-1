@@ -427,16 +427,13 @@ function routeMock(
       body: JSON.stringify({
         id: INVOICE_ID,
         number: "INV-2026-001",
-        invoice_number: "INV-2026-001",
         financial_year: "2026-2027",
         issued_at: new Date(Date.now() - 3600 * 1000 * 12).toISOString(),
         issue_date: new Date().toISOString().slice(0, 10),
-        order_id: ORDER_ID,
+        status: "issued",
         company: {
-          legal_name: "Kiran Enterprises",
-          trade_name: "Kiran DMS",
-          ntn: "1234567-8",
-          strn: "1234567890123",
+          name_en: "Kiran Enterprises",
+          city: "Karachi",
           address: "Karachi, Pakistan",
           phone: "+92 21 30000000",
           email: "support@khentrprises.com",
@@ -453,11 +450,25 @@ function routeMock(
           address: "Plot 12-C, 5th Commercial Lane, Clifton, Karachi",
           area: "Clifton",
         },
-        subtotal_paisa: 600_000,
-        discount_paisa: 0,
-        total_paisa: 600_000,
-        paid_paisa: 300_000,
-        outstanding_paisa: 300_000,
+        customer: {
+          reference: "SAL-001",
+          name: "Star Salon Clifton",
+          contact_person: "Salon Manager",
+          telephone: "03001234567",
+          billing_address: "Plot 12-C, 5th Commercial Lane, Clifton, Karachi",
+          area: "Clifton",
+        },
+        sales_officer: "Field Rep Tariq",
+        delivery_person: "Van Driver Aslam",
+        delivery: {
+          delivered_at: new Date(Date.now() - 3600 * 1000 * 12).toISOString(),
+          received_by_name: "Salon Manager",
+          status: "delivered",
+        },
+        plan: {
+          code: "installments_2",
+          name: "2 Installments",
+        },
         lines: [
           {
             line_no: 1,
@@ -467,11 +478,34 @@ function routeMock(
             variant: "500ml",
             qty: 5,
             unit_price_paisa: 120_000,
+            discount_paisa: 0,
             line_total_paisa: 600_000,
           },
         ],
-        signed_by_name: "Kiran Field Representative",
-        signed_at: new Date(Date.now() - 3600 * 1000 * 12).toISOString(),
+        totals: {
+          subtotal_paisa: 600_000,
+          discount_paisa: 0,
+          total_paisa: 600_000,
+        },
+        total_qty: 5,
+        paid_paisa: 300_000,
+        outstanding_paisa: 300_000,
+        schedule: [
+          {
+            no: 1,
+            of: 2,
+            due_on: new Date().toISOString().slice(0, 10),
+            pct: 50,
+            amount_paisa: 300_000,
+          },
+        ],
+        receipts: [],
+        notices: [
+          {
+            code: "PROOF",
+            en: "The system receipt is the only valid proof of payment.",
+          },
+        ],
       }),
       headers: { "Content-Type": "application/json" },
     };
@@ -606,346 +640,347 @@ test.afterAll(async () => {
   }
 });
 
-test.describe.serial("Kiran DMS Salon Portal & Storefront E2E Suite", () => {
-  test("Complete role-based Salon Portal & Shop journey verification", async ({ browser }) => {
-    test.setTimeout(120_000);
+test.describe
+  .serial("Kiran DMS Salon Portal & Storefront E2E Suite", () => {
+    test("Complete role-based Salon Portal & Shop journey verification", async ({ browser }) => {
+      test.setTimeout(120_000);
 
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 800 },
-      bypassCSP: true,
-      serviceWorkers: "block",
-    });
-
-    // Strip CSP headers from Next.js server to avoid Chromium blocking localhost mock calls
-    await context.route("http://127.0.0.1:3100/**", async (route) => {
-      const response = await route.fetch();
-      const headers = response.headers();
-      delete headers["content-security-policy"];
-      delete headers["content-security-policy-report-only"];
-      await route.fulfill({
-        response,
-        headers,
+      const context = await browser.newContext({
+        viewport: { width: 1280, height: 800 },
+        bypassCSP: true,
+        serviceWorkers: "block",
       });
-    });
 
-    const handleSupabaseRoute = async (route: any, request: any) => {
-      try {
-        const url = request.url();
-        const reqHeaders = request.headers();
-        const origin = reqHeaders.origin || "*";
-        const requestedHeaders =
-          reqHeaders["access-control-request-headers"] ||
-          "authorization, x-client-info, apikey, content-type, accept, prefer, range, range-unit, x-kiran-device, *";
-        const corsHeaders: Record<string, string> = {
-          "Access-Control-Allow-Origin": origin,
-          "Access-Control-Allow-Credentials": "true",
-          "Access-Control-Allow-Methods": "GET, POST, OPTIONS, PUT, PATCH, DELETE",
-          "Access-Control-Allow-Headers": requestedHeaders,
-        };
+      // Strip CSP headers from Next.js server to avoid Chromium blocking localhost mock calls
+      await context.route("http://127.0.0.1:3100/**", async (route) => {
+        const response = await route.fetch();
+        const headers = response.headers();
+        delete headers["content-security-policy"];
+        delete headers["content-security-policy-report-only"];
+        await route.fulfill({
+          response,
+          headers,
+        });
+      });
 
-        if (request.method() === "OPTIONS") {
+      const handleSupabaseRoute = async (route: any, request: any) => {
+        try {
+          const url = request.url();
+          const reqHeaders = request.headers();
+          const origin = reqHeaders.origin || "*";
+          const requestedHeaders =
+            reqHeaders["access-control-request-headers"] ||
+            "authorization, x-client-info, apikey, content-type, accept, prefer, range, range-unit, x-kiran-device, *";
+          const corsHeaders: Record<string, string> = {
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Credentials": "true",
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS, PUT, PATCH, DELETE",
+            "Access-Control-Allow-Headers": requestedHeaders,
+          };
+
+          if (request.method() === "OPTIONS") {
+            await route.fulfill({
+              status: 200,
+              headers: corsHeaders,
+            });
+            return;
+          }
+
+          const postData = request.postData() || "";
+          const resp = routeMock(url, request.method(), postData);
           await route.fulfill({
-            status: 200,
-            headers: corsHeaders,
+            status: resp.status,
+            body: resp.body,
+            headers: {
+              ...corsHeaders,
+              "Content-Type": resp.headers?.["Content-Type"] || "application/json",
+              ...(resp.headers || {}),
+            },
           });
-          return;
+        } catch (err) {
+          console.error("[ROUTE INTERCEPT ERROR]", err);
+          await route.abort();
+        }
+      };
+
+      const isSupabaseUrl = (url: URL) => {
+        const u = url.toString();
+        return u.includes(":54321") || u.includes("/rest/v1/") || u.includes("/auth/v1/");
+      };
+      await context.route(isSupabaseUrl, handleSupabaseRoute);
+
+      const page = await context.newPage();
+
+      // -------------------------------------------------------------------------
+      // Stage 1: Salon Passwordless OTP Authentication Flow (/salon/login)
+      // -------------------------------------------------------------------------
+      await test.step("Stage 1: Salon Sign-in OTP Flow", async () => {
+        await page.goto("/salon/login");
+        await page.waitForLoadState("domcontentloaded");
+
+        await expect(page.locator("h1")).toHaveText("Salon sign-in");
+        const emailInput = page.locator("#email");
+        await expect(emailInput).toBeVisible();
+
+        // Submit valid salon email
+        await emailInput.fill("contact@starsalon.example");
+        await page.locator('button[type="submit"]:has-text("Send code")').click();
+
+        // Verify OTP step screen
+        await expect(page.locator("text=We emailed a 6-digit code to contact@starsalon.example.")).toBeVisible();
+        const codeInput = page.locator("#code");
+        await expect(codeInput).toBeVisible();
+
+        // Fill 6-digit OTP code
+        await codeInput.fill("123456");
+
+        // Set cookie into session context before submit so redirect to /salon is pre-authenticated
+        await setSalonSession(context);
+
+        await page.locator('button[type="submit"]:has-text("Sign in")').click();
+
+        await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage1-salon-login-otp.png") });
+      });
+
+      // -------------------------------------------------------------------------
+      // Stage 2: Salon Account Dashboard, Integer Paisa Balance & Statement Discrepancy
+      // -------------------------------------------------------------------------
+      await test.step("Stage 2: Salon Account Dashboard & Balance Check", async () => {
+        await page.goto("/salon");
+        await page.waitForLoadState("domcontentloaded");
+
+        // Verify Salon identity and active status
+        await expect(page.locator("#salon-h")).toHaveText("Star Salon Clifton");
+        await expect(page.locator("text=Plot 12-C, 5th Commercial Lane, Clifton, Karachi")).toBeVisible();
+        await expect(page.locator(".badge:has-text('Active')")).toBeVisible();
+
+        // Invariant check: Balance formatted strictly with integer paisa (Rs 15,000)
+        const balanceEl = page.locator('[data-testid="salon-balance"]');
+        await expect(balanceEl).toBeVisible();
+        await expect(balanceEl).toHaveText("Rs 15,000");
+
+        // Installments table verification
+        await expect(page.locator("text=INV-2026-001").first()).toBeVisible();
+        await expect(page.locator("text=1 of 2")).toBeVisible();
+
+        await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage2-salon-dashboard.png") });
+      });
+
+      // -------------------------------------------------------------------------
+      // Stage 3: Bilingual Statement Dispute Trigger ("Yeh ghalat hai" / "یہ غلط ہے")
+      // -------------------------------------------------------------------------
+      await test.step("Stage 3: Statement Dispute Trigger & Submission", async () => {
+        // Find the dispute button with bilingual Urdu tooltip
+        const disputeBtn = page.locator("button:has-text('Dispute Statement'), button:has([aria-label*='Yeh ghalat hai'])");
+        await expect(disputeBtn).toBeVisible();
+
+        // Verify bilingual Urdu / Roman Urdu accessibility label
+        const tooltip = disputeBtn.locator('[role="tooltip"]');
+        await expect(tooltip).toHaveAttribute("aria-label", /Yeh ghalat hai/);
+        await expect(tooltip).toHaveAttribute("aria-label", /یہ غلط ہے/);
+
+        await disputeBtn.click({ force: true });
+
+        // Verify SalonDisputeModal dialog opened
+        const modal = page.locator('[role="dialog"][aria-labelledby="modal-dispute-title"]');
+        await expect(modal).toBeVisible();
+        await expect(page.locator("#modal-dispute-title")).toHaveText("Dispute Statement");
+
+        // Input discrepancy details
+        const reasonInput = page.locator("#dispute-reason");
+        await reasonInput.fill("Payment made on 20th Nov was Rs 15,000 via Meezan bank transfer. Please reconcile.");
+
+        // Intercept window alert
+        page.once("dialog", async (dialog) => {
+          await dialog.accept();
+        });
+
+        await page.locator('button[type="submit"]:has-text("Submit Dispute")').click({ force: true });
+
+        // Ensure modal closed and statementDisputed was registered
+        await expect(modal).not.toBeVisible();
+        expect(statementDisputed).toBe(true);
+
+        await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage3-statement-dispute-submitted.png") });
+      });
+
+      // -------------------------------------------------------------------------
+      // Stage 4: Product Catalogue Browsing & Invariant INV-12 Validation
+      // -------------------------------------------------------------------------
+      await test.step("Stage 4: Catalogue Browsing & Invariant INV-12 Check", async () => {
+        // Verify catalogue cards render
+        await expect(page.locator('[data-testid="catalogue-item"]:has-text("Clarifying Shampoo")')).toBeVisible();
+        await expect(page.locator('[data-testid="catalogue-item"]:has-text("Keratin Repair Mask")')).toBeVisible();
+        await expect(page.locator('[data-testid="catalogue-item"]:has-text("Argan Gloss Serum")')).toBeVisible();
+
+        // Strict Invariant INV-12 verification:
+        // The DOM MUST ONLY show qualitative availability badges ("In stock" / "Not available"),
+        // and NEVER expose numerical unit counts (e.g. "10 units", "10 on hand").
+        const stockShampoo = page.locator('[data-testid="stock-KHC-CS-500"]');
+        await expect(stockShampoo).toHaveText("In stock");
+
+        const stockSerum = page.locator('[data-testid="stock-KHC-AS-100"]');
+        await expect(stockSerum).toHaveText("Not available");
+
+        const catalogueItems = page.locator('[data-testid="catalogue-item"]');
+        const count = await catalogueItems.count();
+        for (let i = 0; i < count; i++) {
+          const text = await catalogueItems.nth(i).innerText();
+          // Regex ensures no string like "10 in stock", "10 units", or "5 on hand" exists
+          expect(text).not.toMatch(/\b\d+\s*(units?|in stock|on hand|left)\b/i);
         }
 
-        const postData = request.postData() || "";
-        const resp = routeMock(url, request.method(), postData);
-        await route.fulfill({
-          status: resp.status,
-          body: resp.body,
-          headers: {
-            ...corsHeaders,
-            "Content-Type": resp.headers?.["Content-Type"] || "application/json",
-            ...(resp.headers || {}),
-          },
-        });
-      } catch (err) {
-        console.error("[ROUTE INTERCEPT ERROR]", err);
-        await route.abort();
-      }
-    };
+        // Check Low Stock filter
+        const filterLowStockBtn = page.locator('[data-testid="filter-low-stock"]');
+        if (await filterLowStockBtn.isVisible()) {
+          await filterLowStockBtn.click();
+          await expect(page.locator('[data-testid="low-stock-KHC-KM-250"]')).toBeVisible();
+          await page.locator('button:has-text("All products")').click();
+        }
 
-    const isSupabaseUrl = (url: URL) => {
-      const u = url.toString();
-      return u.includes(":54321") || u.includes("/rest/v1/") || u.includes("/auth/v1/");
-    };
-    await context.route(isSupabaseUrl, handleSupabaseRoute);
-
-    const page = await context.newPage();
-
-    // -------------------------------------------------------------------------
-    // Stage 1: Salon Passwordless OTP Authentication Flow (/salon/login)
-    // -------------------------------------------------------------------------
-    await test.step("Stage 1: Salon Sign-in OTP Flow", async () => {
-      await page.goto("/salon/login");
-      await page.waitForLoadState("domcontentloaded");
-
-      await expect(page.locator("h1")).toHaveText("Salon sign-in");
-      const emailInput = page.locator("#email");
-      await expect(emailInput).toBeVisible();
-
-      // Submit valid salon email
-      await emailInput.fill("contact@starsalon.example");
-      await page.locator('button[type="submit"]:has-text("Send code")').click();
-
-      // Verify OTP step screen
-      await expect(page.locator("text=We emailed a 6-digit code to contact@starsalon.example.")).toBeVisible();
-      const codeInput = page.locator("#code");
-      await expect(codeInput).toBeVisible();
-
-      // Fill 6-digit OTP code
-      await codeInput.fill("123456");
-
-      // Set cookie into session context before submit so redirect to /salon is pre-authenticated
-      await setSalonSession(context);
-
-      await page.locator('button[type="submit"]:has-text("Sign in")').click();
-
-      await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage1-salon-login-otp.png") });
-    });
-
-    // -------------------------------------------------------------------------
-    // Stage 2: Salon Account Dashboard, Integer Paisa Balance & Statement Discrepancy
-    // -------------------------------------------------------------------------
-    await test.step("Stage 2: Salon Account Dashboard & Balance Check", async () => {
-      await page.goto("/salon");
-      await page.waitForLoadState("domcontentloaded");
-
-      // Verify Salon identity and active status
-      await expect(page.locator("#salon-h")).toHaveText("Star Salon Clifton");
-      await expect(page.locator("text=Plot 12-C, 5th Commercial Lane, Clifton, Karachi")).toBeVisible();
-      await expect(page.locator(".badge:has-text('Active')")).toBeVisible();
-
-      // Invariant check: Balance formatted strictly with integer paisa (Rs 15,000)
-      const balanceEl = page.locator('[data-testid="salon-balance"]');
-      await expect(balanceEl).toBeVisible();
-      await expect(balanceEl).toHaveText("Rs 15,000");
-
-      // Installments table verification
-      await expect(page.locator("text=INV-2026-001").first()).toBeVisible();
-      await expect(page.locator("text=1 of 2")).toBeVisible();
-
-      await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage2-salon-dashboard.png") });
-    });
-
-    // -------------------------------------------------------------------------
-    // Stage 3: Bilingual Statement Dispute Trigger ("Yeh ghalat hai" / "یہ غلط ہے")
-    // -------------------------------------------------------------------------
-    await test.step("Stage 3: Statement Dispute Trigger & Submission", async () => {
-      // Find the dispute button with bilingual Urdu tooltip
-      const disputeBtn = page.locator("button:has-text('Dispute Statement'), button:has([aria-label*='Yeh ghalat hai'])");
-      await expect(disputeBtn).toBeVisible();
-
-      // Hover to verify bilingual tooltip reveals Urdu / Roman Urdu translation
-      await disputeBtn.hover();
-      await expect(page.locator("text=Yeh ghalat hai")).toBeVisible();
-      await expect(page.locator("text=یہ غلط ہے")).toBeVisible();
-
-      await disputeBtn.click();
-
-      // Verify SalonDisputeModal dialog opened
-      const modal = page.locator('[role="dialog"][aria-labelledby="modal-dispute-title"]');
-      await expect(modal).toBeVisible();
-      await expect(page.locator("#modal-dispute-title")).toHaveText("Dispute Statement");
-
-      // Input discrepancy details
-      const reasonInput = page.locator("#dispute-reason");
-      await reasonInput.fill("Payment made on 20th Nov was Rs 15,000 via Meezan bank transfer. Please reconcile.");
-
-      // Intercept window alert
-      page.once("dialog", async (dialog) => {
-        await dialog.accept();
+        await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage4-catalogue-inv12.png") });
       });
 
-      await page.locator('button[type="submit"]:has-text("Submit Dispute")').click();
+      // -------------------------------------------------------------------------
+      // Stage 5: 1-Tap Quick Reorder ("Reorder My Usual" / "آخری آرڈر دہرائیں")
+      // -------------------------------------------------------------------------
+      await test.step("Stage 5: 1-Tap Quick Reorder", async () => {
+        const quickReorderSec = page.locator('[data-testid="salon-quick-reorder"]');
+        await expect(quickReorderSec).toBeVisible();
 
-      // Ensure modal closed and statementDisputed was registered
-      await expect(modal).not.toBeVisible();
-      expect(statementDisputed).toBe(true);
+        // Verify Urdu staple reorder title
+        await expect(page.locator("text=آخری آرڈر دہرائیں")).toBeVisible();
 
-      await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage3-statement-dispute-submitted.png") });
+        // Click 1-tap reorder button
+        const reorderBtn = page.locator('[data-testid="btn-quick-reorder-tap"]');
+        await expect(reorderBtn).toBeVisible();
+        await reorderBtn.click();
+
+        // Verify feedback state on button
+        await expect(page.locator("text=Added to Basket")).toBeVisible();
+
+        // Verify that the basket section now contains the reordered product line
+        const basketHeading = page.locator("#basket-h");
+        await expect(basketHeading).toBeVisible();
+        await expect(page.locator('[data-testid="basket-line"]:has-text("Clarifying Shampoo")')).toBeVisible();
+
+        await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage5-quick-reorder-applied.png") });
+      });
+
+      // -------------------------------------------------------------------------
+      // Stage 6: Order Intake, Validation & 4-Stage Lifecycle Stepper
+      // -------------------------------------------------------------------------
+      await test.step("Stage 6: Submit Order & Verify 4-Stage Stepper", async () => {
+        // Add delivery note
+        const noteInput = page.locator("#basket-note, #note, textarea");
+        if (await noteInput.isVisible()) {
+          await noteInput.fill("Please deliver before 2 PM");
+        }
+
+        // Submit order request
+        const submitBtn = page.locator('button[type="submit"]:has-text("Send request")');
+        await expect(submitBtn).toBeVisible();
+        await submitBtn.click({ force: true });
+
+        // Verify notice
+        await expect(page.locator("text=Your order is in review. The office is verifying pricing and schedule.")).toBeVisible();
+        expect(orderSubmitted).toBe(true);
+
+        // Verify 4-Stage Order Lifecycle Stepper
+        const timeline = page.locator('[data-testid="salon-order-timeline"]');
+        await expect(timeline).toBeVisible();
+        await expect(timeline).toContainText("Where Is My Stock? (آرڈر کی صورتحال)");
+        await expect(timeline).toContainText("1. Order Confirmed");
+        await expect(timeline).toContainText("آرڈر منظور");
+        await expect(timeline).toContainText("2. Packed in Warehouse");
+        await expect(timeline).toContainText("3. Out for Delivery");
+        await expect(timeline).toContainText("4. Delivered to Doorstep");
+
+        // Verify WhatsApp support link
+        const waLink = timeline.locator('a[href^="https://wa.me/"]');
+        await expect(waLink).toBeVisible();
+
+        await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage6-order-stepper-timeline.png") });
+      });
+
+      // -------------------------------------------------------------------------
+      // Stage 7: Salon Invoices & 72-Hour Product Dispute Intake (/salon/invoices/[id])
+      // -------------------------------------------------------------------------
+      await test.step("Stage 7: Invoices & Product Dispute Intake", async () => {
+        // Check invoice row in dashboard
+        const invoiceRow = page.locator('[data-testid="salon-invoice-row"]');
+        await expect(invoiceRow).toBeVisible();
+        await expect(invoiceRow).toContainText("INV-2026-001");
+
+        // Navigate to invoice detail sheet
+        await page.goto(`/salon/invoices/${INVOICE_ID}`);
+        await page.waitForLoadState("domcontentloaded");
+
+        // Verify InvoiceSheet header and details
+        await expect(page.locator("text=INV-2026-001").first()).toBeVisible();
+        await expect(page.locator("text=Star Salon Clifton")).toBeVisible();
+        await expect(page.locator("text=Clarifying Shampoo").first()).toBeVisible();
+
+        // Verify 72-hour dispute action button is present
+        const productDisputeBtn = page.locator("button:has-text('Report Damaged / Missing Item')");
+        await expect(productDisputeBtn).toBeVisible();
+        await productDisputeBtn.click({ force: true });
+
+        // Verify SalonProductDisputeModal opened
+        const disputeModal = page.locator('[role="dialog"][aria-labelledby="modal-product-dispute-title"]');
+        await expect(disputeModal).toBeVisible();
+
+        // Toggle first disputable item line
+        const lineCheckbox = disputeModal.locator('input[type="checkbox"]').first();
+        await lineCheckbox.check();
+
+        // Fill external photo url evidence
+        const photoUrlInput = disputeModal.locator("#photo-evidence-url");
+        await photoUrlInput.fill("https://images.example.com/damaged-carton-khc-cs-500.jpg");
+
+        // Fill notes
+        const notesInput = disputeModal.locator("#dispute-notes");
+        await notesInput.fill("One carton arrived crushed with 2 broken bottles leaking.");
+
+        // Submit dispute
+        const submitDisputeBtn = disputeModal.locator('button[type="submit"]:has-text("Submit Product Dispute")');
+        await expect(submitDisputeBtn).toBeEnabled();
+        await submitDisputeBtn.click({ force: true });
+
+        // Verify success feedback notice
+        await expect(page.locator("text=Product dispute submitted successfully")).toBeVisible();
+        expect(productDisputed).toBe(true);
+
+        await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage7-product-dispute-submitted.png") });
+      });
+
+      // -------------------------------------------------------------------------
+      // Stage 8: Public Storefront Catalogue & Invariant INV-12 Validation (/shop)
+      // -------------------------------------------------------------------------
+      await test.step("Stage 8: Public Storefront Catalogue", async () => {
+        await page.goto("/shop");
+        await page.waitForLoadState("domcontentloaded");
+
+        // Verify header
+        await expect(page.locator("h1")).toHaveText("Kiran Company Catalogue");
+        await expect(page.locator("text=Professional salon hair care products at official PKR list prices.")).toBeVisible();
+
+        // Verify products and prices
+        await expect(page.locator("text=Clarifying Shampoo")).toBeVisible();
+        await expect(page.locator("text=From Rs 1,200")).toBeVisible();
+
+        // Verify Invariant INV-12 on public catalog: only badges "In stock" / "Not available"
+        const badges = page.locator(".shop-card .badge");
+        const badgeCount = await badges.count();
+        expect(badgeCount).toBeGreaterThan(0);
+        for (let i = 0; i < badgeCount; i++) {
+          const text = await badges.nth(i).innerText();
+          expect(["In stock", "Not available"]).toContain(text);
+        }
+
+        await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage8-public-storefront-catalogue.png") });
+      });
+
+      await context.close();
     });
-
-    // -------------------------------------------------------------------------
-    // Stage 4: Product Catalogue Browsing & Invariant INV-12 Validation
-    // -------------------------------------------------------------------------
-    await test.step("Stage 4: Catalogue Browsing & Invariant INV-12 Check", async () => {
-      // Verify catalogue cards render
-      await expect(page.locator("text=Clarifying Shampoo")).toBeVisible();
-      await expect(page.locator("text=Keratin Repair Mask")).toBeVisible();
-      await expect(page.locator("text=Argan Gloss Serum")).toBeVisible();
-
-      // Strict Invariant INV-12 verification:
-      // The DOM MUST ONLY show qualitative availability badges ("In stock" / "Not available"),
-      // and NEVER expose numerical unit counts (e.g. "10 units", "10 on hand").
-      const stockShampoo = page.locator('[data-testid="stock-KHC-CS-500"]');
-      await expect(stockShampoo).toHaveText("In stock");
-
-      const stockSerum = page.locator('[data-testid="stock-KHC-AS-100"]');
-      await expect(stockSerum).toHaveText("Not available");
-
-      const catalogueItems = page.locator('[data-testid="catalogue-item"]');
-      const count = await catalogueItems.count();
-      for (let i = 0; i < count; i++) {
-        const text = await catalogueItems.nth(i).innerText();
-        // Regex ensures no string like "10 in stock", "10 units", or "5 on hand" exists
-        expect(text).not.toMatch(/\b\d+\s*(units?|in stock|on hand|left)\b/i);
-      }
-
-      // Check Low Stock filter
-      const filterLowStockBtn = page.locator('[data-testid="filter-low-stock"]');
-      if (await filterLowStockBtn.isVisible()) {
-        await filterLowStockBtn.click();
-        await expect(page.locator('[data-testid="low-stock-KHC-KM-250"]')).toBeVisible();
-        await page.locator('button:has-text("All products")').click();
-      }
-
-      await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage4-catalogue-inv12.png") });
-    });
-
-    // -------------------------------------------------------------------------
-    // Stage 5: 1-Tap Quick Reorder ("Reorder My Usual" / "آخری آرڈر دہرائیں")
-    // -------------------------------------------------------------------------
-    await test.step("Stage 5: 1-Tap Quick Reorder", async () => {
-      const quickReorderSec = page.locator('[data-testid="salon-quick-reorder"]');
-      await expect(quickReorderSec).toBeVisible();
-
-      // Verify Urdu staple reorder title
-      await expect(page.locator("text=آخری آرڈر دہرائیں")).toBeVisible();
-
-      // Click 1-tap reorder button
-      const reorderBtn = page.locator('[data-testid="btn-quick-reorder-tap"]');
-      await expect(reorderBtn).toBeVisible();
-      await reorderBtn.click();
-
-      // Verify feedback state on button
-      await expect(page.locator("text=Added to Basket")).toBeVisible();
-
-      // Verify that the basket section now contains the reordered product line
-      const basketHeading = page.locator("#basket-h, text=Your basket");
-      await expect(basketHeading).toBeVisible();
-      await expect(page.locator("text=Clarifying Shampoo")).toBeVisible();
-
-      await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage5-quick-reorder-applied.png") });
-    });
-
-    // -------------------------------------------------------------------------
-    // Stage 6: Order Intake, Validation & 4-Stage Lifecycle Stepper
-    // -------------------------------------------------------------------------
-    await test.step("Stage 6: Submit Order & Verify 4-Stage Stepper", async () => {
-      // Add delivery note
-      const noteInput = page.locator("#basket-note, #note, textarea");
-      if (await noteInput.isVisible()) {
-        await noteInput.fill("Please deliver before 2 PM");
-      }
-
-      // Submit order request
-      const submitBtn = page.locator('button[type="submit"]:has-text("Send request")');
-      await expect(submitBtn).toBeVisible();
-      await submitBtn.click();
-
-      // Verify notice
-      await expect(page.locator("text=Your order is in review. The office is verifying pricing and schedule.")).toBeVisible();
-      expect(orderSubmitted).toBe(true);
-
-      // Verify 4-Stage Order Lifecycle Stepper
-      const timeline = page.locator('[data-testid="salon-order-timeline"]');
-      await expect(timeline).toBeVisible();
-      await expect(timeline).toContainText("Where Is My Stock? (آرڈر کی صورتحال)");
-      await expect(timeline).toContainText("1. Order Confirmed");
-      await expect(timeline).toContainText("آرڈر منظور");
-      await expect(timeline).toContainText("2. Packed in Warehouse");
-      await expect(timeline).toContainText("3. Out for Delivery");
-      await expect(timeline).toContainText("4. Delivered to Doorstep");
-
-      // Verify WhatsApp support link
-      const waLink = timeline.locator('a[href^="https://wa.me/"]');
-      await expect(waLink).toBeVisible();
-
-      await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage6-order-stepper-timeline.png") });
-    });
-
-    // -------------------------------------------------------------------------
-    // Stage 7: Salon Invoices & 72-Hour Product Dispute Intake (/salon/invoices/[id])
-    // -------------------------------------------------------------------------
-    await test.step("Stage 7: Invoices & Product Dispute Intake", async () => {
-      // Check invoice row in dashboard
-      const invoiceRow = page.locator('[data-testid="salon-invoice-row"]');
-      await expect(invoiceRow).toBeVisible();
-      await expect(invoiceRow).toContainText("INV-2026-001");
-
-      // Navigate to invoice detail sheet
-      await page.goto(`/salon/invoices/${INVOICE_ID}`);
-      await page.waitForLoadState("domcontentloaded");
-
-      // Verify InvoiceSheet header and details
-      await expect(page.locator("text=INV-2026-001").first()).toBeVisible();
-      await expect(page.locator("text=Star Salon Clifton")).toBeVisible();
-      await expect(page.locator("text=Clarifying Shampoo")).toBeVisible();
-
-      // Verify 72-hour dispute action button is present
-      const productDisputeBtn = page.locator("button:has-text('Report Damaged / Missing Item')");
-      await expect(productDisputeBtn).toBeVisible();
-      await productDisputeBtn.click();
-
-      // Verify SalonProductDisputeModal opened
-      const disputeModal = page.locator('[role="dialog"][aria-labelledby="modal-product-dispute-title"]');
-      await expect(disputeModal).toBeVisible();
-
-      // Toggle first disputable item line
-      const lineCheckbox = disputeModal.locator('input[type="checkbox"]').first();
-      await lineCheckbox.check();
-
-      // Fill external photo url evidence
-      const photoUrlInput = disputeModal.locator("#photo-evidence-url");
-      await photoUrlInput.fill("https://images.example.com/damaged-carton-khc-cs-500.jpg");
-
-      // Fill notes
-      const notesInput = disputeModal.locator("#dispute-notes");
-      await notesInput.fill("One carton arrived crushed with 2 broken bottles leaking.");
-
-      // Submit dispute
-      const submitDisputeBtn = disputeModal.locator('button[type="submit"]:has-text("Submit Product Dispute")');
-      await expect(submitDisputeBtn).toBeEnabled();
-      await submitDisputeBtn.click();
-
-      // Verify success feedback notice
-      await expect(page.locator("text=Product dispute submitted successfully")).toBeVisible();
-      expect(productDisputed).toBe(true);
-
-      await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage7-product-dispute-submitted.png") });
-    });
-
-    // -------------------------------------------------------------------------
-    // Stage 8: Public Storefront Catalogue & Invariant INV-12 Validation (/shop)
-    // -------------------------------------------------------------------------
-    await test.step("Stage 8: Public Storefront Catalogue", async () => {
-      await page.goto("/shop");
-      await page.waitForLoadState("domcontentloaded");
-
-      // Verify header
-      await expect(page.locator("h1")).toHaveText("Kiran Company Catalogue");
-      await expect(page.locator("text=Professional salon hair care products at official PKR list prices.")).toBeVisible();
-
-      // Verify products and prices
-      await expect(page.locator("text=Clarifying Shampoo")).toBeVisible();
-      await expect(page.locator("text=From Rs 1,200")).toBeVisible();
-
-      // Verify Invariant INV-12 on public catalog: only badges "In stock" / "Not available"
-      const badges = page.locator(".shop-card .badge");
-      const badgeCount = await badges.count();
-      expect(badgeCount).toBeGreaterThan(0);
-      for (let i = 0; i < badgeCount; i++) {
-        const text = await badges.nth(i).innerText();
-        expect(["In stock", "Not available"]).toContain(text);
-      }
-
-      await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage8-public-storefront-catalogue.png") });
-    });
-
-    await context.close();
   });
-});

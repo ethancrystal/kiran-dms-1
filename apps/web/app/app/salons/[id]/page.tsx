@@ -6,6 +6,7 @@ import { LostDemand } from "@/components/lost-demand";
 import { MyCollections } from "@/components/my-collections";
 import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
+import { RepFollowupModal } from "@/components/rep/rep-followup-modal";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
 import { listItems, submit } from "@/lib/outbox";
 import { parkInput, visitInput } from "@/lib/outbox/actions";
@@ -48,6 +49,7 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [followupModalOpen, setFollowupModalOpen] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -191,8 +193,7 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
           <ul className="plain">
             {notes.map((n) => (
               <li key={n.id}>
-                {n.body}
-                <br />
+                <div className="whitespace-pre-wrap">{n.body}</div>
                 <span className="muted">{when(n.created_at)}</span>
               </li>
             ))}
@@ -201,7 +202,19 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
       </section>
 
       <section aria-labelledby="visits-h">
-        <h2 id="visits-h">Visits</h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <h2 id="visits-h" style={{ margin: 0 }}>
+            Visits
+          </h2>
+          <button
+            type="button"
+            className="secondary text-xs"
+            onClick={() => setFollowupModalOpen(true)}
+            data-testid="schedule-followup-btn"
+          >
+            📅 Schedule Follow-up
+          </button>
+        </div>
         {visits.length === 0 ? (
           <p className="muted">No visits yet.</p>
         ) : (
@@ -210,12 +223,7 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
               <li key={v.id}>
                 <span className="badge">{label(v.outcome)}</span> {when(v.arrived_at)}
                 {v.distance_from_pin_m !== null && <span className="muted"> · {v.distance_from_pin_m} m from the pin</span>}
-                {v.notes && (
-                  <>
-                    <br />
-                    {v.notes}
-                  </>
-                )}
+                {v.notes && <div className="whitespace-pre-wrap text-sm text-slate-600 mt-1">{v.notes}</div>}
               </li>
             ))}
           </ul>
@@ -259,6 +267,17 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
           />
         </section>
       )}
+
+      <RepFollowupModal
+        salonId={salon.id}
+        salonName={salon.name ?? "Salon"}
+        isOpen={followupModalOpen}
+        onClose={() => setFollowupModalOpen(false)}
+        onSuccess={() => {
+          setFollowupModalOpen(false);
+          void done("Follow-up scheduled successfully.");
+        }}
+      />
     </main>
   );
 }

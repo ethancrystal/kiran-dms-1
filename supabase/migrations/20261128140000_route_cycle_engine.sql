@@ -483,7 +483,6 @@ revoke execute on function
 
 grant execute on function
   app.office_set_area_route_days(uuid, integer[]),
-  app.calculate_salon_cycle_estimate(uuid, uuid),
   app.recalculate_cycle_estimates(uuid),
   app.preview_daily_route(uuid, date, integer),
   app.auto_generate_daily_route(uuid, date, integer)

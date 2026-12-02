@@ -61,7 +61,7 @@ begin
 
   -- Role authorization: Rep must hold order or office can record
   if v_role = 'rep' then
-    if v_order.rep_id <> auth.uid() then
+    if v_order.rep_id is null or v_order.rep_id <> auth.uid() then
       perform app.raise_denied('reps can only record shortfalls on their own orders');
     end if;
     if p_reason = 'supply_short' then
@@ -144,7 +144,7 @@ begin
 
   -- Role authorization: delivery agent/rep or office
   if v_role = 'rep' then
-    if v_delivery.delivered_by <> auth.uid() and (v_order.id is null or v_order.rep_id <> auth.uid()) then
+    if (v_delivery.delivered_by is null or v_delivery.delivered_by <> auth.uid()) and (v_order.id is null or v_order.rep_id is null or v_order.rep_id <> auth.uid()) then
       perform app.raise_denied('reps can only record delivery shortfalls for their deliveries/orders');
     end if;
   else
@@ -173,6 +173,140 @@ comment on function app.record_delivery_shortfall is
 grant execute on function app.record_delivery_shortfall(
   uuid, uuid, uuid, integer, integer, public.demand_reason, public.demand_outcome, timestamptz
 ) to authenticated;
+
+-- Enhance app.finalise_delivery to automatically capture under-delivered shortfalls (DEM-02)
+create or replace function app.finalise_delivery(
+  p_client_id uuid, p_order_id uuid, p_from_location_id uuid, p_lines jsonb, p_received_by_name text,
+  p_lat numeric, p_lng numeric, p_mock_location boolean, p_delivered_at_client timestamptz, p_rep_day_id uuid,
+  p_delivered_by uuid, p_delivered_by_role public.app_role)
+returns public.invoice
+language plpgsql security definer set search_path = '' as $$
+declare
+  o           public.sales_order;
+  s           public.salon;
+  d           public.delivery;
+  inv         public.invoice;
+  v_left      integer;
+  v_bad       integer;
+  v_sub       bigint;
+  v_tot       bigint;
+  v_dist      integer;
+  v_done      integer;
+  v_lines     jsonb;
+  v_pre_left  jsonb;
+  r_grp       record;
+  r_shortfall record;
+begin
+  select * into o from public.sales_order where id = p_order_id for update;
+  if o.id is null then raise exception using errcode = '22023', message = 'unknown order'; end if;
+  if o.status not in ('confirmed', 'partially_delivered') then
+    raise exception using errcode = '22023', message = 'only a confirmed order is delivered (ORD-03)';
+  end if;
+  if length(btrim(coalesce(p_received_by_name, ''))) not between 2 and 80 then
+    raise exception using errcode = '22023', message = 'the name of the person who received the goods is required (MJ L-0163)';
+  end if;
+  if p_lines is null then
+    select jsonb_agg(jsonb_build_object('order_line_id', x.order_line_id, 'sku_id', x.sku_id, 'qty', x.remaining,
+                                        'list_price_paisa', x.list_price_paisa, 'unit_price_paisa', x.unit_price_paisa))
+      into v_lines
+    from app.order_lines_left(o.id) x where x.remaining > 0;
+  else
+    select count(*) into v_bad
+    from app.parse_lines(p_lines) p
+    left join app.order_lines_left(o.id) x on x.sku_id = p.sku_id
+    where x.order_line_id is null or p.qty > x.remaining;
+    if v_bad > 0 then
+      raise exception using errcode = '22023', message = 'every line must be a SKU of this order, at most what is left to deliver';
+    end if;
+    select jsonb_agg(jsonb_build_object('order_line_id', x.order_line_id, 'sku_id', x.sku_id, 'qty', p.qty,
+                                        'list_price_paisa', x.list_price_paisa, 'unit_price_paisa', x.unit_price_paisa))
+      into v_lines
+    from app.parse_lines(p_lines) p join app.order_lines_left(o.id) x on x.sku_id = p.sku_id;
+  end if;
+  if v_lines is null then
+    raise exception using errcode = '22023', message = 'nothing is left to deliver on this order';
+  end if;
+  if exists (select 1 from jsonb_to_recordset(v_lines) as t(order_line_id uuid, sku_id uuid, qty integer, list_price_paisa bigint, unit_price_paisa bigint)
+             where app.on_hand(p_from_location_id, t.sku_id) - app.pending_out(p_from_location_id, t.sku_id) < t.qty) then
+    raise exception using errcode = '23514', message = 'insufficient stock at the delivery location (part delivery is allowed)';
+  end if;
+  select * into s from public.salon where id = o.salon_id;
+  if s.lat is not null and p_lat is not null and p_lng is not null then
+    v_dist := app.distance_m(s.lat, s.lng, p_lat, p_lng);
+  end if;
+  select coalesce(sum(t.qty::bigint * t.list_price_paisa), 0), coalesce(sum(t.qty::bigint * t.unit_price_paisa), 0)
+    into v_sub, v_tot from jsonb_to_recordset(v_lines) as t(order_line_id uuid, sku_id uuid, qty integer, list_price_paisa bigint, unit_price_paisa bigint);
+  select coalesce(sum(x.remaining), 0)::integer into v_left from app.order_lines_left(o.id) x;
+  select coalesce(sum(t.qty), 0)::integer into v_done from jsonb_to_recordset(v_lines) as t(order_line_id uuid, sku_id uuid, qty integer, list_price_paisa bigint, unit_price_paisa bigint);
+
+  -- Capture remaining quantities before delivery_line insertion
+  select jsonb_agg(jsonb_build_object('order_line_id', x.order_line_id, 'sku_id', x.sku_id, 'remaining', x.remaining))
+    into v_pre_left
+  from app.order_lines_left(o.id) x;
+
+  perform pg_advisory_xact_lock(hashtextextended('payment:' || o.salon_id::text, 0));
+  perform app.set_purpose('order delivered');
+  insert into public.delivery (client_id, order_id, salon_id, from_location_id, delivered_by, delivered_by_role, rep_day_id,
+                               status, received_by_name, lat, lng, distance_from_pin_m, mock_location, delivered_at_client)
+  values (p_client_id, o.id, o.salon_id, p_from_location_id, p_delivered_by, p_delivered_by_role, p_rep_day_id,
+          case when v_done = v_left then 'full' else 'partial' end::public.delivery_status, btrim(p_received_by_name),
+          p_lat, p_lng, v_dist, coalesce(p_mock_location, false), coalesce(p_delivered_at_client, now()))
+  returning * into d;
+  insert into public.delivery_line (delivery_id, order_line_id, sku_id, qty, list_price_paisa, unit_price_paisa, line_total_paisa)
+  select d.id, t.order_line_id, t.sku_id, t.qty, t.list_price_paisa, t.unit_price_paisa, t.qty * t.unit_price_paisa
+  from jsonb_to_recordset(v_lines) as t(order_line_id uuid, sku_id uuid, qty integer, list_price_paisa bigint, unit_price_paisa bigint);
+  insert into public.stock_movement (client_id, sku_id, qty, from_location_id, kind, source_type, source_id, actor_id)
+  select gen_random_uuid(), t.sku_id, t.qty, p_from_location_id, 'sale', 'delivery', d.id, auth.uid()
+  from jsonb_to_recordset(v_lines) as t(order_line_id uuid, sku_id uuid, qty integer, list_price_paisa bigint, unit_price_paisa bigint);
+
+  insert into public.invoice (number, delivery_id, order_id, salon_id, rep_id, plan, subtotal_paisa, discount_paisa,
+                              total_paisa, issued_by, delivered_by, commission_rep_id, commission_rate_bp)
+  values (app.next_doc_number('INV'), d.id, o.id, o.salon_id, coalesce(o.assigned_rep_id, o.rep_id), o.plan, v_sub, v_sub - v_tot, v_tot,
+          auth.uid(), p_delivered_by, o.assigned_rep_id, app.commission_rate_for(o.assigned_rep_id, o.salon_id))
+  returning * into inv;
+  update public.sales_order set status = case when v_done = v_left then 'delivered' else 'partially_delivered' end::public.order_status
+   where id = o.id and status is distinct from case when v_done = v_left then 'delivered' else 'partially_delivered' end::public.order_status;
+
+  -- DEM-02: Automatic shortfall capture for any under-delivered order line
+  if v_done < v_left and v_pre_left is not null then
+    for r_shortfall in (
+      select (p->>'sku_id')::uuid as sku_id,
+             (p->>'remaining')::integer as ordered_qty,
+             coalesce(t.qty, 0) as delivered_qty
+      from jsonb_array_elements(v_pre_left) p
+      left join jsonb_to_recordset(v_lines) as t(order_line_id uuid, sku_id uuid, qty integer, list_price_paisa bigint, unit_price_paisa bigint)
+        on t.sku_id = (p->>'sku_id')::uuid
+      where coalesce(t.qty, 0) < (p->>'remaining')::integer
+    ) loop
+      perform app.record_delivery_shortfall(
+        gen_random_uuid(),
+        d.id,
+        r_shortfall.sku_id,
+        r_shortfall.ordered_qty,
+        r_shortfall.delivered_qty,
+        'out_of_stock'::public.demand_reason,
+        'backordered'::public.demand_outcome,
+        coalesce(p_delivered_at_client, now())
+      );
+    end loop;
+  end if;
+
+  -- Dynamic PIP-05 repeat-cycle calculation per product group in this delivery
+  for r_grp in (
+    select distinct p.product_group_id
+    from jsonb_to_recordset(v_lines) as t(order_line_id uuid, sku_id uuid, qty integer, list_price_paisa bigint, unit_price_paisa bigint)
+    join public.sku k on k.id = t.sku_id
+    join public.product p on p.id = k.product_id
+  ) loop
+    perform app.calculate_salon_cycle_estimate(o.salon_id, r_grp.product_group_id);
+  end loop;
+
+  if v_done = v_left and s.stage = 'active_new'
+     and (select count(*) from public.sales_order x where x.salon_id = o.salon_id and x.status in ('delivered', 'closed')) >= 3 then
+    perform app.move_stage(o.salon_id, 'active_regular', 'order', '3 orders delivered');
+  end if;
+  return inv;
+end $$;
 
 -- -----------------------------------------------------------------------------
 -- 3. Automatic Bag Load Shortfall Recording (DEM-02, INV-11)

@@ -12,6 +12,7 @@ export type UseFormDraftOptions = {
   debounceMs?: number;
   autoSave?: boolean;
   autoRestore?: boolean;
+  accountId?: string | null;
 };
 
 export type UseFormDraftReturn<T> = {
@@ -23,12 +24,17 @@ export type UseFormDraftReturn<T> = {
   restoreDraft: () => void;
   discardDraft: () => void;
   clearDraft: () => void;
+  saveDraft: (customValues?: T) => void;
 };
 
 export const STORAGE_PREFIX = "kiran_draft_";
 
 export function isBrowser(): boolean {
   return typeof window !== "undefined" && typeof window.localStorage !== "undefined";
+}
+
+export function getDraftStorageKey(key: string, accountId?: string | null): string {
+  return accountId ? `${STORAGE_PREFIX}${accountId}_${key}` : `${STORAGE_PREFIX}${key}`;
 }
 
 export function hasMeaningfulContent<T extends Record<string, unknown>>(values: T): boolean {
@@ -75,6 +81,25 @@ export function removeStoredDraft(storageKey: string): void {
   }
 }
 
+export function clearStoredDrafts(accountId?: string | null): void {
+  if (!isBrowser()) return;
+  try {
+    const prefix = accountId ? `${STORAGE_PREFIX}${accountId}_` : STORAGE_PREFIX;
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i++) {
+      const k = window.localStorage.key(i);
+      if (k && k.startsWith(prefix)) {
+        keysToRemove.push(k);
+      }
+    }
+    for (const k of keysToRemove) {
+      window.localStorage.removeItem(k);
+    }
+  } catch {
+    // silent
+  }
+}
+
 /**
  * Bulletproof form draft autosave hook.
  * Persists uncommitted user inputs (visit notes, order cards, salon basket)
@@ -85,8 +110,8 @@ export function useFormDraft<T extends Record<string, unknown>>(
   initialValues: T,
   options: UseFormDraftOptions = {},
 ): UseFormDraftReturn<T> {
-  const { debounceMs = 400, autoSave = true, autoRestore = false } = options;
-  const storageKey = `${STORAGE_PREFIX}${key}`;
+  const { debounceMs = 400, autoSave = true, autoRestore = false, accountId } = options;
+  const storageKey = getDraftStorageKey(key, accountId);
 
   const [values, setValues] = useState<T>(initialValues);
   const [hasDraft, setHasDraft] = useState<boolean>(false);
@@ -95,7 +120,7 @@ export function useFormDraft<T extends Record<string, unknown>>(
   const pendingDraftRef = useRef<T | null>(null);
   const isRestoredRef = useRef<boolean>(false);
 
-  // Inspect storage on mount for an existing uncommitted draft
+  // Inspect storage on mount or key change for an existing uncommitted draft
   useEffect(() => {
     const parsed = readStoredDraft<T>(storageKey);
     if (parsed && hasMeaningfulContent(parsed.values)) {
@@ -106,15 +131,28 @@ export function useFormDraft<T extends Record<string, unknown>>(
       }
       setHasDraft(true);
       setDraftSavedAt(parsed.savedAt ?? new Date().toISOString());
+    } else {
+      pendingDraftRef.current = null;
+      setHasDraft(false);
+      setDraftSavedAt(null);
     }
   }, [storageKey, autoRestore]);
 
   // Debounced autosave whenever values change
   useEffect(() => {
-    if (!autoSave || !hasMeaningfulContent(values)) return;
+    if (!autoSave) return;
+
+    if (!hasMeaningfulContent(values)) {
+      removeStoredDraft(storageKey);
+      setHasDraft(false);
+      setDraftSavedAt(null);
+      return;
+    }
 
     const timer = setTimeout(() => {
       writeStoredDraft(storageKey, values);
+      setHasDraft(true);
+      setDraftSavedAt(new Date().toISOString());
     }, debounceMs);
 
     return () => clearTimeout(timer);
@@ -147,6 +185,22 @@ export function useFormDraft<T extends Record<string, unknown>>(
     setDraftSavedAt(null);
   }, [storageKey]);
 
+  const saveDraft = useCallback(
+    (customValues?: T) => {
+      const toSave = customValues ?? values;
+      if (!hasMeaningfulContent(toSave)) {
+        removeStoredDraft(storageKey);
+        setHasDraft(false);
+        setDraftSavedAt(null);
+        return;
+      }
+      writeStoredDraft(storageKey, toSave);
+      setHasDraft(true);
+      setDraftSavedAt(new Date().toISOString());
+    },
+    [storageKey, values],
+  );
+
   return {
     values,
     setValues,
@@ -156,5 +210,6 @@ export function useFormDraft<T extends Record<string, unknown>>(
     restoreDraft,
     discardDraft,
     clearDraft,
+    saveDraft,
   };
 }

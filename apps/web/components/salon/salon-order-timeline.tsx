@@ -25,10 +25,10 @@ const DEFAULT_STAGES: Array<{
 }> = [
   {
     step_key: "in_review",
-    label: "1. Order Confirmed",
-    label_ur: "آرڈر منظور",
-    label_roman: "Order manzoor",
-    description: "Verified by office staff and pricing confirmed",
+    label: "1. Order Submitted",
+    label_ur: "آرڈر موصول / زیرِ جائزہ",
+    label_roman: "Order jaanch mein hai",
+    description: "Your replenishment request has been received and is being verified by Kiran Office.",
     icon: "📋",
   },
   {
@@ -72,7 +72,7 @@ export function SalonOrderTimeline({
   const currentIdx = stageOrder.indexOf(currentStage);
 
   const displayOrderNum = orderId ? orderId.slice(0, 8).toUpperCase() : "ORDER";
-  const displayTracking = trackingNumber || (orderId ? `TRK-${orderId.slice(0, 6).toUpperCase()}` : undefined);
+  const displayTracking = trackingNumber ? trackingNumber.trim() : null;
 
   const copyTracking = () => {
     if (displayTracking) {
@@ -197,9 +197,9 @@ export function SalonOrderTimeline({
               <span className="text-slate-500 block text-[10px] uppercase font-semibold">Courier / Dispatcher</span>
               <span className="font-semibold text-slate-900">{courierName}</span>
             </div>
-            {displayTracking && (
-              <div>
-                <span className="text-slate-500 block text-[10px] uppercase font-semibold">Tracking #</span>
+            <div>
+              <span className="text-slate-500 block text-[10px] uppercase font-semibold">Tracking #</span>
+              {displayTracking ? (
                 <div className="flex items-center space-x-1.5">
                   <span className="font-mono font-bold text-slate-800">{displayTracking}</span>
                   <button
@@ -210,8 +210,10 @@ export function SalonOrderTimeline({
                     {copied ? "Copied!" : "Copy"}
                   </button>
                 </div>
-              </div>
-            )}
+              ) : (
+                <span className="font-medium text-slate-500 italic">Pending Assignment</span>
+              )}
+            </div>
             {driverPhone && (
               <div>
                 <span className="text-slate-500 block text-[10px] uppercase font-semibold">Driver Contact</span>

@@ -390,7 +390,7 @@ export default function BankReconciliation() {
                 lineFilter === "matched" ? "bg-emerald-700 text-white" : "bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
               }`}
             >
-              Matched ({lines.filter((l) => l.match_status.includes("matched")).length})
+              Matched ({lines.filter((l) => l.match_status === "auto_matched" || l.match_status === "manual_matched").length})
             </button>
             <button
               type="button"
@@ -432,7 +432,7 @@ export default function BankReconciliation() {
                 {lines
                   .filter((l) => {
                     if (lineFilter === "unmatched") return l.match_status === "unmatched";
-                    if (lineFilter === "matched") return l.match_status.includes("matched");
+                    if (lineFilter === "matched") return l.match_status === "auto_matched" || l.match_status === "manual_matched";
                     if (lineFilter === "credits") return l.credit_paisa > 0;
                     if (lineFilter === "debits") return l.debit_paisa > 0;
                     return true;
@@ -467,16 +467,18 @@ export default function BankReconciliation() {
                               padding: "2px 8px",
                               borderRadius: "4px",
                               fontSize: "0.85rem",
-                              backgroundColor: l.match_status.includes("matched")
-                                ? "#dcfce7"
-                                : l.match_status === "ignored"
-                                  ? "#f1f5f9"
-                                  : "#fee2e2",
-                              color: l.match_status.includes("matched")
-                                ? "#166534"
-                                : l.match_status === "ignored"
-                                  ? "#475569"
-                                  : "#991b1b",
+                              backgroundColor:
+                                l.match_status === "auto_matched" || l.match_status === "manual_matched"
+                                  ? "#dcfce7"
+                                  : l.match_status === "ignored"
+                                    ? "#f1f5f9"
+                                    : "#fee2e2",
+                              color:
+                                l.match_status === "auto_matched" || l.match_status === "manual_matched"
+                                  ? "#166534"
+                                  : l.match_status === "ignored"
+                                    ? "#475569"
+                                    : "#991b1b",
                             }}
                           >
                             {l.match_status.replace("_", " ")}

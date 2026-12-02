@@ -224,17 +224,13 @@ end $$;
 revoke all on function app.owner_approve_order_via_token(uuid, text, public.plan_code, uuid) from public, anon;
 grant execute on function app.owner_approve_order_via_token(uuid, text, public.plan_code, uuid) to authenticated;
 
--- 6. Recreate control.forbid_audit_epoch_mutation with security definer set search_path = ''
-create or replace function control.forbid_audit_epoch_mutation()
-returns trigger
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  raise exception 'audit epoch seals are append-only and cannot be updated or deleted (H-06, H-17)';
-end;
-$$;
+-- 6. Ensure control.audit_epoch_seal uses canonical control.forbid_mutation
+drop trigger if exists trg_audit_epoch_seal_immutable on control.audit_epoch_seal;
+drop trigger if exists trg_audit_epoch_seal_forbid_mutation on control.audit_epoch_seal;
+create trigger trg_audit_epoch_seal_forbid_mutation
+  before update or delete on control.audit_epoch_seal
+  for each row execute function control.forbid_mutation();
+drop function if exists control.forbid_audit_epoch_mutation();
 
 -- 7. Audit triggers on control.order_action_token, control.notification_queue, public.salon_group, control.audit_epoch_seal
 drop trigger if exists order_action_token_audit_trg on control.order_action_token;
@@ -262,7 +258,6 @@ create trigger audit
   for each row execute function control.audit_row();
 
 -- 8. Revoke execute on trigger guards from all roles (public, anon, authenticated, service_role)
-revoke execute on function control.forbid_audit_epoch_mutation() from public, anon, authenticated, service_role;
 revoke execute on function control.notification_queue_guard() from public, anon, authenticated, service_role;
 revoke execute on function control.order_action_token_guard() from public, anon, authenticated, service_role;
 revoke execute on function control.product_dispute_guard() from public, anon, authenticated, service_role;

@@ -64,4 +64,31 @@ describe("Standalone QR Code Generator", () => {
     // H has more error correction bytes, so it might select a higher or equal version
     expect(qrH.version).toBeGreaterThanOrEqual(qrL.version);
   });
+
+  it("writes 18-bit BCH version information for versions 7-10 per ISO/IEC 18004", () => {
+    const text = "A".repeat(115);
+    const qr = generateQrCode(text, "M");
+    expect(qr.version).toBeGreaterThanOrEqual(7);
+    expect(qr.version).toBeLessThanOrEqual(10);
+
+    const VERSION_INFO: Record<number, number> = {
+      7: 0x07c94,
+      8: 0x085bc,
+      9: 0x09a99,
+      10: 0x0a4d3,
+    };
+    const expectedInfo = VERSION_INFO[qr.version];
+
+    for (let i = 0; i < 18; i++) {
+      const bit = ((expectedInfo >>> i) & 1) === 1;
+      const rowOffset = i % 3;
+      const colOffset = Math.floor(i / 3);
+
+      // Bottom-left block
+      expect(qr.modules[qr.size - 11 + rowOffset][colOffset]).toBe(bit);
+
+      // Top-right block
+      expect(qr.modules[colOffset][qr.size - 11 + rowOffset]).toBe(bit);
+    }
+  });
 });

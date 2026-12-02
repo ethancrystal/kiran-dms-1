@@ -31,9 +31,9 @@ test.describe("Root Landing Portal (/)", () => {
     // Verify KPI Stat Ribbon (Executive Slide Grade)
     const kpiRibbon = page.locator(".portal-kpi-ribbon");
     await expect(kpiRibbon).toBeVisible();
-    await expect(kpiRibbon).toContainText("350+");
-    await expect(kpiRibbon).toContainText("27");
-    await expect(kpiRibbon).toContainText("100%");
+    await expect(kpiRibbon).toContainText("Offline-First");
+    await expect(kpiRibbon).toContainText("Zero Float");
+    await expect(kpiRibbon).toContainText("Dual Control");
     await expect(kpiRibbon).toContainText("SHA-256");
 
     // Capture visual artifact for desktop/initial viewport

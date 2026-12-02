@@ -77,11 +77,21 @@ export function DispatchManifestModal({ open, onClose, onSuccess }: DispatchMani
     setError(null);
 
     try {
+      const selectedOrderList = orders.filter((o) => selectedIds.has(o.id));
+      const orderIds = selectedOrderList.map((o) => o.id);
+      const boxCounts = selectedOrderList.map(() => 1);
+      const weightsGrams = selectedOrderList.map((o) =>
+        Math.round((o.estimated_weight_kg ?? (o.item_count * 0.4 || 1.2)) * 1000),
+      );
+
       const res = await rpc("office_create_dispatch_manifest", {
         p_courier_code: courierCode,
-        p_order_ids: Array.from(selectedIds),
+        p_order_ids: orderIds,
         p_driver_name: driverName.trim() || null,
         p_driver_phone: driverPhone.trim() || null,
+        p_consignment_id: consignmentNo.trim() || null,
+        p_box_counts: boxCounts,
+        p_weights_grams: weightsGrams,
       });
 
       onSuccess(res.id, res.manifest_number);

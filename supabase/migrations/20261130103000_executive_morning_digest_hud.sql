@@ -54,14 +54,13 @@ begin
   -- B. Receivables Aging Buckets
   with inst_balances as (
     select
-      inst.id,
+      inst.installment_id as id,
       inst.due_on,
       inst.amount_due_paisa,
-      coalesce(sum(pa.amount_paisa), 0)::bigint as paid_paisa,
-      greatest(0, inst.amount_due_paisa - coalesce(sum(pa.amount_paisa), 0)::bigint) as outstanding_paisa
-    from public.installment inst
-    left join public.payment_allocation pa on pa.installment_id = inst.id
-    group by inst.id, inst.due_on, inst.amount_due_paisa
+      inst.paid_paisa,
+      inst.remaining_paisa as outstanding_paisa
+    from public.salon s
+    cross join lateral app.installment_state(s.id) inst
   )
   select
     coalesce(sum(case when due_on >= p_on then outstanding_paisa else 0 end), 0)::bigint,

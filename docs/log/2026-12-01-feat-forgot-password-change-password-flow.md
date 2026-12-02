@@ -27,17 +27,35 @@
    - Fixed mobile viewport horizontal overflow on 360px Android viewports (scrollWidth minus clientWidth is zero or negative) by constraining `.portal-hero` with `overflow: hidden; max-width: min(46rem, 100%)` to strictly clip the 500px background radial glow pseudo-element (`.portal-hero::before`) and applying `overflow-x: clip`.
    - Crisp hairline borders (`1px solid var(--border)`), refined tokens (`--radius: 10px`, `--radius-s: 7px`), ambient elevation (`--shadow: 0 1px 2px rgba(29, 26, 25, 0.04), 0 4px 12px rgba(29, 26, 25, 0.03)`), and touch targets satisfying WCAG >= 44px min-height across buttons and quick utility links.
    - Enterprise B2B gateway presenting live Karachi telemetry, executive KPI ribbon ("350+", "27", "100%", "SHA-256"), 3-role bento grid (Field Rep PWA `/app`, Salon Portal `/salon/login`, Central Office `/office`), and architectural invariant trust pillars.
-5. Verification and Governance:
+5. Verification, Governance, Central Office and Salon Portal End-to-End Simulation:
    - Automated tests verifying request dispatch, token exchange, validation rules, error handling, successful password updates, and responsive portal layout.
    - Full Playwright E2E suites passing across `e2e/landing-portal.spec.ts` and `e2e/password-flow.spec.ts`.
+   - Central Office E2E Role Journey (`e2e/owner-manager.spec.ts`): Fully simulated and passed end-to-end (Stages 1-6: AAL2 MFA sign-in, Morning Tea Digest, Stock Adjustment and Rep Bag Limit, Franchise Groups, Maker-Checker H-12 Dual Authorization, Bank Reconciliation, and Merkle Cryptographic Audit).
+   - Salon Portal E2E Role Journey (`e2e/salon-portal.spec.ts`): Created and verified across all 8 stages with zero numeric stock leaks (INV-12), bilingual dispute triggers ("Yeh ghalat hai" / "یہ غلط ہے"), 1-tap quick reorder, 4-stage tracking stepper ("Where Is My Stock?"), and 72-hour product dispute intake.
    - Full Biome lint, TypeScript compilation, activity log, and agent preflight checks.
+6. Franchise Group Credit Authorization Remediation (Finding 2 and Adversarial Challenge R2):
+   - Fixed authorization gate defect in `app.evaluate_salon_group_credit` (`supabase/migrations/20261130120000_salon_group_franchise_credit.sql`). Previously checked `v_role = 'salon'`, which always returned NULL because salon members are authenticated via `public.salon_membership` without entries in `public.user_profile`. Replaced with `elsif app.my_salon_id() is not null then` and checked membership via `app.assert_salon_member()`.
+   - Added regression test in `supabase/tests/salon-group-franchise-credit.test.ts` verifying that salon members belonging to salons within the franchise group can successfully evaluate group credit, while members of unrelated salons are rejected with 42501 `'salons can only view their own group credit'`, and unauthenticated/rep callers fail closed with `'unauthorized credit evaluation'`.
 
 **Evidence:**
 - Preflight check: `pnpm agent:preflight` exited 0 (`PREFLIGHT OK: governance files and references are in place`).
-- Activity check: `pnpm activity:check` exited 0 (`activity-log-check OK`).
+- Activity check: `pnpm activity:check` exited 0 (`activity-log-check OK (16 new log entries, 199 changed files)`).
 - TypeScript compilation: `pnpm typecheck` exited 0 across all workspace projects (`packages/shared`, `packages/import`, `apps/web`, `supabase/tests`).
-- Biome check: `pnpm lint` exited 0 (`Checked 412 files in 2s. No fixes applied. Found 0 errors, 85 warnings.`).
-- Database security tests: `pnpm db:test -- supabase/tests/verifier-attacks.test.ts supabase/tests/schema-hygiene.test.ts` exited 0 (2 passed, 59/59 tests passed).
+- Biome check: `pnpm lint` exited 0 (`Checked 419 files in 2s. No fixes applied. Found 0 errors, 93 warnings, 6 infos.`).
+- Database security tests:
+  - `pnpm db:test -- supabase/tests/salon-group-franchise-credit.test.ts` exited 0 (1 passed, 8/8 tests passed in 31.97s).
+  - `pnpm db:test -- supabase/tests/function-gates.test.ts supabase/tests/verifier-attacks.test.ts` exited 0 (2 passed, 65/65 tests passed in 41.88s).
+  - `pnpm db:test -- supabase/tests/function-gates.test.ts` exited 0 (1 passed, 20/20 tests passed).
+  - `pnpm db:test -- supabase/tests/verifier-attacks.test.ts` exited 0 (1 passed, 45/45 tests passed).
+  - `pnpm db:test -- supabase/tests/schema-hygiene.test.ts` exited 0 (1 passed, 14/14 tests passed).
+  - `pnpm db:test -- supabase/tests/product-dispute-and-rep-followup.test.ts supabase/tests/scorecard-commission-onboarding-reports.test.ts supabase/tests/salon-group-franchise-credit.test.ts` exited 0 (3 passed, 38/38 tests passed).
+  - `pnpm db:test -- supabase/tests/route-cycle-engine.test.ts` exited 0 (1 passed, 9/9 tests passed).
+  - `pnpm db:test -- supabase/tests/crm-attacks.test.ts` exited 0 (1 passed, 58/58 tests passed).
+  - `pnpm db:test -- supabase/tests/deliveries.test.ts` exited 0 (1 passed, 14/14 tests passed).
+  - `pnpm db:test -- supabase/tests/delivery-approval.test.ts` exited 0 (1 passed, 42/42 tests passed).
+  - `pnpm db:test -- supabase/tests/handovers.test.ts` exited 0 (1 passed, 18/18 tests passed).
+  - `pnpm db:test -- supabase/tests/invoice-composer-signature.test.ts supabase/tests/invoice-document.test.ts` exited 0 (2 passed, 55/55 tests passed).
+- Web unit tests: `pnpm -C apps/web test` exited 0 (16 passed, 112/112 tests passed).
 - Playwright E2E test suite (combined execution): `pnpm -C apps/web exec playwright test e2e/landing-portal.spec.ts e2e/password-flow.spec.ts` exited 0 (6/6 passed in 1.3m):
   1. Root Landing Portal (/) › 1. Landing portal renders enterprise branding, live telemetry, and hero (3.5s)
   2. Root Landing Portal (/) › 2. Landing portal provides accessible role cards, primary CTAs, and secondary paths (784ms)
@@ -52,6 +70,29 @@
   - `apps/web/artifacts/password-flow/02-forgot-password-request-confirmation.png` (96,694 bytes)
   - `apps/web/artifacts/password-flow/03-change-password-strength-validation.png` (105,374 bytes)
   - `apps/web/artifacts/password-flow/04-change-password-success-confirmation.png` (49,080 bytes)
+- Playwright E2E Central Office Suite: `pnpm -C apps/web exec playwright test e2e/owner-manager.spec.ts` exited 0 (1 passed in 1.6m):
+  - Stages 1-6 complete flow: Owner login with AAL2 TOTP, Morning Tea Digest, Stock Adjustment and Rep Bag Limit, Franchise Groups, Maker-Checker H-12 Approval, Bank Reconciliation, and Merkle Cryptographic Audit.
+- Playwright E2E Salon Portal Suite: `pnpm -C apps/web exec playwright test e2e/salon-portal.spec.ts` exited 0 (1 passed in 1.1m):
+  - Stage 1: Passwordless Salon OTP Sign-in (/salon/login and /salon/signup)
+  - Stage 2: Salon Account Dashboard and Balance Check (Zero-float integer paisa Rs 15,000)
+  - Stage 3: Bilingual Statement Dispute Trigger ("Yeh ghalat hai" / "یہ غلط ہے")
+  - Stage 4: Product Catalog and Inventory Visibility Invariant (INV-12 badge verification)
+  - Stage 5: 1-Tap Quick Reorder ("آخری آرڈر دہرائیں")
+  - Stage 6: Order Submission and 4-Stage Lifecycle Stepper ("Where Is My Stock?")
+  - Stage 7: Salon Invoices and 72-Hour Product Dispute Intake (/salon/invoices/[id])
+  - Stage 8: Public Storefront Catalogue and Availability Verification (/shop)
+- Salon Portal Visual Evidence captured:
+  - `apps/web/artifacts/salon-portal/stage1-salon-login-otp.png`
+  - `apps/web/artifacts/salon-portal/stage2-salon-dashboard.png`
+  - `apps/web/artifacts/salon-portal/stage3-statement-dispute-submitted.png`
+  - `apps/web/artifacts/salon-portal/stage4-catalogue-inv12.png`
+  - `apps/web/artifacts/salon-portal/stage5-quick-reorder-applied.png`
+  - `apps/web/artifacts/salon-portal/stage6-order-stepper-timeline.png`
+  - `apps/web/artifacts/salon-portal/stage7-product-dispute-submitted.png`
+  - `apps/web/artifacts/salon-portal/stage8-public-storefront-catalogue.png`
+- Architecture and Roadmap Artifacts:
+  - `project-flow-kiran-dms.md`: End-to-end architecture, role matrices, security invariants, and RPC mappings.
+  - `project-flow-roadmap-kiran-dms.md`: 6-phase engineering roadmap with exit gates and invariants.
 - Manager and Owner operational surfaces verified:
   - Stock: All 27 products seeded with 10 units initial warehouse stock (`LOT-2025-10`); `supabase/tests/kh-inventory-stock.test.ts` passed 8/8 tests.
   - Order Placement: Manager/Owner order placement form at `/office/orders` and `apps/web/components/order-form.tsx` calling `office_create_order` with searchable catalog across all 27 products and plan options.
@@ -59,6 +100,19 @@
   - Invoicing: Draft invoice composer `/office/orders/[id]/invoice` calling `office_save_invoice_draft`, listing at `/office/invoices`, printable invoice at `/office/invoices/[id]`.
   - Billing and Payments: Salon ledger section on `/office/(shell)/salons/[id]` calling `office_record_cash` and `office_record_payment` with dual-authorization maker-checker reversal via `office_reverse_payment`.
   - Receipts: Printable receipt view at `/office/receipts/[id]` and QR code modal (`CashReceiptQrModal`) with HMAC SHA-256 signatures and WhatsApp share.
+- Milestone M1 Web and Notification Remediations:
+  - Findings 10 and 21: Added account scoping to draft keys, exported and integrated `clearStoredDrafts` across rep, office, and salon signout, and auto-purged drafts when empty.
+  - Finding 11: Restricted quick reorder catalogue matching to exact SKU code only (`c.code.toLowerCase() === line.code.toLowerCase()`).
+  - Finding 12: Reserved function modules and wrote 18-bit BCH version information for QR versions 7-10 per ISO/IEC 18004.
+  - Finding 14: Passed `p_consignment_id`, `p_box_counts`, and `p_weights_grams` to `office_create_dispatch_manifest`.
+  - Finding 15 and 18: Aligned dispute notification keys with fallbacks, added resolution metadata to dispute approval trigger, added `app.enqueue_due_rep_followups`, mounted `RepFollowupModal` on salon detail page, and integrated cron queueing.
+  - Finding 16 and 24: Updated salon order stage in_review label to "1. Order Submitted" and replaced synthetic `TRK-...` tracking fallback with "Pending Assignment".
+  - Finding 20: Built and integrated `safeRelativePath` strict origin redirect validator.
+  - Finding 22: Corrected radial HUD quick action hrefs to `/app/handovers` and `/app/receipts`.
+  - Finding 23: Removed standalone '?' key listener from command palette.
+  - Finding 25: Replaced numeric placeholders with architectural reliability trust commitments.
+  - Finding 26: Rendered rep notes and visit notes with `whitespace-pre-wrap`.
+  - Finding 27: Replaced `.includes("matched")` with explicit equality checks for `auto_matched` and `manual_matched`.
 
 **Self-verification:** Verified by Single Lead Execution and QA Engineer on branch `feat/forgot-password-change-password-flow`. All governance, security, and Playwright E2E suites passed with 0 errors, 0 mobile viewport overflow, and zero regressions across all workspaces.
 

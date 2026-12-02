@@ -28,16 +28,6 @@ export function CommandPalette({ isOwner = false }: CommandPaletteProps) {
         return;
       }
 
-      const target = e.target as HTMLElement | null;
-      const isInput = target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable);
-
-      // '?' opens palette when not inside an input
-      if (!isInput && e.key === "?" && !e.altKey && !e.ctrlKey && !e.metaKey) {
-        e.preventDefault();
-        setIsOpen(true);
-        return;
-      }
-
       // Alt+1..7 direct page jumps (retaining legacy shortcuts)
       if (e.altKey && !isOpen) {
         const altMap: Record<string, string> = {

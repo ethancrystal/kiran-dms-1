@@ -37,7 +37,9 @@ export default defineConfig({
     env: {
       NEXT_PUBLIC_SUPABASE_URL:
         process.env.NEXT_PUBLIC_SUPABASE_URL ??
-        (process.argv.some((a) => a.includes("lifecycle") || a.includes("owner-manager") || a.includes("sales-rep") || a.includes("salon"))
+        (process.argv.some(
+          (a) => a.includes("lifecycle") || a.includes("owner-manager") || a.includes("sales-rep") || a.includes("salon"),
+        )
           ? "http://127.0.0.1:54321"
           : `https://${PLACEHOLDER}.supabase.co`),
       NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? PLACEHOLDER,
