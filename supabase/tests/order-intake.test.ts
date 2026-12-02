@@ -13,6 +13,21 @@ const TAG_LENGTH = 8;
 const tag = () => randomUUID().slice(0, TAG_LENGTH);
 const one = async (who: Who, sql: string, params: unknown[] = []) => (await run(who, sql, params, C)).rows[0];
 const TODAY = "(now() at time zone 'Asia/Karachi')::date";
+type Multi = Array<{ rows: Array<Record<string, unknown>> }>;
+const lastRows = (r: unknown) => {
+  const a = r as Multi | { rows: Array<Record<string, unknown>> };
+  return Array.isArray(a) ? (a.at(-1)?.rows ?? []) : a.rows;
+};
+// The open day stays inside this rolled-back script. A committed today row leaves rep A
+// checked in for visits.test.ts, which owns that day later in file-name order.
+const asRepA = `reset role;
+  select set_config('request.jwt.claims', '${JSON.stringify({ sub: fx.repA.id, role: "authenticated", aal: "aal1" })}', true),
+         set_config('request.headers', '${JSON.stringify({ "x-kiran-device": fx.repA.device })}', true);
+  set local role authenticated;`;
+const withOpenDay = (sql: string) =>
+  `insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;
+   ${asRepA}
+   ${sql}`;
 
 const SKU_PRICE = 150000; // Rs 1,500
 const T_A = id(),
@@ -57,52 +72,34 @@ afterAll(async () => {
 
 describe("Slice M4: Rep Order Creation (app.rep_create_order)", () => {
   it("allows rep with active day to create cash order for approved salon in their territory", async () => {
-    // Open day for REP_A
-    await run(
-      "postgres",
-      `insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;`,
-      [],
-      C,
-    );
-
     const clientId = id();
     const lines = JSON.stringify([{ sku_id: SKU, qty: 2 }]);
-    const res = await run(REP_A, "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o", [
-      clientId,
-      SALON_A,
-      lines,
-    ]);
+    const row = lastRows(
+      await run(
+        "postgres",
+        withOpenDay(`select (o).* from app.rep_create_order('${clientId}', '${SALON_A}', '${lines}'::jsonb, 'CASH') as o`),
+      ),
+    )[0];
 
-    expect(res.rows[0]).toBeDefined();
-    expect(res.rows[0].status).toBe("confirmed");
-    expect(res.rows[0].source_channel).toBe("rep_visit");
-    expect(res.rows[0].rep_id).toBe(fx.repA.id);
+    expect(row).toBeDefined();
+    expect(row.status).toBe("confirmed");
+    expect(row.source_channel).toBe("rep_visit");
+    expect(row.rep_id).toBe(fx.repA.id);
   });
 
   it("handles idempotency replays cleanly for same client_id", async () => {
-    await run(
-      "postgres",
-      `insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;`,
-      [],
-      C,
-    );
-
     const clientId = id();
     const lines = JSON.stringify([{ sku_id: SKU, qty: 1 }]);
-    const res1 = await run(
-      REP_A,
-      "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o",
-      [clientId, SALON_A, lines],
-      C,
-    );
+    const call = `select (o).id as id from app.rep_create_order('${clientId}', '${SALON_A}', '${lines}'::jsonb, 'CASH') as o`;
+    const multi = (await run(
+      "postgres",
+      withOpenDay(`${call};
+   ${call}`),
+    )) as unknown as Multi;
+    const ids = multi.filter((r) => r.rows[0] && "id" in r.rows[0]).map((r) => r.rows[0].id);
 
-    const res2 = await run(REP_A, "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o", [
-      clientId,
-      SALON_A,
-      lines,
-    ]);
-
-    expect(res2.rows[0].id).toBe(res1.rows[0].id);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
   });
 
   it("refuses rep when rep day is not open", async () => {
@@ -118,20 +115,12 @@ describe("Slice M4: Rep Order Creation (app.rep_create_order)", () => {
   });
 
   it("refuses rep when salon is not approved", async () => {
-    await run(
-      "postgres",
-      `insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;`,
-      [],
-      C,
-    );
-
     const clientId = id();
     const lines = JSON.stringify([{ sku_id: SKU, qty: 1 }]);
-    const err = await errorOf(REP_A, "select (o).* from app.rep_create_order($1, $2, $3::jsonb, 'CASH') as o", [
-      clientId,
-      SALON_B,
-      lines,
-    ]);
+    const err = await errorOf(
+      "postgres",
+      withOpenDay(`select (o).* from app.rep_create_order('${clientId}', '${SALON_B}', '${lines}'::jsonb, 'CASH') as o`),
+    );
     expect(err).toMatch(/approved/i);
   });
 

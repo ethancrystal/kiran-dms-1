@@ -359,6 +359,10 @@ test("invoice and receipt views: linked from each page, in English, with the dat
   await page.getByRole("button", { name: "Record payment" }).click();
   await expect(page.getByText("Payment recorded. Receipt")).toBeVisible();
   await expect(page.getByTestId("receipt-row")).toHaveCount(1);
+  // Cash opens a full-screen receipt dialog over the account output. Close it, then follow
+  // the receipt link that the account output itself renders.
+  await page.getByRole("button", { name: "Close modal" }).click();
+  await expect(page.getByTestId("cash-receipt-qr-modal")).toHaveCount(0);
   await page.locator("output", { hasText: "Payment recorded" }).getByRole("link").click();
   await expect(page.getByRole("heading", { name: "Receipt R-", level: 1 })).toBeVisible();
   await expect(page.getByTestId("doc-salon")).toHaveText(salon.name);

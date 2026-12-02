@@ -512,6 +512,9 @@ test("rep field operations, phone reveal audit and salon portal edits", async ({
   const repPage = await newPage(browser);
   await codeSignIn(repPage, "/app/login", seed.people.journeyRep.email);
   await repPage.waitForURL(/\/app$/);
+  // Today registers the phone after sign-in. The office list is a snapshot, so wait until Today
+  // says the phone is waiting before the office opens Devices.
+  await expect(repPage.getByText(/waiting for your manager/i)).toBeVisible();
 
   // A fresh context is a fresh phone (SEC-03): the device starts pending and the Today page says
   // it is waiting, so the office approves the rep's own pending row before any rep-day step. The

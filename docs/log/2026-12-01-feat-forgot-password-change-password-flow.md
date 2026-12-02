@@ -173,3 +173,17 @@ Continuation 2026-12-02 14:22 PKT (Grok, grok-4.7, feat/forgot-password-change-p
 **Self-verification:** Builder check. Grants were not widened. The six allowlist names were checked against their signatures before they were added. Playwright was not run on this machine. CI is the verifier for the office browser job and for the full database suite.
 
 **Next / needs:** Commit and push. Wait until every required check is green on that exact head. Then merge pull request 173 with a merge commit pinned to that head. Do not merge while any required check is red. Greptile findings outside these jobs stay open.
+
+Continuation 2026-12-02 18:40 PKT (Grok, grok-4.7, feat/forgot-password-change-password-flow). Third CI repair. Head 1a5a263 was pushed. Run 46886818808 failed migrations and office browser tests. Not merged.
+
+**What / why:**
+1. order-intake committed an open Karachi-today rep day for rep A. The scorecard test then recorded a visit on that day. visits.test.ts owns today and runs later: a visit before check-in succeeded, and my_day visits was 1 at check-in and 4 at the end. The open day now lives only inside the rolled-back script. The scorecard visit uses a closed day before today. The monthly scorecard still counts the visit by arrived_at.
+2. The office orders page still expected zero buttons. The layout mounts one button, Open 1-Thumb Motorbike Quick Actions. The page still has no order, Create, Save, or Deliver button, and no link named order.
+3. A cash payment opens the full-screen receipt dialog over the account output. The success text was visible and the click on the output receipt link waited out the test. The test now closes that dialog, then follows the same output link. The receipt page assertions stay.
+4. The devices page is a snapshot. The field journey opened it before Today finished registering the phone, so the pending row was absent. The journey now waits until Today says the phone is waiting, then the office approves that row.
+
+**Evidence:** Run 46886818808 on 1a5a2639f734b1ab69ec6fc33304e97c9f7011b6. Migrations job 143480084673: visits.test.ts 3 failed, 5985 passed, 6 expected fail, 10 todo, 85 files, duration 629.65s. Office job 143480084575: 3 failed of 54, at office.spec.ts line 638, rep-detail-documents.spec.ts line 362, roles-coverage.spec.ts line 526. Local pnpm db:test of order-intake, scorecard-commission-onboarding-reports, and visits: Test Files 3 passed, Tests 27 passed, start 18:35:47, duration 20.39s. Biome check on the five edited files: exit 0, 8 pre-existing warnings. pnpm agent:preflight: PREFLIGHT OK. pnpm activity:check: OK. Playwright was not run on this machine. Full pnpm db:test was not run. Hosted migrations were not applied.
+
+**Self-verification:** Builder check. No grant, policy, or trigger changed in this continuation. The visits day was not closed and was not given a committed row. The device approval and the receipt link stay in the tests.
+
+**Next / needs:** Push this commit. Wait until every required check is green on that exact head. Then merge pull request 173 with a merge commit pinned to that head. Do not merge while any required check is red. Greptile findings outside these jobs stay open.

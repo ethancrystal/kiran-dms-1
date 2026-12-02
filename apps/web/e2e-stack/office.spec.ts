@@ -635,7 +635,10 @@ test("the office delivers the confirmed order from its order page and records th
   const { ctx, phone } = await repPhoneOpen(browser);
   await phone.goto("/app/orders");
   await expect(phone.getByRole("listitem").filter({ hasText: journeySalon })).toContainText("delivered");
-  await expect(phone.getByRole("button")).toHaveCount(0);
+  // The layout mounts the motorbike quick-actions button. The page still has no order action.
+  await expect(phone.getByRole("button", { name: /order|Create|Save|Deliver/ })).toHaveCount(0);
+  await expect(phone.getByRole("link", { name: "order" })).toHaveCount(0);
+  await expect(phone.getByRole("button", { name: "Open 1-Thumb Motorbike Quick Actions" })).toHaveCount(1);
   await ctx.close();
 });
 
