@@ -536,7 +536,9 @@ test.beforeAll(async () => {
 
 test.afterAll(async () => {
   if (mockServer) {
+    mockServer.closeAllConnections?.();
     await new Promise<void>((resolve) => mockServer?.close(() => resolve()));
+    mockServer = null;
   }
   try {
     const __dirname = path.dirname(fileURLToPath(import.meta.url));

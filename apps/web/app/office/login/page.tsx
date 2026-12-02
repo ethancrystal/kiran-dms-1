@@ -1,20 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Suspense, useState } from "react";
+import { useEffect, useState } from "react";
 import { Tooltip } from "@/components/tooltip";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 // Owner / manager sign-in: email + password, then mandatory TOTP (SEC-02, doc 06 §3).
 // There is no sign-up link: office accounts are created by the owner only (H-15).
-function OfficeLoginForm() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
+export default function OfficeLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(() => searchParams.get("error"));
+  const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const err = new URLSearchParams(window.location.search).get("error");
+      if (err) setError(err);
+    }
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -23,7 +27,7 @@ function OfficeLoginForm() {
     const { error } = await supabaseBrowser().auth.signInWithPassword({ email, password });
     setBusy(false);
     if (error) return setError("Sign-in failed. Check your email and password.");
-    router.replace("/office/mfa");
+    window.location.assign("/office/mfa");
   }
 
   return (
@@ -108,20 +112,5 @@ function OfficeLoginForm() {
         </Link>
       </div>
     </main>
-  );
-}
-
-export default function OfficeLogin() {
-  return (
-    <Suspense
-      fallback={
-        <main>
-          <h1>Office sign-in</h1>
-          <p className="muted">Owner and manager accounts only.</p>
-        </main>
-      }
-    >
-      <OfficeLoginForm />
-    </Suspense>
   );
 }

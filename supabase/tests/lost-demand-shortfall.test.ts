@@ -119,21 +119,52 @@ describe("Lost Demand & Shortfall Capture Engine (DEM-01 to DEM-03)", () => {
     DELIVERY_ID_1 = id();
     STOCK_ISSUE_ID_1 = id();
 
-    const bagLocationId = id();
-    const repDay1 = id();
-    const repDay2 = id();
+    const existingBag = (
+      await run("postgres", "select id from public.stock_location where kind = 'rep_bag' and owner_user_id = $1", [fx.repA.id], C)
+    ).rows[0];
+    let bagLocationId: string;
+    if (existingBag?.id) {
+      bagLocationId = existingBag.id as string;
+    } else {
+      bagLocationId = id();
+      await run(
+        "postgres",
+        `insert into public.stock_location (id, kind, name, owner_user_id, bag_value_limit_paisa, active, created_by)
+         values ('${bagLocationId}', 'rep_bag', 'Rep A Van Bag ${tag()}', '${fx.repA.id}', 50000000, true, '${fx.owner.id}')`,
+        [],
+        C,
+      );
+    }
+
+    const repDay1Res = (
+      await run(
+        "postgres",
+        `insert into public.rep_day (id, rep_id, day, status, check_in_at, check_in_lat, check_in_lng)
+       values ($1, $2, (now() at time zone 'Asia/Karachi')::date, 'open', now(), 24.8607, 67.0011)
+       on conflict (rep_id, day) do update set status = 'open', check_out_at = null, closed_by = null, close_reason = null
+       returning id`,
+        [id(), fx.repA.id],
+        C,
+      )
+    ).rows[0];
+    const repDay1 = repDay1Res?.id as string;
+
+    const repDay2Res = (
+      await run(
+        "postgres",
+        `insert into public.rep_day (id, rep_id, day, status, check_in_at, check_in_lat, check_in_lng)
+       values ($1, $2, (now() at time zone 'Asia/Karachi')::date, 'open', now(), 24.8610, 67.0020)
+       on conflict (rep_id, day) do update set status = 'open', check_out_at = null, closed_by = null, close_reason = null
+       returning id`,
+        [id(), fx.repB.id],
+        C,
+      )
+    ).rows[0];
+    const repDay2 = repDay2Res?.id as string;
 
     await run(
       "postgres",
       `
-      insert into public.stock_location (id, kind, name, owner_user_id, bag_value_limit_paisa, active, created_by)
-      values ('${bagLocationId}', 'rep_bag', 'Rep A Van Bag ${tag()}', '${fx.repA.id}', 50000000, true, '${fx.owner.id}');
-
-      insert into public.rep_day (id, rep_id, day, status, check_in_at, check_in_lat, check_in_lng)
-      values
-        ('${repDay1}', '${fx.repA.id}', (now() at time zone 'Asia/Karachi')::date, 'open', now(), 24.8607, 67.0011),
-        ('${repDay2}', '${fx.repB.id}', (now() at time zone 'Asia/Karachi')::date, 'open', now(), 24.8610, 67.0020);
-
       insert into public.sales_order (id, client_id, salon_id, rep_id, rep_day_id, plan, delivery_mode, status, subtotal_paisa, total_paisa, confirmed_at)
       values
         ('${ORDER_ID_1}', '${id()}', '${SALON_A}', '${fx.repA.id}', '${repDay1}', 'CASH', 'warehouse', 'confirmed', 500000, 500000, now()),

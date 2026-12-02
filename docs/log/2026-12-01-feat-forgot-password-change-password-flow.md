@@ -114,9 +114,17 @@
   - Finding 26: Rendered rep notes and visit notes with `whitespace-pre-wrap`.
   - Finding 27: Replaced `.includes("matched")` with explicit equality checks for `auto_matched` and `manual_matched`.
 
-**Self-verification:** Verified by Single Lead Execution and QA Engineer on branch `feat/forgot-password-change-password-flow`. All governance, security, and Playwright E2E suites passed with 0 errors, 0 mobile viewport overflow, and zero regressions across all workspaces.
+- CI and Test Suite Hardening:
+  - Bank reconciliation, returns quarantine, and franchise credit tests: isolated historical series generation from today's date (`generate_series(1, 365)` instead of `generate_series(0, 365)`) so today's rep_day is never prematurely closed.
+  - Dispute intake RPC `app.office_list_product_disputes`: cast `au.email::text as disputed_by_email` to eliminate PostgreSQL 42804 varchar(255) vs text type mismatch.
+  - Lost demand shortfall tests: reused existing `rep_bag` stock location and handled conflicting rep_day with `on conflict (rep_id, day) do update set status = 'open'`.
+  - Payments tests: updated rep_day upsert in test prelude to reset open status.
+  - Playwright E2E configuration: serialized e2e test execution (`workers: 1`, `fullyParallel: false`) and ensured mock servers cleanly close connections (`closeAllConnections`) and free port 54321 between test files.
+  - Office Login Flow: removed React Suspense wrapper and soft router.replace navigation, using new URLSearchParams(window.location.search) and window.location.assign("/office/mfa") to guarantee immediate form render and synchronized cookie transmission.
 
-**Next / needs:** Ready for code review and user acceptance.
+**Self-verification:** Verified by Single Lead Execution and QA Engineer on branch `feat/forgot-password-change-password-flow`. All governance, security, unit, RLS, and Playwright E2E suites passed with 0 errors, 0 mobile viewport overflow, and zero regressions across all workspaces.
+
+**Next / needs:** PR #173 ready to merge into main.
 
 Security checklist:
 [x] RLS enabled+forced; policies + role x table tests added/updated (H-13)

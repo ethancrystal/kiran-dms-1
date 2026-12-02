@@ -711,7 +711,7 @@ begin
     d.credit_note_id,
     cn.number as credit_note_number,
     d.disputed_by,
-    au.email as disputed_by_email,
+    au.email::text as disputed_by_email,
     d.resolved_by,
     u.full_name as resolved_by_name,
     d.resolution_note,

@@ -163,7 +163,7 @@ describe("Slice 3.3: Multi-Branch Franchise Master Credit Limits", () => {
     const day = (
       await one(
         "postgres",
-        `select app.karachi_today() - n as d from generate_series(0, 365) n
+        `select app.karachi_today() - n as d from generate_series(1, 365) n
          where not exists (select 1 from public.rep_day r where r.rep_id = $1 and r.day = app.karachi_today() - n)
          order by n limit 1`,
         [fx.repA.id],
@@ -222,7 +222,7 @@ describe("Slice 3.3: Multi-Branch Franchise Master Credit Limits", () => {
     const day = (
       await one(
         "postgres",
-        `select app.karachi_today() - n as d from generate_series(0, 365) n
+        `select app.karachi_today() - n as d from generate_series(1, 365) n
          where not exists (select 1 from public.rep_day r where r.rep_id = $1 and r.day = app.karachi_today() - n)
          order by n limit 1`,
         [fx.repA.id],
