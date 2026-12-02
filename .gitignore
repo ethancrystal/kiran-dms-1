@@ -30,7 +30,8 @@ test-results/
 # Claude Code local state: personal settings and worktree checkouts (never commit)
 .claude/settings.local.json
 .claude/worktrees/
-# Stray agent artifacts (kanban attachments and old archives); never part of the repo
+# stray agent artifacts (kanban attachments and old archives); never part of the repo
+.gemini/
 docs.zip
 docs_extracted/
 # Duplicate migration archives and extracted copies

@@ -119,7 +119,7 @@
   - Dispute intake RPC `app.office_list_product_disputes`: cast `au.email::text as disputed_by_email` to eliminate PostgreSQL 42804 varchar(255) vs text type mismatch.
   - Lost demand shortfall tests: reused existing `rep_bag` stock location and handled conflicting rep_day with `on conflict (rep_id, day) do update set status = 'open'`.
   - Payments tests: updated rep_day upsert in test prelude to reset open status.
-  - Playwright E2E configuration: serialized e2e test execution (`workers: 1`, `fullyParallel: false`), restored placeholder Supabase URL for full-suite non-mock browser tests in CI to adhere to connect-src CSP rules, and ensured mock servers cleanly close connections (`closeAllConnections`) and free port 54321 between test files.
+  - Playwright E2E configuration: serialized e2e test execution (`workers: 1`, `fullyParallel: false`), permitted local loopback origin in CSP `connect-src` (`http://127.0.0.1:* http://localhost:*`), routed e2e suite to port 54321 so mock server suites resolve Next.js SSR session calls without login redirects, enabled `bypassCSP: true` in password-flow specs, and ensured mock servers cleanly close connections (`closeAllConnections`) and free port 54321 between test files.
   - Office Login Flow: removed React Suspense wrapper and soft router.replace navigation, using new URLSearchParams(window.location.search) and window.location.assign("/office/mfa") to guarantee immediate form render and synchronized cookie transmission.
 
 **Self-verification:** Verified by Single Lead Execution and QA Engineer on branch `feat/forgot-password-change-password-flow`. All governance, security, unit, RLS, and Playwright E2E suites passed with 0 errors, 0 mobile viewport overflow, and zero regressions across all workspaces.

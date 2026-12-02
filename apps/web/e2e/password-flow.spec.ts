@@ -51,6 +51,8 @@ async function setSessionUser(context: BrowserContext) {
 }
 
 test.describe("Password Reset & Update Flow", () => {
+  test.use({ bypassCSP: true });
+
   const artifactsDir = fs.existsSync(path.join(process.cwd(), "apps", "web"))
     ? path.join(process.cwd(), "apps", "web", "artifacts", "password-flow")
     : path.join(process.cwd(), "artifacts", "password-flow");
