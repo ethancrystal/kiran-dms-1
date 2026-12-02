@@ -892,8 +892,8 @@ test.describe
         const timeline = page.locator('[data-testid="salon-order-timeline"]');
         await expect(timeline).toBeVisible();
         await expect(timeline).toContainText("Where Is My Stock? (آرڈر کی صورتحال)");
-        await expect(timeline).toContainText("1. Order Confirmed");
-        await expect(timeline).toContainText("آرڈر منظور");
+        await expect(timeline).toContainText("1. Order Submitted");
+        await expect(timeline).toContainText("آرڈر موصول");
         await expect(timeline).toContainText("2. Packed in Warehouse");
         await expect(timeline).toContainText("3. Out for Delivery");
         await expect(timeline).toContainText("4. Delivered to Doorstep");

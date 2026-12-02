@@ -230,6 +230,7 @@ test("sidebar: grouped, collapsible by keyboard, the current page marked, and us
     "Inventory and Stock",
     "Money and Collections",
     "Field Team",
+    "Administration",
     "Classified",
   ]);
   // No page that does not exist is listed; Routes exists since slice 11 (P1-29), Settings is owner-only, so this manager's sidebar has no Settings link.

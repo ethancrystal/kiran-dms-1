@@ -430,6 +430,15 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
         if (stuck && !recovered) {
           recovered = true;
           await salon.reload();
+          return false;
+        }
+        // journeySalon is invited later in this file, so a settled "no account" page is the real result.
+        if (stuck && recovered) {
+          return salon
+            .getByText(/no active salon account|Application received/)
+            .first()
+            .isVisible()
+            .catch(() => false);
         }
         return false;
       },

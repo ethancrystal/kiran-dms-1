@@ -135,3 +135,25 @@ Security checklist:
 [x] No secrets / real personal data / real supplier data in the diff (H-02, H-03, H-20)
 [x] Governance powers still owner-only + AAL2 (H-15)
 [x] No control weakened, skipped or "temporarily" disabled (H-16)
+[x] Docs match code; deviations logged (H-25). This continuation changes no status-board cell.
+[x] Tests actually run; real results recorded (H-23, H-24). Database files below were re-run. Playwright office and rep jobs were not re-run on this machine; CI is the verifier for those expectation edits.
+
+Continuation 2026-12-02 12:50 PKT (Grok, grok-4.7, feat/forgot-password-change-password-flow). CI repair for pull request 173 before the approved merge.
+
+**What / why:** MJ asked to merge pull request 173, then to fix the three red checks on head ed16adc (run 46821280919) before that merge. Greptile comments were read. Only the failures that blocked those three jobs were changed. Other Greptile findings stay open.
+
+1. payments.test.ts prelude used ON CONFLICT DO UPDATE to set a rep day back to open. control.rep_day_guard raises 42501 whenever the new status is open. The prelude now does nothing on conflict.
+2. order-cards noDay closed today without check_out_at and closed_by, so the guard raised rep_day_close_shape instead of the check-in message. The close now sets those columns, and card creation still fails with check in before.
+3. order-steps-reminders expected service_role execute on exactly two reminder functions. 20261130100000 had also granted app.office_find_reconciliation_candidates(uuid) to service_role. New migration 20261202120000 revokes that grant. The whitelist was not widened.
+4. crm-attacks counted every invoice in the database, so a rolled-back order still saw other committed invoices. The count is now the invoices of that order. The gapless suffix compared substr(number, 8) across fiscal years. December 2026 is fiscal year 27, so an older year sequence looked like the next number. The max is now limited to the current INV-YY- prefix.
+5. A receipt and a later invoice in the same lock shared transaction-start time, so the receipt remaining schedule included the later invoice. 20261128150000 kept any non-null issued_at, and the column default now() is already filled when the BEFORE INSERT trigger runs, so clock_timestamp() never ran. Migration 20261202120100 replaces control.invoice_issue: still security definer, search_path empty, same lock; it stamps clock_timestamp() when issued_at is null or equal to now(). A backfill that sets a different time is still kept. Two payment tests that failed before this migration passed after it.
+6. e2e/salon-portal.spec.ts expected "1. Order Confirmed". The label is "1. Order Submitted" (Finding 16). The assertion now matches that label and the Urdu line.
+7. e2e-stack/office.spec.ts counted every button on the orders page. The layout mounts the motorbike quick-actions button. The page still has no order, Create, Save, or Deliver button, and no link named order.
+8. e2e-stack/rep-detail-documents.spec.ts omitted Administration. That group shows for a manager because Reports and Accountant pack is not owner-only.
+9. e2e-stack/roles-coverage.spec.ts waited for Waiting for the office, Send request, or cannot order. journeySalon has no membership yet, so the settled copy is no active salon account. After one reload the poll also accepts that settled copy.
+
+**Evidence:** pnpm agent:preflight: PREFLIGHT OK on feat/forgot-password-change-password-flow, parent ed16adc. pnpm db:test -- supabase/tests/payments.test.ts supabase/tests/crm-attacks.test.ts supabase/tests/order-steps-reminders.test.ts supabase/tests/order-cards.test.ts: Test Files 4 passed (4), Tests 174 passed (174), duration 77.95s, started 12:47:14 on 2026-12-02. An earlier targeted re-run of the two receipt-ordering tests passed (2 passed, 77 skipped) after the invoice migration. pnpm exec biome check on the seven edited TypeScript files: exit 0, 14 pre-existing warnings, no new errors. Not run locally: Playwright e2e, e2e-stack, pnpm lint of the whole repo, pnpm typecheck. Hosted migrations were not applied. Not merged. Commit SHA is the commit that adds this paragraph; parent is ed16adc.
+
+**Self-verification:** Builder check. The service_role grant was removed. The invoice trigger was not given a new caller. Assertions were narrowed to the order and the fiscal year, not dropped. Playwright copy was aligned to the shipped labels.
+
+**Next / needs:** Push this commit. Wait until every required check is green on that exact head. Then merge pull request 173 with a merge commit pinned to that head. Do not merge while any required check is red. Greptile findings outside these three jobs stay open.

@@ -366,7 +366,9 @@ test("a rep signs in with an email code, waits for approval, then checks in and 
   await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
   await expect(page.getByText("Orders are made by the office")).toBeVisible();
   await expect(page.getByText("No orders in your territories yet.")).toBeVisible();
-  await expect(page.getByRole("button")).toHaveCount(0);
+  // The motorbike wheel is a layout control. The orders page itself still has nothing that creates an order.
+  await expect(page.getByRole("button", { name: "Open 1-Thumb Motorbike Quick Actions" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /order|Create|Save|Deliver/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "order" })).toHaveCount(0);
   // The salon is in the rep's list after a reload (data survives, from the database).
   await page.goto("/app/salons");
