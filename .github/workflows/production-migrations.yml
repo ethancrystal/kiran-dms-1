@@ -1,0 +1,59 @@
+name: production migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      migration_version:
+        description: Exact 14-digit version of one reviewed migration on main
+        required: true
+        type: string
+      confirmation:
+        description: Type APPLY-<migration_version> to confirm this migration
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-supabase-migrations
+  cancel-in-progress: false
+
+jobs:
+  validate-request:
+    name: Validate migration request
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Require main and one exact migration
+        env:
+          MIGRATION_VERSION: ${{ inputs.migration_version }}
+          MIGRATION_CONFIRMATION: ${{ inputs.confirmation }}
+          GITHUB_REF: ${{ github.ref }}
+        run: node scripts/production-migration-gate.mjs validate
+
+  apply:
+    name: Apply one reviewed migration
+    needs: validate-request
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v3
+        with:
+          version: 2.113.0
+      - name: Check production gate and apply exactly one migration
+        env:
+          MIGRATION_VERSION: ${{ inputs.migration_version }}
+          MIGRATION_CONFIRMATION: ${{ inputs.confirmation }}
+          PRODUCTION_MIGRATIONS_ENABLED: ${{ vars.PRODUCTION_MIGRATIONS_ENABLED }}
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: node scripts/production-migration-gate.mjs apply

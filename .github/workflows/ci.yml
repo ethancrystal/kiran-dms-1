@@ -72,6 +72,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Test production migration safety gate
+        run: node --test scripts/production-migration-gate.test.mjs
       - run: pnpm typecheck
       # Workspace package tests, e.g. the Excel import dry-run (packages/import, P0-02).
       - run: pnpm -r --if-present test
