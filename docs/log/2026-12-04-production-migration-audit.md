@@ -1,0 +1,6 @@
+# 2026-12-04 00:42 PKT · Copilot · Auto · ethancrystal-kiran-dms-fixes · DECISION
+**Task:** H-19 production access scope for migration history inspection.
+**Decision:** MJ instructed "use production database why are you not?" and selected applying named migrations with scope "you check", then supplied https://nwxidylbfeciungrqdkm.supabase.co as the production project. This authorizes read-only inspection of applied migration history to identify pending repository migrations. No business data, tests, seeds, or arbitrary SQL are authorized. Do not apply a migration until the exact pending versions and effects are reviewed and confirmed.
+**Additional scope:** MJ later authorized querying the whole database while minimizing usage. Limit this to one read-only catalog query for schema object and security metadata needed to assess migration compatibility. Do not select business rows, secrets, or personal or supplier data. No production writes are authorized by this addition.
+**Evidence:** Current direct user instructions in this conversation. The target project reference is nwxidylbfeciungrqdkm.
+**Next / needs:** List the project's migration history, compare it with this branch, and present exact pending versions and effects before any application.

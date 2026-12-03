@@ -70,13 +70,15 @@ const switchTo = (k: Who) => {
   return asUser(k as P);
 };
 const prelude = `
-  insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;
   ${asUser("owner")}
   select app.office_create_location('${id()}', 'rep_bag', '[Test] Audit fixes bag A', '${fx.repA.id}', ${BAG_LIMIT})
    where not exists (select 1 from public.stock_location l where l.kind = 'rep_bag' and l.owner_user_id = '${fx.repA.id}');
   reset role;
   insert into public.stock_movement (client_id, sku_id, qty, from_location_id, to_location_id, kind, actor_id)
-  values (gen_random_uuid(), '${SKU}', ${BAG_QTY}, '${WH}', ${BAG_A}, 'issue_to_rep', '${fx.manager.id}');`;
+  values (gen_random_uuid(), '${SKU}', ${BAG_QTY}, '${WH}', ${BAG_A}, 'issue_to_rep', '${fx.manager.id}');
+  ${asUser("repA")}
+  select app.rep_check_in('[]'::jsonb);
+  reset role;`;
 const script = (steps: Step[]) => `${prelude}\n${steps.map(([k, sql]) => `${switchTo(k)}\n${sql}`).join("\n")}`;
 type Row = Record<string, unknown>;
 type Multi = Array<{ rows: Row[] }>;

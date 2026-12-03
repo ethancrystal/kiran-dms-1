@@ -45,16 +45,21 @@ const asUser = (k: P, aal?: "aal1" | "aal2", device?: string | null) => {
          set_config('request.headers', '${JSON.stringify(dev ? { "x-kiran-device": dev } : {})}', true);
   set local role authenticated;`;
 };
-// Rep A and rep B have an open day today; rep A has a bag (created here only when it has none) with 20 of each SKU.
+// Check in both reps through the RPC; rep A has a bag with 20 of each SKU.
 const prelude = `
-  insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}), ('${fx.repB.id}', ${TODAY}) on conflict (rep_id, day) do nothing;
   ${asUser("owner")}
   select app.office_create_location('${id()}', 'rep_bag', '[Test] Attack bag A', '${fx.repA.id}', 50000000)
    where not exists (select 1 from public.stock_location l where l.kind = 'rep_bag' and l.owner_user_id = '${fx.repA.id}');
   reset role;
   insert into public.stock_movement (client_id, sku_id, qty, from_location_id, to_location_id, kind, actor_id)
   values (gen_random_uuid(), '${SKU1}', 20, '${WH}', ${BAG_A}, 'issue_to_rep', '${fx.manager.id}'),
-         (gen_random_uuid(), '${SKU2}', 20, '${WH}', ${BAG_A}, 'issue_to_rep', '${fx.manager.id}');`;
+         (gen_random_uuid(), '${SKU2}', 20, '${WH}', ${BAG_A}, 'issue_to_rep', '${fx.manager.id}');
+  ${asUser("repA")}
+  select app.rep_check_in('[]'::jsonb);
+  reset role;
+  ${asUser("repB")}
+  select app.rep_check_in('[]'::jsonb);
+  reset role;`;
 type Step = [P | "postgres", string] | [P, string, { aal?: "aal1" | "aal2"; device?: string | null }];
 const script = (steps: Step[], withPrelude = true) =>
   `${withPrelude ? prelude : ""}\n${steps
