@@ -85,11 +85,7 @@ const order = (cid: string): Step => [
 ];
 const APPROVAL_OF = (cid: string) => `(select o.discount_approval_id from public.sales_order o where o.client_id = '${cid}')`;
 const ORDER_OF = (cid: string) => `(select o.id from public.sales_order o where o.client_id = '${cid}')`;
-const TODAY = "(now() at time zone 'Asia/Karachi')::date";
-const OPEN_DAY: Step = [
-  "postgres",
-  `insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) on conflict (rep_id, day) do nothing;`,
-];
+const CHECKED_IN: Step = ["repA", "select app.rep_check_in('[]'::jsonb);"];
 
 beforeAll(async () => {
   await one(MANAGER, "select app.office_upsert_territory($1, $2)", [T_A, `[Test] Office orders A ${tag()}`]);
@@ -236,10 +232,10 @@ describe("the office creates orders (D-30)", () => {
       "repA",
       `select (app.create_order('${id()}', '${SALON}', 'CASH', 'bag_now', ${lines(1, DISCOUNTED)})).id;`,
     ];
-    expect(await txCode([OPEN_DAY, repDiscount])).toBe(DENIED);
-    expect(await txError([OPEN_DAY, repDiscount])).toContain(REP_PATH_CLOSED);
+    expect(await txCode([CHECKED_IN, repDiscount])).toBe(DENIED);
+    expect(await txError([CHECKED_IN, repDiscount])).toContain(REP_PATH_CLOSED);
     const cid = id();
-    const [o] = await tx([OPEN_DAY, create("manager", cid, { unitPrice: DISCOUNTED, rep: fx.repA.id }), order(cid)]);
+    const [o] = await tx([CHECKED_IN, create("manager", cid, { unitPrice: DISCOUNTED, rep: fx.repA.id }), order(cid)]);
     expect(o).toMatchObject({
       status: "draft",
       hold_discount: "pending",
