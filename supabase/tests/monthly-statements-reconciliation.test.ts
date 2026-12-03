@@ -12,7 +12,7 @@
  *  - Anomaly detectors feed the owner daily digest (CTL-14).
  */
 import { randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { approveSalon, fx, MANAGER, OWNER, REP_A, run, sqlstate, type Who } from "./helpers/db";
 
 const C = { commit: true };
@@ -177,6 +177,10 @@ beforeAll(async () => {
 
   // Invoice 2: 4 units of SKU 2 @ Rs 3000 (total Rs 12,000 / 1,200,000 paisa) issued 5 days ago on INST2
   _INVOICE_2 = await createDeliveredInvoice(SALON_2, [{ skuId: SKU_2, qty: 4, unitPricePaisa: 300000 }], "INST2", 5);
+});
+
+afterAll(async () => {
+  await one(MANAGER, "select app.office_end_territory($1, $2, 'statement tests finished')", [fx.repA.id, T_A]);
 });
 
 describe("Phase 2: Monthly Statements & Statement Reconciliation (CTL-10, CTL-14)", () => {

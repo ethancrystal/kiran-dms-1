@@ -94,11 +94,16 @@ beforeAll(async () => {
 
 describe("P2-07: Rep Scorecards, Commission Statements, Onboarding & Reports", () => {
   it("TC-01: FLD-02 - Rep Scorecard calculation and authorization", async () => {
-    // 1. Rep A check-in day & visit
+    // A closed day before today. Today's row belongs to visits.test.ts, which runs later
+    // and checks rep A in. Reusing or closing today leaves that check-in with a visit
+    // already on the day, or with the day already closed.
     let repDay = (
       await run<{ id: string }>(
         "postgres",
-        "select id from public.rep_day where rep_id = $1 and day = app.karachi_today()",
+        `select id from public.rep_day
+         where rep_id = $1 and day < app.karachi_today()
+         order by day desc
+         limit 1`,
         [fx.repA.id],
         C,
       )
@@ -109,7 +114,17 @@ describe("P2-07: Rep Scorecards, Commission Statements, Onboarding & Reports", (
         await run<{ id: string }>(
           "postgres",
           `insert into public.rep_day (id, rep_id, day, status, check_out_at, closed_by)
-           values ($1, $2, app.karachi_today(), 'closed', now(), $2)
+           select $1, $2, d.day, 'closed', now(), $2
+           from (
+             select (app.karachi_today() - n)::date as day
+             from generate_series(1, 365) n
+             where not exists (
+               select 1 from public.rep_day r
+               where r.rep_id = $2 and r.day = app.karachi_today() - n
+             )
+             order by n
+             limit 1
+           ) d
            returning id`,
           [id(), fx.repA.id],
           C,

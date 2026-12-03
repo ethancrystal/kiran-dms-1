@@ -452,8 +452,8 @@ as $$
 declare
   v_caller uuid := (select auth.uid());
 begin
-  if v_caller is null then
-    perform app.raise_denied('unauthorized');
+  if app.user_role() is distinct from 'rep' or not coalesce(app.self_ok(), false) then
+    perform app.raise_denied('rep_only');
   end if;
 
   return query
@@ -621,8 +621,8 @@ as $$
 declare
   v_caller uuid := (select auth.uid());
 begin
-  if v_caller is null then
-    perform app.raise_denied('unauthorized');
+  if app.user_role() is distinct from 'rep' or not coalesce(app.self_ok(), false) then
+    perform app.raise_denied('rep_only');
   end if;
 
   return app.office_rep_onboarding_progress(v_caller);

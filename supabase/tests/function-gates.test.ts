@@ -285,6 +285,20 @@ const ALLOWLIST: AllowEntry[] = [
       "not already see. Needed because the storage policy runs as the caller.",
     proof: ["s[.]image_path = p_name and s[.]published"],
   },
+  {
+    fn: "app.owner_approve_order_via_token(uuid, text, plan_code, uuid)",
+    reason:
+      "Stage 2 owner 1-click tokenized approval from transactional email. Authenticated by single-use SHA-256 action token " +
+      "in control.order_action_token; expires, validates un-used status, marks token used, and builds sales order.",
+    proof: ["control[.]order_action_token", "token_hash", "invalid, expired, or already used approval token"],
+  },
+  {
+    fn: "app.karachi_today()",
+    reason:
+      "Authoritative server calendar date in Asia/Karachi time zone (UTC+5). Pure time helper returning date, reads no table, " +
+      "exposes no business data, and changes no state. Re-granted to authenticated for client-side date synchronization.",
+    proof: ["Asia/Karachi", "now[(][)]"],
+  },
 ];
 
 // ---------------------------------------------------------------- the guard, as SQL --------------------

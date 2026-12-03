@@ -99,9 +99,17 @@ describe("no field work without an open day (PIP-09)", () => {
   });
 
   it("an earlier day still open blocks check-in until the office closes it with a reason", async () => {
+    // Yesterday may already be a committed closed day from an earlier file. Any earlier open day
+    // blocks check-in, so take the latest past Karachi date that this rep does not already have.
     const stale = await one(
       "postgres",
-      "insert into public.rep_day (rep_id, day) values ($1, app.karachi_today() - 1) returning id",
+      `insert into public.rep_day (rep_id, day)
+       select $1, d::date
+       from generate_series((app.karachi_today() - 400)::timestamp, (app.karachi_today() - 1)::timestamp, interval '1 day') d
+       where not exists (select 1 from public.rep_day r where r.rep_id = $1 and r.day = d::date)
+       order by d desc
+       limit 1
+       returning id`,
       [fx.repB.id],
     );
     expect(await errorOf(REP_B, "select app.rep_check_in('[]')")).toMatch(/earlier day is still open/);

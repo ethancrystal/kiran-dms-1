@@ -124,6 +124,13 @@ const asUser = (k: P) => {
   set local role authenticated;`;
 };
 const prelude = (repBDay: boolean) => `
+  ${
+    repBDay
+      ? ""
+      : `update public.rep_day
+     set status = 'force_closed', check_out_at = now(), closed_by = '${fx.manager.id}', close_reason = 'payments test: this call has no open day'
+   where rep_id = '${fx.repB.id}' and day = ${TODAY} and status = 'open';`
+  }
   insert into public.rep_day (rep_id, day) values ('${fx.repA.id}', ${TODAY}) ${repBDay ? `, ('${fx.repB.id}', ${TODAY})` : ""} on conflict (rep_id, day) do nothing;
   ${asUser("owner")}
   select app.office_create_location('${id()}', 'rep_bag', '[Test] Payment bag A', '${fx.repA.id}', 50000000)

@@ -1,5 +1,7 @@
 import type {
   AccountantExportType,
+  AuditChainVerificationResult,
+  AuditEpochSealRow,
   AuditEventRow,
   BankDepositRow,
   BankReconciliationSummary,
@@ -7,28 +9,48 @@ import type {
   BulkCatalogueImportResult,
   BulkCatalogueRow,
   CommissionStatementRow,
+  CreateDispatchManifestResult,
   CreditNoteRow,
   CreditSuggestionRow,
+  DemandOutcome,
+  DemandReason,
+  DemandSignalRow,
+  DemandSource,
+  DispatchCourierCode,
+  DispatchManifestDetail,
+  DispatchManifestRow,
   FollowUpRow,
   LiveRepVisitRow,
+  LostDemandReport,
   NotificationQueueRow,
   OffboardReadiness,
   OnboardingProgressData,
   OpenInstallmentRow,
   OverdueEscalationBoardData,
   PipelineFunnelData,
+  ProductDisputeLineReason,
+  ProductDisputeResolutionResult,
+  ProductDisputeRow,
+  ProductDisputeSubmissionResult,
+  ReadyDispatchOrderRow,
   ReceivableWriteoffRow,
+  ReconciliationCandidateResult,
   RepScorecardData,
+  RepVisitFollowupRow,
   RestockSuggestionRow,
   ReturnLineRow,
   ReturnRecordRow,
   SafetyStockHealthRow,
   SalonCatalogueItem,
   SalonFollowUpRow,
+  SalonGroupBranch,
+  SalonGroupRow,
+  SalonGroupSummary,
   SalonOrderStep,
   SalonOrderSubmissionResult,
   SalonStatementDetail,
   SalonStatementRow,
+  SealDailyAuditEpochResult,
   Session,
   StockExpiryAlert,
   StorefrontProduct,
@@ -191,6 +213,7 @@ export interface AppRpcMap {
     Array<{ code: string; severity: string; message: string; count: number }>
   >;
   owner_digest: RpcSpec<{ p_on?: string }, Record<string, unknown>>;
+  office_operational_digest: RpcSpec<{ p_on?: string }, Record<string, unknown>>;
 
   // Bank Reconciliation & Credit Rules (P2-03)
   office_import_bank_statement: RpcSpec<
@@ -206,6 +229,7 @@ export interface AppRpcMap {
   office_ignore_statement_line: RpcSpec<{ p_statement_line_id: string; p_reason?: string | null }, { ignored: boolean }>;
   office_list_statement_lines: RpcSpec<{ p_batch_id?: string | null; p_status?: string | null }, BankStatementLineRow[]>;
   office_reconciliation_summary: RpcSpec<Record<string, never>, BankReconciliationSummary>;
+  office_find_reconciliation_candidates: RpcSpec<{ p_line_id: string }, ReconciliationCandidateResult>;
   office_overdue_escalation_board: RpcSpec<Record<string, never>, OverdueEscalationBoardData>;
   evaluate_overdue_escalations: RpcSpec<Record<string, never>, { processed_salons: number; updated_holds: number }>;
   evaluate_salon_credit_rule: RpcSpec<{ p_salon_id: string }, CreditSuggestionRow>;
@@ -262,6 +286,169 @@ export interface AppRpcMap {
   salon_order_lifecycle_steps: RpcSpec<{ p_order_id: string }, SalonOrderStep[]>;
   get_pending_notifications: RpcSpec<{ p_batch_size?: number }, NotificationQueueRow[]>;
   mark_notification_sent: RpcSpec<{ p_notification_id: string; p_error?: string | null }, void>;
+  enqueue_due_rep_followups: RpcSpec<Record<string, never>, number>;
+
+  // Product Dispute & Rep Visit Follow-up
+  salon_submit_product_dispute: RpcSpec<
+    {
+      p_client_id: string;
+      p_invoice_id: string;
+      p_lines: Array<{
+        sku_id: string;
+        qty: number;
+        reason?: ProductDisputeLineReason;
+        notes?: string | null;
+      }>;
+      p_photo_urls: string[];
+      p_reason: string;
+    },
+    ProductDisputeSubmissionResult
+  >;
+  office_resolve_product_dispute: RpcSpec<
+    {
+      p_client_id: string;
+      p_dispute_id: string;
+      p_action: "approve_credit" | "reject" | "investigate";
+      p_resolution_note: string;
+      p_credit_amount_paisa?: number | null;
+    },
+    ProductDisputeResolutionResult
+  >;
+  salon_list_product_disputes: RpcSpec<Record<string, never>, ProductDisputeRow[]>;
+  office_list_product_disputes: RpcSpec<{ p_status?: string | null }, ProductDisputeRow[]>;
+  rep_schedule_visit_followup: RpcSpec<
+    {
+      p_client_id: string;
+      p_visit_id?: string | null;
+      p_salon_id: string;
+      p_due_at: string;
+      p_notes?: string | null;
+    },
+    RepVisitFollowupRow
+  >;
+  rep_list_scheduled_followups: RpcSpec<{ p_status?: string | null }, RepVisitFollowupRow[]>;
+  rep_complete_followup: RpcSpec<
+    {
+      p_client_id: string;
+      p_followup_id: string;
+      p_outcome_notes?: string | null;
+    },
+    RepVisitFollowupRow
+  >;
+
+  // Lost Demand & Shortfall Engine (DEM-01 to DEM-03)
+  record_order_shortfall: RpcSpec<
+    {
+      p_client_id: string;
+      p_order_id: string;
+      p_sku_id: string;
+      p_requested_qty: number;
+      p_fulfilled_qty: number;
+      p_reason?: DemandReason;
+      p_outcome?: DemandOutcome;
+      p_captured_at_client?: string | null;
+    },
+    unknown
+  >;
+  record_delivery_shortfall: RpcSpec<
+    {
+      p_client_id: string;
+      p_delivery_id: string;
+      p_sku_id: string;
+      p_ordered_qty: number;
+      p_delivered_qty: number;
+      p_reason?: DemandReason;
+      p_outcome?: DemandOutcome;
+      p_captured_at_client?: string | null;
+    },
+    unknown
+  >;
+  record_bag_load_shortfall: RpcSpec<
+    {
+      p_client_id: string;
+      p_stock_issue_id: string;
+      p_sku_id: string;
+      p_needed_qty: number;
+      p_issued_qty: number;
+      p_reason?: DemandReason;
+    },
+    unknown
+  >;
+  office_lost_demand_report: RpcSpec<
+    {
+      p_from?: string | null;
+      p_to?: string | null;
+      p_product_group_id?: string | null;
+      p_territory_id?: string | null;
+    },
+    LostDemandReport
+  >;
+  office_list_demand_signals: RpcSpec<
+    {
+      p_limit?: number;
+      p_offset?: number;
+      p_reason?: DemandReason | null;
+      p_source?: DemandSource | null;
+      p_sku_id?: string | null;
+      p_salon_id?: string | null;
+    },
+    DemandSignalRow[]
+  >;
+  office_ready_dispatch_orders: RpcSpec<Record<string, never>, ReadyDispatchOrderRow[]>;
+  office_create_dispatch_manifest: RpcSpec<
+    {
+      p_courier_code: DispatchCourierCode;
+      p_order_ids: string[];
+      p_driver_name?: string | null;
+      p_driver_phone?: string | null;
+      p_driver_cnic_last4?: string | null;
+      p_box_counts?: number[] | null;
+      p_weights_grams?: number[] | null;
+      p_consignment_id?: string | null;
+    },
+    CreateDispatchManifestResult
+  >;
+  office_seal_dispatch_manifest: RpcSpec<
+    { p_manifest_id: string },
+    { id: string; manifest_number: string; status: string; sealed_at: string }
+  >;
+  office_handover_dispatch_manifest: RpcSpec<
+    {
+      p_manifest_id: string;
+      p_consignment_id?: string | null;
+      p_driver_name?: string | null;
+      p_driver_phone?: string | null;
+      p_driver_cnic_last4?: string | null;
+      p_client_id?: string | null;
+    },
+    { id: string; manifest_number: string; status: string; handed_over_at: string }
+  >;
+  office_list_dispatch_manifests: RpcSpec<{ p_limit?: number }, DispatchManifestRow[]>;
+  office_get_dispatch_manifest: RpcSpec<{ p_manifest_id: string }, DispatchManifestDetail | null>;
+
+  // Slice 3.2: Audit Epoch Seals & Cryptographic Chain Verification
+  seal_daily_audit_epoch: RpcSpec<{ p_date?: string }, SealDailyAuditEpochResult>;
+  office_list_audit_epoch_seals: RpcSpec<Record<string, never>, AuditEpochSealRow[]>;
+  office_verify_audit_hash_chain: RpcSpec<
+    { p_start_seq?: number | null; p_end_seq?: number | null },
+    AuditChainVerificationResult
+  >;
+
+  // Slice 3.3: Multi-Branch Franchise Master Credit Limits
+  owner_create_salon_group: RpcSpec<
+    { p_name: string; p_master_credit_limit_paisa?: number },
+    { id: string; name: string; master_credit_limit_paisa: number; group_status: string; created_at: string }
+  >;
+  owner_set_salon_group_credit: RpcSpec<
+    { p_group_id: string; p_master_credit_limit_paisa: number },
+    { id: string; name: string; master_credit_limit_paisa: number; group_status: string; updated_at: string }
+  >;
+  office_assign_salon_group: RpcSpec<
+    { p_salon_id: string; p_group_id?: string | null },
+    { salon_id: string; salon_name: string; salon_group_id: string | null }
+  >;
+  office_get_salon_group_summary: RpcSpec<{ p_group_id: string }, SalonGroupSummary>;
+  office_list_salon_groups: RpcSpec<Record<string, never>, SalonGroupRow[]>;
 }
 
 export type { FollowUpRow, SalonFollowUpRow } from "./types";

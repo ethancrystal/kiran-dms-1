@@ -26,6 +26,7 @@ export const OFFICE_NAV: readonly NavGroup[] = [
     items: [
       { href: "/office/orders", label: "Orders" },
       { href: "/office/deliveries", label: "Delivery approvals" },
+      { href: "/office/disputes", label: "Product disputes" },
       { href: "/office/approvals", label: "Approvals" },
     ],
   },
@@ -35,6 +36,7 @@ export const OFFICE_NAV: readonly NavGroup[] = [
       { href: "/office/products", label: "Products" },
       { href: "/office/stock", label: "Stock" },
       { href: "/office/stock/levels", label: "Stock levels" },
+      { href: "/office/demand", label: "Lost demand" },
       { href: "/office/returns", label: "Returns & Quarantine" },
     ],
   },

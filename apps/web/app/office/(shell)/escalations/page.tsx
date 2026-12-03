@@ -24,15 +24,14 @@ type EscalationItem = {
   assigned_rep_name: string | null;
 };
 
-const TIER_LABELS: Record<string, { label: string; urdu: string; color: string; bg: string }> = {
-  tier_0_reminder: { label: "Upcoming (Due in 2 days)", urdu: "آنے والی قسط", color: "#0369a1", bg: "#e0f2fe" },
-  tier_1_rep: { label: "Tier 1: Rep Priority (+1–6d)", urdu: "سیلز نمائندہ وصولی", color: "#d97706", bg: "#fef3c7" },
-  tier_2_manager: { label: "Tier 2: Manager Call (+7–14d)", urdu: "منیجر رابطہ", color: "#c2410c", bg: "#ffedd5" },
-  tier_3_hold: { label: "Tier 3: Order Hold (+15–29d)", urdu: "نئے آرڈر پر پابندی", color: "#b91c1c", bg: "#fee2e2" },
-  tier_4_blocked: { label: "Tier 4: Credit Blocked (>30d)", urdu: "ادھار مکمل بند", color: "#7f1d1d", bg: "#fecaca" },
+const TIER_LABELS: Record<string, { label: string; color: string; bg: string }> = {
+  tier_0_reminder: { label: "Upcoming (Due in 2 days)", color: "#0369a1", bg: "#e0f2fe" },
+  tier_1_rep: { label: "Tier 1: Rep Priority (+1–6d)", color: "#d97706", bg: "#fef3c7" },
+  tier_2_manager: { label: "Tier 2: Manager Call (+7–14d)", color: "#c2410c", bg: "#ffedd5" },
+  tier_3_hold: { label: "Tier 3: Order Hold (+15–29d)", color: "#b91c1c", bg: "#fee2e2" },
+  tier_4_blocked: { label: "Tier 4: Credit Blocked (>30d)", color: "#7f1d1d", bg: "#fecaca" },
   tier_5_writeoff: {
     label: "Tier 5: Recovery / Write-off (>60d)",
-    urdu: "ڈوبتے قرضہ جات جائزہ",
     color: "#581c87",
     bg: "#f3e8ff",
   },
@@ -86,7 +85,7 @@ export default function OverdueEscalationBoard() {
     <>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
         <div>
-          <h1>Overdue Escalations Ladder (قسطوں کے تقاضے کا نظام)</h1>
+          <h1>Overdue Escalations Ladder</h1>
           <p className="muted">
             Automated 6-tier recovery ladder. Salons with payments delayed over 30 days are automatically blocked from credit.
           </p>

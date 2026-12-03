@@ -2,6 +2,7 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
+import { DraftRecoveryBanner } from "@/components/draft-recovery-banner";
 import { FormErrorSummary } from "@/components/form-error-summary";
 import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
@@ -9,9 +10,11 @@ import { LinePicker, newPick, type PickLine, picksPayload } from "@/components/r
 import { BilingualTooltip } from "@/components/salon/bilingual-tooltip";
 import { SalonDisputeModal } from "@/components/salon/salon-dispute-modal";
 import { SalonOrderTimeline } from "@/components/salon/salon-order-timeline";
+import { SalonQuickReorder } from "@/components/salon/salon-quick-reorder";
 import { SalonInvoices } from "@/components/salon-invoices";
 import { basketErrors, type FieldError, generalError } from "@/lib/form-validation";
 import { rupees } from "@/lib/money";
+import { clearStoredDrafts, useFormDraft } from "@/lib/outbox/use-form-draft";
 import { SALON_WAITING_TEXT } from "@/lib/overview";
 import { signedImageUrls } from "@/lib/product-images";
 import { rpc } from "@/lib/rpc";
@@ -155,6 +158,33 @@ export default function SalonHome() {
 
   useEffect(() => {
     void load();
+
+    // Supabase Realtime subscription for order & request lifecycle updates
+    const client = supabaseBrowser();
+    const channel = client
+      .channel("salon-live-updates")
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
+        void load();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "order_requests" }, () => {
+        void load();
+      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "product_dispute" }, () => {
+        void load();
+      })
+      .subscribe();
+
+    // Fallback interval for periodic background sync while tab is visible
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void load();
+      }
+    }, 25_000);
+
+    return () => {
+      void client.removeChannel(channel);
+      clearInterval(interval);
+    };
   }, [load]);
 
   const done = async (message: string, newRequestId?: string) => {
@@ -216,6 +246,7 @@ export default function SalonHome() {
             catalogue={state.data.catalogue}
             pictures={pictures}
             canOrder={state.data.me.approval_status === "approved"}
+            orders={state.data.orders}
             onSent={async (reqId) => {
               await done("Your order is in review. The office is verifying pricing and schedule.", reqId);
             }}
@@ -230,6 +261,7 @@ export default function SalonHome() {
         type="button"
         className="inline link"
         onClick={async () => {
+          clearStoredDrafts();
           await supabaseBrowser().auth.signOut();
           window.location.assign("/salon/login");
         }}
@@ -318,16 +350,38 @@ function Shop({
   catalogue,
   pictures,
   canOrder,
+  orders,
   onSent,
 }: {
   catalogue: Item[];
   pictures: Record<string, string>;
   canOrder: boolean;
+  orders: Order[];
   onSent: (requestId: string) => Promise<void>;
 }) {
-  const [basket, setBasket] = useState<BasketLine[]>([]);
+  const {
+    values: draft,
+    setValues: setDraft,
+    hasDraft,
+    draftSavedAt,
+    discardDraft,
+    clearDraft,
+  } = useFormDraft<{ basket: BasketLine[]; note: string }>("salon_basket", { basket: [], note: "" }, { autoRestore: true });
+
+  const basket = draft.basket;
+  const setBasket = (action: React.SetStateAction<BasketLine[]>) => {
+    setDraft((prev) => ({
+      ...prev,
+      basket: typeof action === "function" ? action(prev.basket) : action,
+    }));
+  };
+
+  const note = draft.note;
+  const setNote = (val: string) => {
+    setDraft((prev) => ({ ...prev, note: val }));
+  };
+
   const [adding, setAdding] = useState<Record<string, string>>({});
-  const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FieldError[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
@@ -338,6 +392,21 @@ function Shop({
   const estimate = basket.reduce((sum, b) => sum + Number(item(b.skuId)?.price_paisa ?? 0) * Number(b.qty || 0), 0);
   const lowStockCount = catalogue.filter((i) => i.in_stock && Boolean(i.is_low_stock)).length;
   const displayed = filter === "low_stock" ? catalogue.filter((i) => i.in_stock && Boolean(i.is_low_stock)) : catalogue;
+
+  const handleApplyUsual = (lines: Array<{ skuId: string; qty: string }>) => {
+    setBasket((current) => {
+      const next = [...current];
+      for (const l of lines) {
+        const existingIdx = next.findIndex((b) => b.skuId === l.skuId);
+        if (existingIdx >= 0) {
+          next[existingIdx] = { ...next[existingIdx], qty: l.qty };
+        } else {
+          next.push(l);
+        }
+      }
+      return next;
+    });
+  };
 
   const add = (i: Item) => {
     const qty = adding[i.sku_id] ?? "1";
@@ -359,6 +428,8 @@ function Shop({
 
   return (
     <>
+      <SalonQuickReorder orders={orders} catalogue={catalogue} canOrder={canOrder} onApplyUsual={handleApplyUsual} />
+
       <section className="card" aria-labelledby="catalogue-h">
         <div className="row spread">
           <h2 id="catalogue-h">Products</h2>
@@ -479,6 +550,7 @@ function Shop({
               p_note: note.trim() || null,
             });
 
+            clearDraft();
             setBasket([]);
             setNote("");
             setClientId(crypto.randomUUID());
@@ -491,6 +563,7 @@ function Shop({
         }}
       >
         <h2 id="basket-h">Basket ({basket.length})</h2>
+        <DraftRecoveryBanner hasDraft={hasDraft} draftSavedAt={draftSavedAt} onDiscard={discardDraft} itemName="basket" />
         {basket.length === 0 && <p className="muted">Your basket is empty.</p>}
         {basket.map((b) => {
           const i = item(b.skuId);

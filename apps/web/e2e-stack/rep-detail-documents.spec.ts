@@ -230,6 +230,7 @@ test("sidebar: grouped, collapsible by keyboard, the current page marked, and us
     "Inventory and Stock",
     "Money and Collections",
     "Field Team",
+    "Administration",
     "Classified",
   ]);
   // No page that does not exist is listed; Routes exists since slice 11 (P1-29), Settings is owner-only, so this manager's sidebar has no Settings link.
@@ -247,7 +248,7 @@ test("sidebar: grouped, collapsible by keyboard, the current page marked, and us
   ]);
   await page.reload();
   await expect(navLink(page, "Supplier vault")).toHaveCount(0);
-  await expect(nav.locator("summary")).toHaveCount(6);
+  await expect(nav.locator("summary")).toHaveCount(7);
   await sql(OWNER, "select app.owner_set_vault_grant($1, true, $2)", [
     manager.id,
     "[Test] restore the vault grant after the sidebar check",
@@ -358,6 +359,10 @@ test("invoice and receipt views: linked from each page, in English, with the dat
   await page.getByRole("button", { name: "Record payment" }).click();
   await expect(page.getByText("Payment recorded. Receipt")).toBeVisible();
   await expect(page.getByTestId("receipt-row")).toHaveCount(1);
+  // Cash opens a full-screen receipt dialog over the account output. Close it, then follow
+  // the receipt link that the account output itself renders.
+  await page.getByRole("button", { name: "Close modal" }).click();
+  await expect(page.getByTestId("cash-receipt-qr-modal")).toHaveCount(0);
   await page.locator("output", { hasText: "Payment recorded" }).getByRole("link").click();
   await expect(page.getByRole("heading", { name: "Receipt R-", level: 1 })).toBeVisible();
   await expect(page.getByTestId("doc-salon")).toHaveText(salon.name);

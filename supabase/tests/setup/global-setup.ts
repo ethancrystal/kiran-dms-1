@@ -26,7 +26,8 @@ export default async function setup(project: TestProject) {
   if (!url) {
     const { default: EmbeddedPostgres } = await import("embedded-postgres");
     const dir = mkdtempSync(join(tmpdir(), "kiran-pg-"));
-    const port = 55000 + Math.floor(Math.random() * 2000);
+    // Use port range 52000-54000 to avoid Windows Hyper-V dynamic port exclusions (56014-56847)
+    const port = 52000 + Math.floor(Math.random() * 2000);
     const server = new EmbeddedPostgres({
       databaseDir: dir,
       user: "postgres",

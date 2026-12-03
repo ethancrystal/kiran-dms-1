@@ -703,7 +703,14 @@ describe("orders: malformed lines, price tampering, credit gate, replay (ORD-01,
     // The discounted order must not be deliverable while the approval is pending...
     expect(await attack([discounted], [deliver(id(), o)])).toEqual({ code: BAD_INPUT, message: NOT_CONFIRMED });
     // ...and an invoice at the tampered price must never exist.
-    const inv = await tx([discounted, ["postgres", `select count(*)::int n from public.invoice;`]]);
+    const inv = await tx([
+      discounted,
+      [
+        "postgres",
+        `select count(*)::int n from public.invoice i
+          join public.sales_order s on s.id = i.order_id where s.client_id = '${o}';`,
+      ],
+    ]);
     expect(inv[0].n).toBe(0);
   });
 
@@ -958,7 +965,13 @@ describe("deliveries and invoices (ORD-04, ADM-03, H-06, H-11)", () => {
   it("a failed delivery consumes no invoice number (gapless, H-11)", async () => {
     const o1 = id(),
       o2 = id();
-    const before = await tx([["postgres", `select coalesce(max(substr(number, 8)::int), 0) m from public.invoice;`]]);
+    const before = await tx([
+      [
+        "postgres",
+        `select coalesce(max(substr(number, 8)::int), 0) m from public.invoice
+          where number like 'INV-' || lpad(app.fiscal_year((now() at time zone 'Asia/Karachi')::date)::text, 2, '0') || '-%';`,
+      ],
+    ]);
     const after = await tx([
       officeOrder(o1, [[SKU1, BAG_STOCK + 1]]),
       officeOrder(o2, [[SKU1, 1]]),

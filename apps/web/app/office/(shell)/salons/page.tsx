@@ -75,8 +75,12 @@ export default function OfficeSalons() {
   return (
     <>
       <h1>Salons</h1>
-      <p>
+      <p style={{ display: "flex", gap: "1rem", alignItems: "center" }}>
         <Link href="/office/salons/approvals">Salon approvals</Link>
+        <span>·</span>
+        <Link href="/office/salons/groups" style={{ fontWeight: 600, color: "#1e40af" }}>
+          Franchise Groups & Master Credit
+        </Link>
       </p>
       <OfficeAddSalon />
       <form

@@ -7,7 +7,7 @@
  *  - Reps can preview and generate their own route for today; Office can generate for any rep on today or future days.
  */
 import { randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { approveSalon, fx, MANAGER, REP_A, run, sqlstate, type Who } from "./helpers/db";
 
 const C = { commit: true };
@@ -74,6 +74,10 @@ beforeAll(async () => {
 
   // Seed baseline cycle for SALON_1 (past purchase 25 days ago with 21 day cycle -> overdue reorder)
   await one(MANAGER, `select app.office_set_last_purchase($1, $2, ${TODAY} - 25)`, [SALON_1, GROUP_1]);
+});
+
+afterAll(async () => {
+  await one(MANAGER, "select app.office_end_territory($1, $2, 'route cycle tests finished')", [fx.repA.id, T_A]);
 });
 
 describe("Phase 2: Area Route Day Schedules (PIP-04)", () => {

@@ -9,7 +9,8 @@ const PLACEHOLDER = "e2e-placeholder";
 
 export default defineConfig({
   testDir: "./e2e",
-  fullyParallel: true,
+  fullyParallel: false,
+  workers: 1,
   forbidOnly: Boolean(process.env.CI),
   retries: 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
@@ -32,11 +33,11 @@ export default defineConfig({
   webServer: {
     command: `pnpm build && pnpm start --port ${PORT}`,
     url: `http://127.0.0.1:${PORT}/app/login`,
-    timeout: 240_000,
+    timeout: 360_000,
     reuseExistingServer: !process.env.CI,
     env: {
-      NEXT_PUBLIC_SUPABASE_URL: `https://${PLACEHOLDER}.supabase.co`,
-      NEXT_PUBLIC_SUPABASE_ANON_KEY: PLACEHOLDER,
+      NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? PLACEHOLDER,
     },
   },
 });

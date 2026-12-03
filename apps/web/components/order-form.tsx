@@ -88,6 +88,22 @@ const skuText = (s: Sku, salonPrice: number | undefined) =>
     salonPrice === undefined ? "" : ` · salon price ${rupees(salonPrice)}`
   }`;
 
+/** Filters SKUs by whitespace-separated search terms, preserving currently selected SKU */
+function getFilteredSkus(skus: Sku[], query: string | undefined, selectedId: string): Sku[] {
+  const q = (query ?? "").trim().toLowerCase();
+  if (!q) return skus;
+  const terms = q.split(/\s+/).filter(Boolean);
+  const filtered = skus.filter((s) => {
+    const text = `${s.code} ${s.product?.name ?? ""} ${s.variant}`.toLowerCase();
+    return terms.every((t) => text.includes(t));
+  });
+  if (selectedId && !filtered.some((s) => s.id === selectedId)) {
+    const selected = skus.find((s) => s.id === selectedId);
+    if (selected) return [selected, ...filtered];
+  }
+  return filtered;
+}
+
 /**
  * The reps who may deliver an order for this salon (R4, A-16): its directly assigned rep when it has
  * one (latest salon_rep_assignment row), otherwise the active reps currently assigned (to_date null)
@@ -174,6 +190,7 @@ export function OrderForm({
   const [pictures, setPictures] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState("CASH");
   const [lines, setLines] = useState<Line[]>(() => linesOf(card));
+  const [lineFilters, setLineFilters] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FieldError[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
@@ -359,9 +376,18 @@ export function OrderForm({
         <fieldset key={l.key} className="inline-form">
           <legend>Line {n + 1}</legend>
           <label htmlFor={`sku-${l.key}`}>Product {n + 1}</label>
+          <input
+            id={`sku-search-${l.key}`}
+            type="text"
+            placeholder="Search products (e.g. botox, 40 vol, serum)..."
+            value={lineFilters[l.key] ?? ""}
+            onChange={(e) => setLineFilters((prev) => ({ ...prev, [l.key]: e.target.value }))}
+            autoComplete="off"
+            data-testid={`sku-search-${n + 1}`}
+          />
           <select id={`sku-${l.key}`} value={l.skuId} onChange={(e) => setLine(l.key, { skuId: e.target.value })}>
             <option value="">Choose a product</option>
-            {skus.map((s) => (
+            {getFilteredSkus(skus, lineFilters[l.key], l.skuId).map((s) => (
               <option key={s.id} value={s.id}>
                 {skuText(s, salonPrices[s.id])}
               </option>

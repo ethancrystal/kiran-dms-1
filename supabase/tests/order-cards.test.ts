@@ -281,7 +281,8 @@ const openDay = (rep: "repA" | "repB"): Step => [
 // Closes any open day of rep A today, inside the rolled-back transaction, so "no open day" holds.
 const noDay: Step = [
   "postgres",
-  `update public.rep_day set status = 'closed' where rep_id = '${fx.repA.id}' and day = ${TODAY} and status = 'open';`,
+  `update public.rep_day set status = 'closed', check_out_at = now(), closed_by = rep_id
+   where rep_id = '${fx.repA.id}' and day = ${TODAY} and status = 'open';`,
 ];
 const newCard = (who: P, cid: string, body = BODY, salon = SALON, visit: string | null = null): Step => [
   who,

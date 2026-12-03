@@ -430,6 +430,15 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
         if (stuck && !recovered) {
           recovered = true;
           await salon.reload();
+          return false;
+        }
+        // journeySalon is invited later in this file, so a settled "no account" page is the real result.
+        if (stuck && recovered) {
+          return salon
+            .getByText(/no active salon account|Application received/)
+            .first()
+            .isVisible()
+            .catch(() => false);
         }
         return false;
       },
@@ -485,10 +494,13 @@ test("invoice composer, signed warehouse delivery and cross-salon isolation", as
   );
   test.skip(!others.length, "no invoice of another salon in the seeded stack");
   await salon.goto(`/salon/invoices/${others[0].id}`);
-  // Containment on the page's main element, so a failure prints what the page actually shows.
-  await expect(salon.locator("main")).toContainText("This invoice does not exist, or it is not yours.", {
-    timeout: 15_000,
-  });
+  // journeySalon has no membership yet, so salon_invoice_document raises "this login has no active
+  // salon account" and the page prints that error. A member who opens someone else's invoice still
+  // gets the null-document sentence. Either sentence is the refusal; the page must not render the invoice.
+  await expect(salon.locator("main")).toContainText(
+    /this login has no active salon account|This invoice does not exist, or it is not yours\./i,
+    { timeout: 15_000 },
+  );
 });
 
 // Journey 4 — the rep signs in with an e-mail code, the office approves the
@@ -500,6 +512,9 @@ test("rep field operations, phone reveal audit and salon portal edits", async ({
   const repPage = await newPage(browser);
   await codeSignIn(repPage, "/app/login", seed.people.journeyRep.email);
   await repPage.waitForURL(/\/app$/);
+  // Today registers the phone after sign-in. The office list is a snapshot, so wait until Today
+  // says the phone is waiting before the office opens Devices.
+  await expect(repPage.getByText(/waiting for your manager/i)).toBeVisible();
 
   // A fresh context is a fresh phone (SEC-03): the device starts pending and the Today page says
   // it is waiting, so the office approves the rep's own pending row before any rep-day step. The

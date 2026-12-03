@@ -1,14 +1,17 @@
 "use client";
 import { use, useCallback, useEffect, useState } from "react";
 import { ConfirmAction } from "@/components/confirm-action";
+import { DraftRecoveryBanner } from "@/components/draft-recovery-banner";
 import { LostDemand } from "@/components/lost-demand";
 import { MyCollections } from "@/components/my-collections";
 import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
+import { RepFollowupModal } from "@/components/rep/rep-followup-modal";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
 import { listItems, submit } from "@/lib/outbox";
 import { parkInput, visitInput } from "@/lib/outbox/actions";
 import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
+import { useFormDraft } from "@/lib/outbox/use-form-draft";
 import { rpc } from "@/lib/rpc";
 import { findSalon, label, position, type SalonDetail, VISIT_OUTCOMES } from "@/lib/salons";
 import { when } from "@/lib/time";
@@ -46,6 +49,7 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [followupModalOpen, setFollowupModalOpen] = useState(false);
 
   const load = useCallback(async () => {
     setError(null);
@@ -189,8 +193,7 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
           <ul className="plain">
             {notes.map((n) => (
               <li key={n.id}>
-                {n.body}
-                <br />
+                <div className="whitespace-pre-wrap">{n.body}</div>
                 <span className="muted">{when(n.created_at)}</span>
               </li>
             ))}
@@ -199,7 +202,19 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
       </section>
 
       <section aria-labelledby="visits-h">
-        <h2 id="visits-h">Visits</h2>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <h2 id="visits-h" style={{ margin: 0 }}>
+            Visits
+          </h2>
+          <button
+            type="button"
+            className="secondary text-xs"
+            onClick={() => setFollowupModalOpen(true)}
+            data-testid="schedule-followup-btn"
+          >
+            📅 Schedule Follow-up
+          </button>
+        </div>
         {visits.length === 0 ? (
           <p className="muted">No visits yet.</p>
         ) : (
@@ -208,12 +223,7 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
               <li key={v.id}>
                 <span className="badge">{label(v.outcome)}</span> {when(v.arrived_at)}
                 {v.distance_from_pin_m !== null && <span className="muted"> · {v.distance_from_pin_m} m from the pin</span>}
-                {v.notes && (
-                  <>
-                    <br />
-                    {v.notes}
-                  </>
-                )}
+                {v.notes && <div className="whitespace-pre-wrap text-sm text-slate-600 mt-1">{v.notes}</div>}
               </li>
             ))}
           </ul>
@@ -257,6 +267,17 @@ export default function SalonPage({ params }: { params: Promise<{ id: string }> 
           />
         </section>
       )}
+
+      <RepFollowupModal
+        salonId={salon.id}
+        salonName={salon.name ?? "Salon"}
+        isOpen={followupModalOpen}
+        onClose={() => setFollowupModalOpen(false)}
+        onSuccess={() => {
+          setFollowupModalOpen(false);
+          void done("Follow-up scheduled successfully.");
+        }}
+      />
     </main>
   );
 }
@@ -269,7 +290,17 @@ function VisitForm({
   onDone: (outcome: string, delivery: "sent" | "queued") => Promise<void>;
 }) {
   const [outcome, setOutcome] = useState<string>("intro");
-  const [notes, setNotes] = useState("");
+  const {
+    values: draft,
+    setValues: setDraft,
+    hasDraft,
+    draftSavedAt,
+    discardDraft,
+    clearDraft,
+  } = useFormDraft<{ notes: string }>(`rep_visit_${salonId}`, { notes: "" }, { autoRestore: true });
+  const notes = draft.notes;
+  const setNotes = (val: string) => setDraft((prev) => ({ ...prev, notes: val }));
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
@@ -300,6 +331,7 @@ function VisitForm({
             const refused = (await listItems()).find((item) => item.id === clientId);
             throw new Error(refused?.error ?? "The database refused this visit. Open the outbox to see why.");
           }
+          clearDraft();
           setNotes("");
           setClientId(crypto.randomUUID());
           await onDone(outcome, delivery);
@@ -311,6 +343,7 @@ function VisitForm({
       }}
     >
       <h2>Record a visit</h2>
+      <DraftRecoveryBanner hasDraft={hasDraft} draftSavedAt={draftSavedAt} onDiscard={discardDraft} itemName="visit note" />
       <label htmlFor="outcome">Outcome</label>
       <select id="outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)}>
         {VISIT_OUTCOMES.map((o) => (
@@ -334,7 +367,17 @@ function VisitForm({
 }
 
 function NoteForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<void> }) {
-  const [body, setBody] = useState("");
+  const {
+    values: draft,
+    setValues: setDraft,
+    hasDraft,
+    draftSavedAt,
+    discardDraft,
+    clearDraft,
+  } = useFormDraft<{ body: string }>(`rep_note_${salonId}`, { body: "" }, { autoRestore: true });
+  const body = draft.body;
+  const setBody = (val: string) => setDraft((prev) => ({ ...prev, body: val }));
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
@@ -352,6 +395,7 @@ function NoteForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
             p_body: body.trim(),
             p_created_at_client: new Date().toISOString(),
           });
+          clearDraft();
           setBody("");
           setClientId(crypto.randomUUID());
           await onDone();
@@ -362,6 +406,7 @@ function NoteForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
         }
       }}
     >
+      <DraftRecoveryBanner hasDraft={hasDraft} draftSavedAt={draftSavedAt} onDiscard={discardDraft} itemName="note" />
       <label>
         New note
         <input value={body} onChange={(e) => setBody(e.target.value)} required maxLength={1000} />
@@ -383,12 +428,32 @@ function NoteForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
 // it. app.rep_create_card checks the rep, the approved phone, the open day and the territory, and its
 // words are shown as they are. One key per attempt (H-08).
 function CardForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<void> }) {
-  const [body, setBody] = useState("");
+  const {
+    values: draft,
+    setValues: setDraft,
+    hasDraft,
+    draftSavedAt,
+    discardDraft,
+    clearDraft,
+  } = useFormDraft<{ body: string; picks: PickLine[] }>(
+    `rep_card_${salonId}`,
+    { body: "", picks: [newPick()] },
+    { autoRestore: true },
+  );
+  const body = draft.body;
+  const setBody = (val: string) => setDraft((prev) => ({ ...prev, body: val }));
+  const picks = draft.picks;
+  const setPicks = (action: React.SetStateAction<PickLine[]>) => {
+    setDraft((prev) => ({
+      ...prev,
+      picks: typeof action === "function" ? action(prev.picks) : action,
+    }));
+  };
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [clientId, setClientId] = useState(() => crypto.randomUUID());
   const [options, setOptions] = useState<PickOption[]>([]);
-  const [picks, setPicks] = useState<PickLine[]>(() => [newPick()]);
   useEffect(() => {
     const read = async () => {
       try {
@@ -415,6 +480,7 @@ function CardForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
             p_visit_id: null,
             p_lines: picksPayload(picks),
           });
+          clearDraft();
           setBody("");
           setPicks([newPick()]);
           setClientId(crypto.randomUUID());
@@ -427,6 +493,7 @@ function CardForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
       }}
     >
       <h2 id="card-h">New Order Details</h2>
+      <DraftRecoveryBanner hasDraft={hasDraft} draftSavedAt={draftSavedAt} onDiscard={discardDraft} itemName="order details" />
       <p className="muted">Products, shades and quantities the salon wants. The office makes the order.</p>
       <label htmlFor="card-body">What the salon needs</label>
       <textarea

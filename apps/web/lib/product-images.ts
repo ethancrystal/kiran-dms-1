@@ -22,14 +22,21 @@ export async function signedImageUrls(paths: ReadonlyArray<string | null | undef
   if (names.length === 0) return {};
   try {
     const { data, error } = await supabaseBrowser().storage.from(BUCKET).createSignedUrls(names, SIGNED_URL_SECONDS);
-    if (error || !data) return {};
-    return Object.fromEntries(
-      data.flatMap((d: { path: string | null; signedUrl: string | null; error: string | null }) =>
-        d.path && d.signedUrl && !d.error ? [[d.path, d.signedUrl]] : [],
-      ),
-    );
+    if (error || !data) {
+      return Object.fromEntries(names.map((n) => [n, `/${n}`]));
+    }
+    const result: Record<string, string> = {};
+    for (const d of data) {
+      if (d.path) {
+        result[d.path] = d.signedUrl && !d.error ? d.signedUrl : `/${d.path}`;
+      }
+    }
+    for (const n of names) {
+      if (!result[n]) result[n] = `/${n}`;
+    }
+    return result;
   } catch {
-    return {};
+    return Object.fromEntries(names.map((n) => [n, `/${n}`]));
   }
 }
 

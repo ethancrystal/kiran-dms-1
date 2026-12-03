@@ -366,7 +366,9 @@ test("a rep signs in with an email code, waits for approval, then checks in and 
   await expect(page.getByRole("heading", { name: "Orders" })).toBeVisible();
   await expect(page.getByText("Orders are made by the office")).toBeVisible();
   await expect(page.getByText("No orders in your territories yet.")).toBeVisible();
-  await expect(page.getByRole("button")).toHaveCount(0);
+  // The motorbike wheel is a layout control. The orders page itself still has nothing that creates an order.
+  await expect(page.getByRole("button", { name: "Open 1-Thumb Motorbike Quick Actions" })).toHaveCount(1);
+  await expect(page.getByRole("button", { name: /order|Create|Save|Deliver/ })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "order" })).toHaveCount(0);
   // The salon is in the rep's list after a reload (data survives, from the database).
   await page.goto("/app/salons");
@@ -528,7 +530,9 @@ test("a manager makes an order from the rep's card; the card leaves the queue an
   await expect(mine).toContainText("confirmed");
   await expect(mine).toContainText(total);
   await expect(mine).toContainText("Assigned to you");
-  await expect(phone.getByRole("button")).toHaveCount(0);
+  await expect(phone.getByRole("button", { name: /order|Create|Save|Deliver/ })).toHaveCount(0);
+  await expect(phone.getByRole("link", { name: "order" })).toHaveCount(0);
+  await expect(phone.getByRole("button", { name: "Open 1-Thumb Motorbike Quick Actions" })).toHaveCount(1);
   await phone.goto("/app/cards");
   await expect(phone.getByRole("listitem").filter({ hasText: CARD_TEXT }).getByText("Converted", { exact: true })).toBeVisible();
   await phoneContext.close();
@@ -631,7 +635,10 @@ test("the office delivers the confirmed order from its order page and records th
   const { ctx, phone } = await repPhoneOpen(browser);
   await phone.goto("/app/orders");
   await expect(phone.getByRole("listitem").filter({ hasText: journeySalon })).toContainText("delivered");
-  await expect(phone.getByRole("button")).toHaveCount(0);
+  // The layout mounts the motorbike quick-actions button. The page still has no order action.
+  await expect(phone.getByRole("button", { name: /order|Create|Save|Deliver/ })).toHaveCount(0);
+  await expect(phone.getByRole("link", { name: "order" })).toHaveCount(0);
+  await expect(phone.getByRole("button", { name: "Open 1-Thumb Motorbike Quick Actions" })).toHaveCount(1);
   await ctx.close();
 });
 

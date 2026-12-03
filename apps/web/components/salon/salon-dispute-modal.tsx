@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { rpc } from "@/lib/rpc";
-import { BilingualTooltip } from "./bilingual-tooltip";
 
 export type SalonDisputeModalProps = {
   statementId: string;
@@ -54,7 +53,7 @@ export function SalonDisputeModal({ statementId, statementNumber, isOpen, onClos
       <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl border border-slate-200">
         <div className="flex items-center justify-between pb-3 border-b border-slate-100">
           <h2 id="modal-dispute-title" className="text-base font-bold text-slate-900">
-            <BilingualTooltip en="Dispute Statement" ur="یہ غلط ہے" urRoman="Yeh ghalat hai" />
+            Dispute Statement
           </h2>
           <button
             type="button"

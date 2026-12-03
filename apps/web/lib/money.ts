@@ -5,7 +5,7 @@ const PAISA_PER_RUPEE = 100;
 const PAISA_DIGITS = 2;
 
 /** Paisa from the database shown as rupees: 150000 → "Rs 1,500", 150050 → "Rs 1,500.5". */
-export const rupees = (paisa: number) =>
+export const rupees = (paisa: number | bigint) =>
   `Rs ${(Number(paisa) / PAISA_PER_RUPEE).toLocaleString("en-PK", { maximumFractionDigits: PAISA_DIGITS })}`;
 
 /** Paisa as a rupee field shows it: 150050 → "1500.5" (no grouping, so toPaisa reads it back). */

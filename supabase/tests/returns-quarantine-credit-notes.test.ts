@@ -10,7 +10,7 @@
  *  - Role boundaries: Reps/Anonymous are denied (42501); Office requires authenticated role.
  */
 import { randomUUID } from "node:crypto";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { approveSalon, fx, MANAGER, OWNER, REP_A, run, type Who } from "./helpers/db";
 
 const C = { commit: true };
@@ -42,7 +42,7 @@ const createDeliveredInvoice = async (
   const day = (
     await one(
       "postgres",
-      `select app.karachi_today() - n as d from generate_series(0, 365) n
+      `select app.karachi_today() - n as d from generate_series(1, 365) n
        where not exists (select 1 from public.rep_day r where r.rep_id = $1 and r.day = app.karachi_today() - n)
        order by n limit 1`,
       [fx.repA.id],
@@ -174,6 +174,10 @@ beforeAll(async () => {
 
   // Invoice 2: 4 units of SKU 2 @ Rs 3500 (total Rs 14,000 / 1,400,000 paisa) on INST2
   INVOICE_2 = await createDeliveredInvoice(SALON_2, [{ skuId: SKU_2, qty: 4, unitPricePaisa: 350000 }], "INST2");
+});
+
+afterAll(async () => {
+  await one(MANAGER, "select app.office_end_territory($1, $2, 'returns tests finished')", [fx.repA.id, T_A]);
 });
 
 describe("Phase 2: Returns, Quarantine Stock & Credit Notes (ORD-06, CTL-12)", () => {

@@ -30,6 +30,8 @@ export default function OutboxPage() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [confirmingAllRefused, setConfirmingAllRefused] = useState(false);
+  const [isOnline, setIsOnline] = useState(typeof navigator !== "undefined" ? navigator.onLine : true);
 
   const load = useCallback(async () => {
     try {
@@ -46,10 +48,25 @@ export default function OutboxPage() {
   }, []);
 
   useEffect(() => {
+    const handleOnline = () => {
+      setIsOnline(true);
+      void sync();
+    };
+    const handleOffline = () => setIsOnline(false);
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+
     void load();
-    return subscribe(() => {
+    const unsub = subscribe(() => {
       void load();
     });
+
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+      unsub();
+    };
   }, [load]);
 
   const act = async (run: () => Promise<unknown>) => {
@@ -62,19 +79,52 @@ export default function OutboxPage() {
     } finally {
       setBusy(false);
       setConfirming(null);
+      setConfirmingAllRefused(false);
       await load();
     }
+  };
+
+  const handleRetryAllRefused = async () => {
+    await act(async () => {
+      for (const item of refused) {
+        await retryItem(item.id);
+      }
+      await sync();
+    });
+  };
+
+  const handleDiscardAllRefused = async () => {
+    await act(async () => {
+      for (const item of refused) {
+        await discardItem(item.id);
+      }
+    });
   };
 
   const waiting = items.filter((item) => item.state === "pending");
   const refused = items.filter((item) => item.state === "rejected");
   const held = HELD_TEXT[state.held];
 
+  // Detect specific conflict scenarios in refused items
+  const hasDayClosedRefusal = refused.some(
+    (item) => item.error && (item.error.includes("day") || item.error.includes("open_day")),
+  );
+
   return (
     <main>
-      <p>
-        <a href="/app">← Today</a>
-      </p>
+      <div className="flex items-center justify-between">
+        <p>
+          <a href="/app">← Today</a>
+        </p>
+        <span
+          className={`px-2 py-0.5 rounded text-xs font-semibold ${
+            isOnline ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"
+          }`}
+        >
+          {isOnline ? "● Online" : "○ Offline / Weak Signal"}
+        </span>
+      </div>
+
       <h1>Waiting to send</h1>
       {loading && <Loading />}
       {error && (
@@ -92,8 +142,29 @@ export default function OutboxPage() {
           {held && <p className="error">{held}</p>}
           {state.error && <p className="error">{state.error}</p>}
 
+          {/* Contextual Conflict Resolution Guidance Banner */}
+          {hasDayClosedRefusal && (
+            <div className="p-3 my-3 rounded bg-amber-50 border border-amber-200 text-xs text-amber-900">
+              <p className="font-semibold mb-1">Rep Day Conflict Detected:</p>
+              <p>
+                Some actions were refused because your rep day was closed on the server. Start or resume your day from the{" "}
+                <a href="/app/day" className="underline font-semibold">
+                  Day Setup
+                </a>{" "}
+                screen, then tap <strong>Retry All</strong> below.
+              </p>
+            </div>
+          )}
+
           <section aria-label="Waiting to send">
-            <h2 data-testid="outbox-waiting-count">Waiting ({waiting.length})</h2>
+            <div className="flex items-center justify-between">
+              <h2 data-testid="outbox-waiting-count">Waiting ({waiting.length})</h2>
+              {waiting.length > 0 && (
+                <button type="button" className="inline" disabled={busy} onClick={() => act(sync)}>
+                  {busy ? "Sending…" : "Send now"}
+                </button>
+              )}
+            </div>
             {waiting.length === 0 && <p className="muted">Nothing is waiting on this phone.</p>}
             {waiting.map((item) => (
               <div className="card" key={item.id}>
@@ -106,15 +177,43 @@ export default function OutboxPage() {
                 </p>
               </div>
             ))}
-            {waiting.length > 0 && (
-              <button type="button" className="inline" disabled={busy} onClick={() => act(sync)}>
-                {busy ? "Sending…" : "Send now"}
-              </button>
-            )}
           </section>
 
           <section aria-label="Needs attention">
-            <h2 data-testid="outbox-refused-count">Needs attention ({refused.length})</h2>
+            <div className="flex items-center justify-between">
+              <h2 data-testid="outbox-refused-count">Needs attention ({refused.length})</h2>
+              {refused.length > 1 && (
+                <div className="space-x-2">
+                  <button type="button" className="inline" disabled={busy} onClick={handleRetryAllRefused}>
+                    Retry all
+                  </button>
+                  {confirmingAllRefused ? (
+                    <span className="inline-flex items-center space-x-1">
+                      <button type="button" className="inline danger" disabled={busy} onClick={handleDiscardAllRefused}>
+                        Confirm discard all
+                      </button>
+                      <button
+                        type="button"
+                        className="inline link"
+                        disabled={busy}
+                        onClick={() => setConfirmingAllRefused(false)}
+                      >
+                        Cancel
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="inline link danger"
+                      disabled={busy}
+                      onClick={() => setConfirmingAllRefused(true)}
+                    >
+                      Discard all
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
             {refused.length === 0 && <p className="muted">Nothing was refused.</p>}
             {refused.map((item) => (
               <div className="card" key={item.id}>

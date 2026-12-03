@@ -64,6 +64,23 @@ export const StockLotSchema = z.object({
   note: z.string().trim().max(300).nullable().optional().default(null),
 });
 
+export const DispatchCourierCodeSchema = z.enum(["TCS", "LEOPARDS", "TRAX", "OWN_VAN"]);
+
+export const CreateDispatchManifestSchema = z.object({
+  courier_code: DispatchCourierCodeSchema,
+  order_ids: z.array(UuidSchema).min(1, "Select at least one order for the manifest."),
+  driver_name: z.string().trim().min(2).max(100).nullable().optional(),
+  driver_phone: z.string().trim().min(8).max(30).nullable().optional(),
+  driver_cnic_last4: z
+    .string()
+    .trim()
+    .regex(/^\d{4}$/, "Must be last 4 digits of CNIC.")
+    .nullable()
+    .optional(),
+  box_counts: z.array(z.number().int().min(1).max(20)).optional(),
+  weights_grams: z.array(z.number().int().min(1).max(100_000)).optional(),
+});
+
 export const OrderNoteSchema = z.object({
   salon_id: UuidSchema,
   body: z.string().trim().min(1).max(2000),
@@ -81,4 +98,35 @@ export const OrderNoteSchema = z.object({
 export const CloseOrderSchema = z.object({
   order_id: UuidSchema,
   reason: z.string().trim().min(5).max(300),
+});
+
+export const DemandReasonSchema = z.enum(["not_in_bag", "out_of_stock", "not_in_catalogue", "price", "supply_short", "other"]);
+
+export const DemandSourceSchema = z.enum([
+  "visit_tap",
+  "order_shortfall",
+  "delivery_shortfall",
+  "bag_load_shortfall",
+  "agent_purchase_shortfall",
+]);
+
+export const DemandOutcomeSchema = z.enum(["lost", "backordered", "substituted"]);
+
+export const RecordDemandSchema = z.object({
+  sku_id: UuidSchema.nullable().optional(),
+  product_group_id: UuidSchema.nullable().optional(),
+  qty: z.number().int().min(1).max(10_000),
+  reason: DemandReasonSchema,
+  salon_id: UuidSchema,
+  captured_at_client: z.string().datetime().optional(),
+});
+
+export const RecordOrderShortfallSchema = z.object({
+  order_id: UuidSchema,
+  sku_id: UuidSchema,
+  requested_qty: z.number().int().min(1).max(10_000),
+  fulfilled_qty: z.number().int().min(0).max(10_000),
+  reason: DemandReasonSchema.default("out_of_stock"),
+  outcome: DemandOutcomeSchema.default("lost"),
+  captured_at_client: z.string().datetime().nullable().optional(),
 });

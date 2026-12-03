@@ -228,7 +228,7 @@ export default function MonthlyStatementsPage() {
         <div>
           <h1 className="text-2xl font-bold">Monthly Statements & Reconciliation</h1>
           <p className="text-sm text-muted-foreground">
-            Mahana Hisaab Kitaab · Automated ledger statement generation, disputes and balance reconciliation
+            Automated ledger statement generation, disputes and balance reconciliation
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -337,7 +337,7 @@ export default function MonthlyStatementsPage() {
                         <td className="p-3 text-center">
                           {s.disputed ? (
                             <span className="inline-block px-2 py-0.5 text-xs rounded bg-red-100 text-red-800 font-bold">
-                              Yeh ghalat hai ({s.disputes_count})
+                              Disputed ({s.disputes_count})
                             </span>
                           ) : (
                             <span className="inline-block px-2 py-0.5 text-xs rounded bg-green-100 text-green-800">
@@ -385,19 +385,19 @@ export default function MonthlyStatementsPage() {
                 {/* Balance summary */}
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="p-2 border border-border rounded bg-muted/20">
-                    <div className="text-muted-foreground">Pichla Baqaya (Opening)</div>
+                    <div className="text-muted-foreground">Opening Balance</div>
                     <div className="font-bold text-sm">{rupees(Number(detail.opening_balance_paisa))}</div>
                   </div>
                   <div className="p-2 border border-border rounded bg-muted/20">
-                    <div className="text-muted-foreground">Naya Bill (Invoiced)</div>
+                    <div className="text-muted-foreground">Invoiced Total</div>
                     <div className="font-bold text-sm text-emerald-700">+{rupees(Number(detail.invoiced_paisa))}</div>
                   </div>
                   <div className="p-2 border border-border rounded bg-muted/20">
-                    <div className="text-muted-foreground">Wasooli (Payments)</div>
+                    <div className="text-muted-foreground">Payments Received</div>
                     <div className="font-bold text-sm text-blue-700">-{rupees(Number(detail.payments_paisa))}</div>
                   </div>
                   <div className="p-2 border border-border rounded bg-muted/20">
-                    <div className="text-muted-foreground">Abhi Ka Baqaya (Closing)</div>
+                    <div className="text-muted-foreground">Closing Balance</div>
                     <div className="font-bold text-sm text-foreground">{rupees(Number(detail.closing_balance_paisa))}</div>
                   </div>
                 </div>
@@ -405,9 +405,7 @@ export default function MonthlyStatementsPage() {
                 {/* Disputes Section */}
                 {detail.disputes && detail.disputes.length > 0 && (
                   <div className="space-y-2">
-                    <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">
-                      Disputes (Yeh Ghalat Hai)
-                    </h3>
+                    <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">Disputes</h3>
                     {detail.disputes.map((disp) => (
                       <div
                         key={disp.dispute_id}
@@ -478,9 +476,7 @@ export default function MonthlyStatementsPage() {
 
                 {/* Upcoming installments */}
                 <div className="space-y-2">
-                  <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">
-                    Aainda Qistain (Upcoming Installments)
-                  </h3>
+                  <h3 className="font-bold text-xs uppercase tracking-wider text-muted-foreground">Upcoming Installments</h3>
                   <div className="border border-border rounded max-h-40 overflow-y-auto divide-y divide-border text-xs">
                     {detail.upcoming_installments.length === 0 ? (
                       <div className="p-3 text-muted-foreground text-center">No outstanding installments</div>
@@ -489,7 +485,7 @@ export default function MonthlyStatementsPage() {
                         <div key={inst.installment_id} className="p-2 flex justify-between items-center">
                           <div>
                             <div className="font-medium">
-                              Invoice {inst.invoice_number} (Qist {inst.seq}/{inst.of_count})
+                              Invoice {inst.invoice_number} (Installment {inst.seq}/{inst.of_count})
                             </div>
                             <div className="text-[10px] text-muted-foreground">Due: {inst.due_on}</div>
                           </div>
