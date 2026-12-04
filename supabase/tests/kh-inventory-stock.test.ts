@@ -25,11 +25,11 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
     }
   });
 
-  it("has seeded all 27 products with correct brand labels and active status", async () => {
+  it("has seeded all 27 products with correct brand labels and no unuploaded image paths", async () => {
     for (const prod of KH_PRODUCTS) {
       const res = await run(
         "postgres",
-        `select p.id, p.name, p.brand_label, p.active, g.name as group_name
+        `select p.id, p.name, p.brand_label, p.image_path, p.active, g.name as group_name
          from public.product p
          join public.product_group g on g.id = p.product_group_id
          where p.name = $1`,
@@ -37,6 +37,7 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
       );
       expect(res.rows.length, `Product "${prod.name}" should exist`).toBe(1);
       expect(res.rows[0].brand_label).toBe(prod.brandLabel);
+      expect(res.rows[0].image_path).toBeNull();
       expect(res.rows[0].group_name).toBe(prod.groupName);
       expect(res.rows[0].active).toBe(true);
     }

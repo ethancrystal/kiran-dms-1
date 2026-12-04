@@ -60,6 +60,7 @@ const MAX_RECEIPT_LINES = MAX_ISSUE_LINES;
 const RECEIPT_REASON_MIN = 4;
 // app.parse_lines refuses a receipt quantity above 100000 units.
 const MAX_RECEIPT_UNITS = 100_000;
+const DEFAULT_RECEIPT_QTY = "10";
 // app.office_post_adjustment refuses an adjustment above 100000 units.
 const MAX_ADJUSTMENT_UNITS = 100_000;
 // app.owner_adjust_stock asks for a reason of 5 to 300 characters (D-45).
@@ -876,14 +877,17 @@ function GoodsInForm({
   onDone: Done;
 }) {
   const [warehouse, setWarehouse] = useState("");
-  const [lines, setLines] = useState<ReceiptLine[]>([{ sku: "", qty: "" }]);
+  const [lines, setLines] = useState<ReceiptLine[]>([{ sku: "", qty: DEFAULT_RECEIPT_QTY }]);
+  const [confirmedActualQuantities, setConfirmedActualQuantities] = useState(false);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<string | null>(null);
   const { key, renew } = useKey();
-  const setLine = (n: number, patch: Partial<ReceiptLine>) =>
+  const setLine = (n: number, patch: Partial<ReceiptLine>) => {
+    setConfirmedActualQuantities(false);
     setLines((all) => all.map((l, i) => (i === n ? { ...l, ...patch } : l)));
+  };
   return (
     <form
       aria-label="Record goods in to a warehouse"
@@ -894,6 +898,10 @@ function GoodsInForm({
         const parsed = lines.map((l) => ({ sku_id: l.sku, qty: Number(l.qty) }));
         if (parsed.some((l) => !l.sku_id || !Number.isInteger(l.qty) || l.qty <= 0 || l.qty > MAX_RECEIPT_UNITS)) {
           setError(`Each line needs a SKU and a whole quantity from 1 to ${MAX_RECEIPT_UNITS}.`);
+          return;
+        }
+        if (!confirmedActualQuantities) {
+          setError("Confirm these are the actual received quantities before recording goods in.");
           return;
         }
         setBusy(true);
@@ -914,7 +922,8 @@ function GoodsInForm({
             );
             return;
           }
-          setLines([{ sku: "", qty: "" }]);
+          setLines([{ sku: "", qty: DEFAULT_RECEIPT_QTY }]);
+          setConfirmedActualQuantities(false);
           setReason("");
           await onDone(`Goods in recorded: the database returned ${r.lines} line(s) and ${r.units} units received.`);
         } catch (err) {
@@ -949,14 +958,34 @@ function GoodsInForm({
           <label htmlFor={`goodsin-qty-${n}`}>Received quantity {n + 1}</label>
           <input
             id={`goodsin-qty-${n}`}
+            type="number"
             inputMode="numeric"
+            min={1}
+            max={MAX_RECEIPT_UNITS}
+            step={1}
             value={l.qty}
             onChange={(e) => setLine(n, { qty: e.target.value })}
           />
         </div>
       ))}
+      <label htmlFor="goodsin-confirm-quantities">
+        <input
+          id="goodsin-confirm-quantities"
+          type="checkbox"
+          checked={confirmedActualQuantities}
+          onChange={(e) => setConfirmedActualQuantities(e.target.checked)}
+        />
+        I confirm these are the actual received quantities.
+      </label>
       {lines.length < MAX_RECEIPT_LINES && (
-        <button type="button" className="inline link" onClick={() => setLines((all) => [...all, { sku: "", qty: "" }])}>
+        <button
+          type="button"
+          className="inline link"
+          onClick={() => {
+            setConfirmedActualQuantities(false);
+            setLines((all) => [...all, { sku: "", qty: DEFAULT_RECEIPT_QTY }]);
+          }}
+        >
           Add a line
         </button>
       )}
