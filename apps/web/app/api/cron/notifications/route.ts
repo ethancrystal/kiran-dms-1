@@ -42,12 +42,12 @@ export async function POST(req: Request) {
 
     // Scan for and enqueue any due rep follow-up visit reminders
     try {
-      await supabase.rpc("enqueue_due_rep_followups", {});
+      await supabase.schema("app").rpc("enqueue_due_rep_followups", {});
     } catch {
       // Non-blocking if table or RPC in migration transit
     }
 
-    const { data: queue, error: fetchErr } = await supabase.rpc("get_pending_notifications", {
+    const { data: queue, error: fetchErr } = await supabase.schema("app").rpc("get_pending_notifications", {
       p_batch_size: 25,
     });
 
@@ -164,13 +164,13 @@ export async function POST(req: Request) {
       });
 
       if (res.success) {
-        await supabase.rpc("mark_notification_sent", {
+        await supabase.schema("app").rpc("mark_notification_sent", {
           p_notification_id: item.id,
           p_error: null,
         });
         sentCount++;
       } else {
-        await supabase.rpc("mark_notification_sent", {
+        await supabase.schema("app").rpc("mark_notification_sent", {
           p_notification_id: item.id,
           p_error: res.error ?? "Failed to deliver via Resend",
         });
