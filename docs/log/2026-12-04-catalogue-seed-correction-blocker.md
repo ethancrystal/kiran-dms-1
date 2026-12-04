@@ -1,0 +1,6 @@
+# 2026-12-04 13:29 PKT · Copilot · Auto · ethancrystal-catalogue-seed-corrections · BLOCKER
+**Task:** B-67 (reconciling catalogue seed stock, price history, and Storage records)
+**Blocker:** The production-recorded catalogue seed created stock receipt movements and lots, initial price-history rows without a verified prior price, and placeholder Storage metadata. A reverse stock movement cannot be proven safe without reconciling later stock activity. Price history is append-only and the actual prior price is unknown. Storage metadata cannot be deleted or treated as proof of an uploaded object.
+**Evidence:** The repository seed migration `20261201010000_seed_27_products_10_units.sql` defines these records. The migration is preserved. No production query or operation was performed. The repository-only forward migration clears only image paths matching that seed's deterministic hash formula; it leaves Storage records, stock movements, lots, and price history untouched.
+**Safe action taken:** Keep the legacy stock and history unchanged; do not create a compensating movement or rewrite append-only rows.
+**Next / needs:** MJ or the owner must decide a separate reconciliation using verified current stock and price evidence. Do not query or change production as part of this task.

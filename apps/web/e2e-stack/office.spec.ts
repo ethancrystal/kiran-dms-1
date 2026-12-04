@@ -1457,11 +1457,44 @@ test("end to end: invite, catalogue, opening stock, a stock issue proposed and c
   await card.getByLabel(`Why this price for ${code}`).fill("[Test] journey list price");
   await card.getByRole("button", { name: `Set price of ${code}` }).click();
   await expect(page.getByText(`${code} now lists at ${list}.`)).toBeVisible();
+  const receiptCode = `${code}-GIN`;
+  await addSku.getByLabel("SKU code").fill(receiptCode);
+  await addSku.getByLabel("Variant").fill("[Dummy] Receipt test");
+  await addSku.getByRole("button", { name: "Add SKU" }).click();
+  await expect(page.getByText(`SKU ${receiptCode} added to ${productName}.`)).toBeVisible();
 
   // Opening stock: the manager asks; the manager sees no rep-bag form (A-08, owner only).
   await nav().getByRole("link", { name: "Stock", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Stock", exact: true, level: 1 })).toBeVisible();
   await expect(page.getByRole("form", { name: "Add a rep bag" })).toHaveCount(0);
+  const goodsIn = page.getByRole("form", { name: "Record goods in to a warehouse" });
+  await goodsIn.getByLabel("Into warehouse").selectOption({ label: seed.warehouse.name });
+  await goodsIn.getByLabel("Received SKU 1").selectOption({ label: `${receiptCode} [Dummy] Receipt test` });
+  await expect(goodsIn.getByLabel("Received quantity 1")).toHaveValue("10");
+  await goodsIn.getByLabel("Why (kept on the record)").fill("[Test] confirmed goods in");
+  const receiptSkus = await stackQuery<{ id: string }>("select id from public.sku where code = $1", [receiptCode]);
+  expect(receiptSkus).toHaveLength(1);
+  const receiptSkuId = receiptSkus[0]?.id;
+  if (!receiptSkuId) throw new Error(`SKU ${receiptCode} was not created.`);
+  const receiptOnHand = async () => {
+    const [row] = await stackQuery<{ on_hand: number }>("select app.on_hand($1, $2)::int as on_hand", [
+      seed.warehouse.id,
+      receiptSkuId,
+    ]);
+    if (!row) throw new Error(`No stock balance was returned for SKU ${receiptCode}.`);
+    return Number(row.on_hand);
+  };
+  await goodsIn.getByLabel("I confirm these are the actual received quantities.").check();
+  await goodsIn.getByLabel("Received quantity 1").fill("8");
+  await expect(goodsIn.getByLabel("I confirm these are the actual received quantities.")).not.toBeChecked();
+  await goodsIn.getByRole("button", { name: "Record goods in" }).click();
+  await expect(goodsIn.getByRole("alert")).toContainText("Confirm these are the actual received quantities");
+  expect(await receiptOnHand()).toBe(0);
+  await goodsIn.getByLabel("I confirm these are the actual received quantities.").check();
+  await goodsIn.getByRole("button", { name: "Record goods in" }).click();
+  await expect(page.getByText("Goods in recorded: the database returned 1 line(s) and 8 units received.")).toBeVisible();
+  expect(await receiptOnHand()).toBe(8);
+
   const opening = page.getByRole("form", { name: "Ask for opening stock" });
   await opening.getByLabel("Warehouse for the opening stock").selectOption({ label: seed.warehouse.name });
   const openingSku = opening.locator("#opening-sku option", { hasText: code });

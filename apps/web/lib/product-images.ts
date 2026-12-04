@@ -14,29 +14,22 @@ const EXTENSION: Record<string, string> = { "image/png": "png", "image/jpeg": "j
 
 /**
  * Signed URLs for the given object names, keyed by name. Asks storage only when there is a name.
- * A failure (storage not running, a refused read) gives no URLs: the page shows "No picture" instead
- * of an error, because the product itself is still usable.
+ * A failure (storage not running, a refused read, or a missing object) gives no URL: the page shows
+ * "No picture" instead of treating a local file or Storage metadata row as an uploaded image.
  */
 export async function signedImageUrls(paths: ReadonlyArray<string | null | undefined>): Promise<Record<string, string>> {
   const names = [...new Set(paths.filter((p): p is string => Boolean(p)))];
   if (names.length === 0) return {};
   try {
     const { data, error } = await supabaseBrowser().storage.from(BUCKET).createSignedUrls(names, SIGNED_URL_SECONDS);
-    if (error || !data) {
-      return Object.fromEntries(names.map((n) => [n, `/${n}`]));
-    }
+    if (error || !data) return {};
     const result: Record<string, string> = {};
     for (const d of data) {
-      if (d.path) {
-        result[d.path] = d.signedUrl && !d.error ? d.signedUrl : `/${d.path}`;
-      }
-    }
-    for (const n of names) {
-      if (!result[n]) result[n] = `/${n}`;
+      if (d.path && d.signedUrl && !d.error) result[d.path] = d.signedUrl;
     }
     return result;
   } catch {
-    return Object.fromEntries(names.map((n) => [n, `/${n}`]));
+    return {};
   }
 }
 
