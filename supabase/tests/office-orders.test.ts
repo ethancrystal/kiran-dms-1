@@ -327,4 +327,44 @@ describe("the office creates orders (D-30)", () => {
     expect(await sqlstate(MANAGER, sql)).toBe(DENIED);
     expect(await sqlstate(OWNER, sql)).toBe(DENIED);
   });
+
+  it("an active SKU under an inactive product is refused without partial writes", async () => {
+    const clientId = id();
+    await one(MANAGER, "select app.office_upsert_product($1, $2, '[Dummy] Kiran', '[Dummy] Office orders colour', false)", [
+      PRODUCT,
+      GROUP,
+    ]);
+    try {
+      const { rows: catalogue } = await run(
+        "postgres",
+        "select p.active as product_active, k.active as sku_active from public.product p join public.sku k on k.product_id = p.id where p.id = $1 and k.id = $2",
+        [PRODUCT, SKU],
+      );
+      expect(catalogue).toEqual([{ product_active: false, sku_active: true }]);
+
+      const { rows: approvalBaseline } = await run(
+        "postgres",
+        "select count(*)::int as count from control.approval_request where subject_type = $1",
+        ["sales_order"],
+      );
+
+      const sql = `select (app.office_create_order('${clientId}', '${SALON}', 'CASH', ${lines(1)})).id;`;
+      expect(await sqlstate(MANAGER, sql)).toBe(BAD_INPUT);
+
+      const { rows: writes } = await run(
+        "postgres",
+        `select
+           (select count(*)::int from public.sales_order where client_id = $1) as orders,
+           (select count(*)::int from public.sales_order_line l join public.sales_order o on o.id = l.order_id where o.client_id = $1) as lines,
+           (select count(*)::int from control.approval_request where subject_type = 'sales_order') as approvals`,
+        [clientId],
+      );
+      expect(writes).toEqual([{ orders: 0, lines: 0, approvals: approvalBaseline[0].count }]);
+    } finally {
+      await one(MANAGER, "select app.office_upsert_product($1, $2, '[Dummy] Kiran', '[Dummy] Office orders colour', true)", [
+        PRODUCT,
+        GROUP,
+      ]);
+    }
+  });
 });
