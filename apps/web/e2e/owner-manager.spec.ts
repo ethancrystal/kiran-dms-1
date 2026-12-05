@@ -1033,6 +1033,11 @@ test.describe
       await goodsInSkuSelect.selectOption(SKUS[0].id);
       await page.locator("#goodsin-qty-0").fill("50");
       await page.locator("#goodsin-reason").fill("Supplier container shipment batch 101");
+      // Goods in is refused until the manager confirms the counted quantities.
+      await page.getByRole("button", { name: "Record goods in" }).click();
+      await expect(page.getByText("Confirm these are the actual received quantities before recording goods in.")).toBeVisible();
+      expect(goodsInUnits).toBe(0);
+      await page.getByLabel("I confirm these are the actual received quantities.").check();
       await page.getByRole("button", { name: "Record goods in" }).click();
 
       // Verify Goods In notice
