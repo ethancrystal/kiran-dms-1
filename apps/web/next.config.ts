@@ -26,6 +26,8 @@ const withSerwist = withSerwistInit({
 
 const config: NextConfig = {
   poweredByHeader: false,
+  // Self-contained server for the Docker image (Dockerfile runs apps/web/server.js). Ported from kiran-railway.
+  output: "standalone",
   // Webpack must not bundle pdfkit. Its AFM loader then passes a URL into Node's path API and the invoice PDF route fails page-data collection.
   serverExternalPackages: ["pdfkit"],
   transpilePackages: ["@kiran/shared"],
