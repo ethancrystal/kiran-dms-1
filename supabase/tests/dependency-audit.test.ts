@@ -105,4 +105,41 @@ describe("dependency-audit (doc 06 10.8)", () => {
     const { ok } = evaluateAudit(withAdvisory(fixture(), "444444", { findings: [], references: [] }), [], today());
     expect(ok).toBe(true);
   });
+
+  it("supports npm audit v2 vulnerabilities format: moderate passes, high/critical fail unless excepted", () => {
+    const npmReport = {
+      auditReportVersion: 2,
+      vulnerabilities: {
+        exceljs: { severity: "moderate", via: ["uuid"] },
+        uuid: {
+          severity: "moderate",
+          via: [{ source: 1119441, name: "uuid", severity: "moderate" }],
+        },
+      },
+    };
+    expect(evaluateAudit(npmReport, [], today())).toEqual({ ok: true, failures: [] });
+
+    const withHigh = {
+      auditReportVersion: 2,
+      vulnerabilities: {
+        ...npmReport.vulnerabilities,
+        badpkg: {
+          severity: "high",
+          via: [{ source: 777777, name: "badpkg", severity: "high" }],
+        },
+      },
+    };
+    const failed = evaluateAudit(withHigh, [], today());
+    expect(failed.ok).toBe(false);
+    expect(failed.failures.some((f) => f.includes("777777") && f.includes("badpkg"))).toBe(true);
+
+    const excepted = evaluateAudit(withHigh, [{ id: "777777", reason: "accepted temporarily", expires: inDays(30) }], today());
+    expect(excepted).toEqual({ ok: true, failures: [] });
+  });
+
+  it("fails closed on npm audit error payloads", () => {
+    const errRes = evaluateAudit({ error: { summary: "ENOTFOUND registry.npmjs.org" } }, [], today());
+    expect(errRes.ok).toBe(false);
+    expect(errRes.failures[0]).toMatch(/reported error/);
+  });
 });
