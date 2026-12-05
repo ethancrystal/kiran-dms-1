@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 import { SignOut } from "../(shell)/sign-out";
 import { Loading } from "@/components/page-state";
+import { SurfaceHeader } from "@/components/surface-header";
 
 type Factor = { id: string; status: string; factor_type: string };
 
@@ -76,8 +77,10 @@ export default function OfficeMfa() {
   }
 
   return (
-    <main>
-      <h1>Two-step verification</h1>
+    <>
+      <SurfaceHeader />
+      <main>
+        <h1>Two-step verification</h1>
       {step.kind === "loading" && !error && <Loading />}
       {step.kind === "enroll" && (
         <div className="card">
@@ -112,6 +115,7 @@ export default function OfficeMfa() {
       )}
       {error && <p className="error" role="alert">{error}</p>}
       {step.kind !== "loading" && <SignOut />}
-    </main>
+      </main>
+    </>
   );
 }

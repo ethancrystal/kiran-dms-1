@@ -23,3 +23,14 @@ test("an unknown route shows the shared not-found card", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Page not found" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Open Today" })).toHaveAttribute("href", "/app");
 });
+
+test("clicking the Kiran DMS logo takes the user back to home", async ({ page }) => {
+  for (const route of ["/app/login", "/office/login", "/salon/login", "/forgot-password"]) {
+    await page.goto(route);
+    const homeLink = page.getByRole("link", { name: /Kiran DMS/i });
+    await expect(homeLink).toBeVisible();
+    await expect(homeLink).toHaveAttribute("href", "/");
+    await homeLink.click();
+    await expect(page).toHaveURL(/\/$/);
+  }
+});

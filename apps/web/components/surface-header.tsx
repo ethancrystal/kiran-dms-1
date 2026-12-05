@@ -1,15 +1,16 @@
 "use client";
 
+import { BrandLogo } from "@/components/brand-logo";
 import { CurrentPage } from "@/components/page-title";
 
 /**
- * One quiet header for the two client surfaces (rep PWA and salon portal). The office shell has its
- * own topbar; these pages otherwise had no context about which app they were in (audit F10/C12).
+ * One quiet header for the client, auth, and standalone surfaces. Links the Kiran DMS logo back
+ * to the home gateway (/).
  */
 export function SurfaceHeader({ hint }: { hint?: string }) {
   return (
     <header className="surface-header">
-      <strong>Kiran DMS</strong>
+      <BrandLogo />
       <CurrentPage />
       {hint ? <span className="muted small">{hint}</span> : null}
     </header>

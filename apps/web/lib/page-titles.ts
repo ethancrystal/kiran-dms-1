@@ -48,6 +48,7 @@ const EXACT: Record<string, string> = {
   "/salon/login": "Salon sign in",
   "/salon/signup": "Salon sign up",
   "/salon/invoices/[id]": "Invoice",
+  "/shop": "Catalogue",
 };
 
 const PREFIX: Array<[string, string]> = [

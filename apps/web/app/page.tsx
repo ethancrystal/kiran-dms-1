@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { KiranEmblem } from "@/components/brand-logo";
 import { supabaseConfigured } from "@/lib/env";
 
 export default function Home() {
@@ -6,23 +7,9 @@ export default function Home() {
     <main className="landing-main">
       {/* Header with Brand Emblem & Live Telemetry */}
       <header className="portal-header">
-        <div className="portal-brand-wrap">
+        <Link href="/" className="portal-brand-wrap portal-brand-link" title="Kiran DMS Home" aria-label="Kiran DMS — Home">
           <div className="portal-emblem" aria-hidden="true">
-            <svg
-              width="26"
-              height="26"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M4 4v16" />
-              <path d="M20 4L4 12" />
-              <path d="M4 12l16 8" />
-            </svg>
+            <KiranEmblem size={26} />
           </div>
           <div className="portal-brand-text">
             <h1>Kiran DMS</h1>
@@ -30,7 +17,7 @@ export default function Home() {
               Kiran Company · Karachi Wholesale Distribution
             </p>
           </div>
-        </div>
+        </Link>
 
         <div className="portal-telemetry">
           <div

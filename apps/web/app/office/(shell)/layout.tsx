@@ -1,7 +1,9 @@
 import { redirect } from "next/navigation";
+import { BrandLogo } from "@/components/brand-logo";
 import { CommandPalette } from "@/components/command-palette";
 import { OfficeNav } from "@/components/office-nav";
 import { CurrentPage, PageTitle } from "@/components/page-title";
+import { SurfaceHeader } from "@/components/surface-header";
 import type { OfficeRole } from "@/lib/office-nav";
 import { assurance, supabaseServer } from "@/lib/supabase/server";
 import { SignOut } from "./sign-out";
@@ -43,18 +45,21 @@ export default async function OfficeShell({ children }: { children: React.ReactN
 
   if (!office) {
     return (
-      <main>
-        <h1>Office</h1>
-        <div className="card">
-          <p className="error" role="alert">
-            This login has no active owner or manager profile. Ask the owner to add you.
-          </p>
-          <p className="muted">
-            Your sign-in code: <code data-testid="signin-code">{user.id}</code>
-          </p>
-        </div>
-        <SignOut />
-      </main>
+      <>
+        <SurfaceHeader />
+        <main>
+          <h1>Office</h1>
+          <div className="card">
+            <p className="error" role="alert">
+              This login has no active owner or manager profile. Ask the owner to add you.
+            </p>
+            <p className="muted">
+              Your sign-in code: <code data-testid="signin-code">{user.id}</code>
+            </p>
+          </div>
+          <SignOut />
+        </main>
+      </>
     );
   }
 
@@ -62,7 +67,7 @@ export default async function OfficeShell({ children }: { children: React.ReactN
     <div className="office">
       <PageTitle />
       <header className="topbar">
-        <strong>Kiran DMS</strong>
+        <BrandLogo className="topbar-brand" />
         <CurrentPage />
         <CommandPalette isOwner={profile.role === "owner"} />
         <span className="muted who">
