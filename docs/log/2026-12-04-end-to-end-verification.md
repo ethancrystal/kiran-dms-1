@@ -1,4 +1,4 @@
-# 2026-12-04 · AutoClaw · TASK · end-to-end verification on the migrated database
+# 2026-12-04 22:22 PKT · AutoClaw · model not recorded · chore/production-migrations-2026-12-04 · TASK
 
 **Task:** End-to-end verification of every route, area and API against the migrated database, as instructed by MJ ("continue with the complete end to end test and make sure all routes all areas and api are working").
 
@@ -20,7 +20,7 @@
    - The working pattern already exists next door: `app/api/cron/reminders/route.ts` connects with `pg` over `DATABASE_URL` (machine connection, no user session), which is why it answers 405 (POST-only) rather than erroring. The notifications route should either adopt that pattern or use a service-role client.
    - Impact: the notification queue drain never runs, so queued order-review, dispute and follow-up emails are never sent. Also note the fail-open behaviour: when `CRON_SECRET` is unset the endpoint is public.
 
-**Evidence (commands and real results):**
+**Evidence:** commands and real results follow.
 
 - `pnpm -C apps/web build` → `✓ Compiled successfully` (33.9s), then again after the cron fix → `BUILD_OK`.
 - `pnpm -C apps/web typecheck` → clean, before and after the cron edit.
