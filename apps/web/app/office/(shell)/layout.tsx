@@ -4,6 +4,7 @@ import { CommandPalette } from "@/components/command-palette";
 import { OfficeNav } from "@/components/office-nav";
 import { CurrentPage, PageTitle } from "@/components/page-title";
 import { SurfaceHeader } from "@/components/surface-header";
+import { supabaseConfigured } from "@/lib/env";
 import type { OfficeRole } from "@/lib/office-nav";
 import { assurance, supabaseServer } from "@/lib/supabase/server";
 import { SignOut } from "./sign-out";
@@ -14,6 +15,19 @@ export const dynamic = "force-dynamic";
 // manager profile; otherwise no office page renders. This is convenience: every read and write
 // below is decided again by RLS and the app.* functions (doc 06 §2).
 export default async function OfficeShell({ children }: { children: React.ReactNode }) {
+  if (!supabaseConfigured) {
+    return (
+      <>
+        <SurfaceHeader />
+        <main>
+          <h1>Office</h1>
+          <p className="error" role="alert">
+            Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.
+          </p>
+        </main>
+      </>
+    );
+  }
   const sb = await supabaseServer();
   const {
     data: { user },
