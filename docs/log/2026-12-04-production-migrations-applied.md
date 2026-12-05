@@ -1,4 +1,4 @@
-# 2026-12-04 · AutoClaw · TASK · production migrations applied to nwxidylbfeciungrqdkm
+# 2026-12-04 12:56 PKT · AutoClaw · model not recorded · chore/production-migrations-2026-12-04 · TASK
 
 **Task:** Apply the pending Kiran DMS migrations to the production Supabase project, at MJ's explicit instruction, using the production database URL he supplied.
 
@@ -12,7 +12,7 @@
 
 **Deviation recorded (one):** `20261201010000_seed_27_products_10_units.sql` used `on conflict (bucket_id, name) do nothing` against `storage.objects`. This project runs the versioned-objects storage schema: uniqueness there is `idx_objects_current_version (bucket_id, name) WHERE archived_at IS NULL`, `idx_objects_null_version … WHERE NOT is_versioned`, and `objects_bucket_id_name_version_key (bucket_id, name, version)` — all partial or three-column, so no arbiter can be inferred and the statement raised `42P10`. `storage.objects` is owned by `supabase_storage_admin`, so `postgres` cannot add an index (42501). The statement was applied as target-less `on conflict do nothing` (equivalent for a seed; the table was empty), and the repository file is patched to match with an explanatory comment so a fresh clone and `pnpm db:test` reproduce the applied result.
 
-**Evidence (commands and real results):**
+**Evidence:** commands and real results follow.
 
 - `git clone https://github.com/ethancrystal/kiran-dms.git` → `main` at `e73d924`, clean worktree.
 - `pnpm install --frozen-lockfile` → `Done in 38.4s using pnpm v10.33.4`.
