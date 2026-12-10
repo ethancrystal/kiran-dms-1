@@ -127,7 +127,7 @@ export async function GET(req: Request) {
  * Machine job: no user session. Authorised only by `Authorization: Bearer $CRON_SECRET`, and
  * closed (401) when CRON_SECRET is unset. Reads and writes the queue over the same `pg`
  * DATABASE_URL machine connection as /api/cron/reminders, through control.* helpers that no
- * API role (anon, authenticated, service_role) can execute.
+ * API role (anon, authenticated, or service role) can execute.
  */
 export async function POST(req: Request) {
   if (!cronAuthorized(req.headers.get("authorization"), process.env.CRON_SECRET)) {
