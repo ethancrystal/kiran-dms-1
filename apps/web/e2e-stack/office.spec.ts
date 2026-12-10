@@ -1172,7 +1172,7 @@ test("a salon sends a request, the manager converts it in one click, and the sal
   await expect(salon.getByTestId("basket-estimate")).toContainText(total);
   await salon.getByLabel("A note for the office (optional)").fill(PORTAL_NOTE);
   await salon.getByRole("button", { name: "Send request" }).click();
-  await expect(salon.getByText("Request sent. The office will make the order from it.")).toBeVisible();
+  await expect(salon.getByText("Your order is in review. The office is verifying pricing and schedule.")).toBeVisible();
   const request = salon.getByTestId("salon-request").filter({ hasText: PORTAL_NOTE });
   await expect(request).toContainText("Waiting for the office");
   await expect(request).toContainText(`${PORTAL_QTY} × ${seed.sku.code}`);
@@ -1592,7 +1592,7 @@ test("end to end: invite, catalogue, opening stock, a stock issue proposed and c
   await salon.getByRole("button", { name: `Add ${code} to the basket` }).click();
   await salon.getByLabel("A note for the office (optional)").fill(requestNote);
   await salon.getByRole("button", { name: "Send request" }).click();
-  await expect(salon.getByText("Request sent. The office will make the order from it.")).toBeVisible();
+  await expect(salon.getByText("Your order is in review. The office is verifying pricing and schedule.")).toBeVisible();
   const balanceBefore = paisaOf(await salon.getByTestId("salon-balance").innerText());
 
   // 5-6. The manager converts it in one click; the order page shows no invoice yet and the timeline.

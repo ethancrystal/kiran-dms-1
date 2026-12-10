@@ -261,13 +261,13 @@ test("salon self-signup, office review decisions and role isolation", async ({ b
   await expect(approved.getByText(/This is a salon's login/)).toBeVisible();
 });
 
-// Journey 2 — discounts need a second office user at the right tier. Nothing earlier in the run
-// leaves a pending approval, so the journey makes its OWN: the manager takes two discounted office
-// orders for the catalogue salon through the order form, sees its request in mine mode (a Withdraw,
-// no Approve — the UI face of maker ≠ checker, which the SQL layer pins in
+// Journey 2 — discounts need a second office user at the right tier. The catalogue salon already
+// has a pending approval in the shared seed, so this journey makes its OWN approved salon: the
+// manager takes two discounted office orders through the order form, sees the request in mine
+// mode (a Withdraw, no Approve — the UI face of maker ≠ checker, which the SQL layer pins in
 // supabase/tests/office-approvals.test.ts), withdraws the first, and the owner approves the second.
-// A third order at list price on an installment plan is held by the credit check and the owner
-// releases it; the salon portal still reads only its own account.
+// A third order at list price on an installment plan on the catalogue salon is held by the credit
+// check and the owner releases it; the salon portal still reads only its own account.
 test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release", async ({ browser }) => {
   test.setTimeout(JOURNEY_TIMEOUT);
 
@@ -275,9 +275,43 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
   // form carries one and holds any discount below list for approval. "1" rupee on the seed SKU's
   // Rs 1,500 list is a 99.9% discount, so the request is owner-tier whatever app_config's
   // approval.discount.owner_above holds (a missing threshold means owner, CTL-07).
-  const salonNameRe = seed.catalogueSalon.name.replace(/[[\]]/g, "\\$&");
-  const createdNotice = (held: string) => new RegExp(`Order created for ${salonNameRe}: draft · .+ \\(held: ${held}\\)\\.`);
-  const newestOrder = () =>
+  // The catalogue salon already carries a pending approval in the shared seed, so this journey
+  // creates its own approved salon; the maker/checker, withdrawal, and credit-hold assertions are unchanged.
+  const discountSalonEmail = `discount.${randomUUID().slice(0, 8)}@example.test`;
+  const discountSalonName = `[Test] Discount salon ${randomUUID().slice(0, 6)}`;
+  const discountApplicant = await newPage(browser);
+  await discountApplicant.goto("/salon/signup");
+  await discountApplicant.getByLabel("Email").fill(discountSalonEmail);
+  await discountApplicant.getByRole("button", { name: "Send code" }).click();
+  const sinceDiscount = Date.now();
+  await discountApplicant.getByLabel("Code", { exact: true }).fill(await mailedCode(discountSalonEmail, sinceDiscount));
+  await discountApplicant.getByRole("button", { name: "Sign in" }).click();
+  await discountApplicant.getByLabel("Salon name").fill(discountSalonName);
+  await discountApplicant.getByLabel("Type of salon").selectOption({ index: 1 });
+  await discountApplicant.getByLabel("Your name").fill("[Test] Applicant");
+  await discountApplicant.getByLabel("Salon address").fill("[Test] 14 Sample Road, Karachi");
+  await discountApplicant.getByRole("button", { name: "Send application" }).click();
+  await discountApplicant.waitForURL(/\/salon$/);
+
+  const discountOffice = await newPage(browser);
+  await officeSignIn(discountOffice, manager);
+  await discountOffice.goto("/office/salons/approvals");
+  const discountCard = discountOffice.getByRole("region", { name: discountSalonName });
+  await discountCard.getByLabel("Area for the new salon").selectOption({ label: seed.pendingSalon.area });
+  await discountCard.getByLabel(/Rep \(optional\)/i).selectOption({ label: rep.name });
+  await discountCard.getByLabel(/Commission rate/i).fill("10");
+  await discountCard.getByRole("button", { name: "Approve" }).click();
+  await expect(discountOffice.getByText(`Approved ${discountSalonName}`)).toBeVisible();
+  const discountSalon = await stackQuery<{ id: string; name: string; approval_status: string }>(
+    "select id, name, approval_status from public.salon where name = $1",
+    [discountSalonName],
+  );
+  expect(discountSalon).toHaveLength(1);
+  expect(discountSalon[0].approval_status).toBe("approved");
+
+  const salonNameRe = discountSalon[0].name.replace(/[[\\]]/g, "\\$&");
+  const createdNotice = (held: string) => new RegExp(`Order created for ${salonNameRe}: draft · .+ \\(held: ${held}\\\\.`);
+  const newestOrderOn = (salonId: string) =>
     stackQuery<{
       id: string;
       status: string;
@@ -287,13 +321,16 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
       discount_paisa: string;
     }>(
       "select id, status, created_by, hold_credit, hold_discount, discount_paisa from public.sales_order where salon_id = $1 order by created_at desc limit 1",
-      [seed.catalogueSalon.id],
+      [salonId],
     );
-  const makeDiscountedOrder = async (page: Page) => {
+  const catalogueSalonNameRe = seed.catalogueSalon.name.replace(/[[\\]]/g, "\\$&");
+  const catalogueNotice = (held: string) =>
+    new RegExp(`Order created for ${catalogueSalonNameRe}: draft · .+ \\(held: ${held}\\\\.`);
+  const makeDiscountedOrder = async (page: Page, salonId: string) => {
     await page.goto("/office/orders");
     await page.getByRole("button", { name: "Create New Order" }).click();
     const form = page.getByRole("form", { name: "New order" });
-    await form.getByLabel("Salon", { exact: true }).selectOption(seed.catalogueSalon.id);
+    await form.getByLabel("Salon", { exact: true }).selectOption(salonId);
     await form.getByLabel("Product 1").selectOption(seed.sku.id);
     await form.getByLabel("Quantity 1").fill("1");
     await form.getByLabel("Price per unit (Rs, optional) 1").fill("1");
@@ -304,8 +341,8 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
 
   const office = await newPage(browser);
   await officeSignIn(office, manager);
-  await makeDiscountedOrder(office);
-  const first = (await newestOrder())[0];
+  await makeDiscountedOrder(office, discountSalon[0].id);
+  const first = (await newestOrderOn(discountSalon[0].id))[0];
   expect(first.created_by).toBe(manager.id);
   expect(first.status).toBe("draft");
   expect(first.hold_discount).toBe("pending");
@@ -323,7 +360,7 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
   await office.goto("/office/approvals");
   await expect(office.getByRole("heading", { name: "Approvals" })).toBeVisible();
   await expect(office.getByTestId("approval").first()).toBeVisible();
-  const mine = office.getByTestId("approval").filter({ hasText: seed.catalogueSalon.name });
+  const mine = office.getByTestId("approval").filter({ hasText: discountSalon[0].name });
   await expect(mine).toHaveCount(1);
   await expect(mine).toContainText("Discount");
   await expect(mine).toContainText(`asked by ${manager.name}`);
@@ -334,20 +371,20 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
   await mine.getByLabel("Why it is withdrawn").fill("[Test] wrong price");
   await mine.getByRole("button", { name: "Withdraw request" }).click();
   await expect(office.getByText(/Withdrew the discount request\./)).toBeVisible();
-  await expect(office.getByTestId("approval").filter({ hasText: seed.catalogueSalon.name })).toHaveCount(0);
+  await expect(office.getByTestId("approval").filter({ hasText: discountSalon[0].name })).toHaveCount(0);
   const cancelled = await stackQuery<{ status: string }>("select status from control.approval_request where id = $1", [
     request.id,
   ]);
   expect(cancelled[0].status).toBe("cancelled");
 
   // The second request, made the same way, is decided by the owner — the maker cannot decide it (H-12).
-  await makeDiscountedOrder(office);
-  const second = (await newestOrder())[0];
+  await makeDiscountedOrder(office, discountSalon[0].id);
+  const second = (await newestOrderOn(discountSalon[0].id))[0];
   expect(second.id).not.toBe(first.id);
   const ownerPage = await newPage(browser);
   await officeSignIn(ownerPage, owner);
   await ownerPage.goto("/office/approvals");
-  const theirs = ownerPage.getByTestId("approval").filter({ hasText: seed.catalogueSalon.name });
+  const theirs = ownerPage.getByTestId("approval").filter({ hasText: discountSalon[0].name });
   await expect(theirs).toHaveCount(1);
   await expect(theirs).toContainText(`asked by ${manager.name}`);
   await theirs.getByRole("button", { name: "Approve", exact: true }).click();
@@ -362,7 +399,7 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
   )[0];
   expect(decided.status).toBe("approved");
   expect(decided.checker_id).toBe(owner.id);
-  const confirmed = (await newestOrder())[0];
+  const confirmed = (await newestOrderOn(discountSalon[0].id))[0];
   expect(confirmed.id).toBe(second.id);
   expect(confirmed.status).toBe("confirmed");
 
@@ -378,8 +415,8 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
   await listForm.getByLabel("Price per unit (Rs, optional) 1").fill((seed.sku.list_price_paisa / 100).toFixed(2));
   await listForm.getByLabel("Plan").selectOption("INST2");
   await listForm.getByRole("button", { name: "Create order" }).click();
-  await expect(office.getByText(createdNotice("plan not allowed"))).toBeVisible();
-  const third = (await newestOrder())[0];
+  await expect(office.getByText(catalogueNotice("plan not allowed"))).toBeVisible();
+  const third = (await newestOrderOn(seed.catalogueSalon.id))[0];
   expect(third.status).toBe("draft");
   expect(third.hold_credit).toBe("plan_not_allowed");
   expect(third.hold_discount).toBeNull();
