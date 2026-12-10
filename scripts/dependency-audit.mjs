@@ -34,37 +34,89 @@ try {
 
 const maxExceptionAgeDays = 90;
 
+function checkException(label, severity, match, todayDate, failures) {
+  if (!match) {
+    failures.push(`${label} (severity ${severity}) has no exception`);
+    return;
+  }
+  if (!match.reason || !String(match.reason).trim()) {
+    failures.push(`${label} has an exception with an empty reason`);
+    return;
+  }
+  const expires = Number.isInteger(Date.parse(match.expires)) ? new Date(`${match.expires}T00:00:00Z`) : null;
+  if (!expires || Number.isNaN(expires.getTime())) {
+    failures.push(`${label} has an exception with a bad expires date`);
+    return;
+  }
+  if (expires.getTime() < todayDate.getTime()) {
+    failures.push(`${label} has an expired exception (expires ${match.expires})`);
+    return;
+  }
+  const days = Math.floor((expires.getTime() - todayDate.getTime()) / 86400000);
+  if (days > maxExceptionAgeDays) {
+    failures.push(`${label} has an exception that expires ${days} days after today`);
+  }
+}
+
 export function evaluateAudit(report, exceptionsList, todayValue) {
   const todayDate = new Date(`${todayValue}T00:00:00Z`);
   const failures = [];
-  if (report && typeof report === "object" && report.advisories && typeof report.advisories === "object") {
+  if (!report || typeof report !== "object") {
+    failures.push("audit payload is not a JSON object");
+    return { ok: false, failures };
+  }
+  if (report.error) {
+    const summary =
+      typeof report.error === "object" ? (report.error.summary ?? JSON.stringify(report.error)) : String(report.error);
+    failures.push(`audit command reported error: ${summary}`);
+    return { ok: false, failures };
+  }
+  const hasAdvisories = Boolean(report.advisories && typeof report.advisories === "object");
+  const hasVulnerabilities = Boolean(report.vulnerabilities && typeof report.vulnerabilities === "object");
+  if (!hasAdvisories && !hasVulnerabilities) {
+    failures.push("audit payload contains neither advisories nor vulnerabilities");
+    return { ok: false, failures };
+  }
+
+  if (hasAdvisories) {
     for (const [id, advisory] of Object.entries(report.advisories)) {
       const severity = advisory?.severity ? String(advisory.severity).toLowerCase() : "unknown";
       if (!NAME_PATTERNS.some((re) => re.test(severity))) continue; // moderate / low never fail
       const match = exceptionsList.find((ex) => ex.id === id);
-      if (!match) {
-        failures.push(`advisory ${id} (severity ${severity}) has no exception`);
-        continue;
+      checkException(`advisory ${id}`, severity, match, todayDate, failures);
+    }
+  }
+
+  if (hasVulnerabilities) {
+    const vulns = report.vulnerabilities;
+    for (const [pkgName, vuln] of Object.entries(vulns)) {
+      if (!vuln || typeof vuln !== "object") continue;
+      const via = Array.isArray(vuln.via) ? vuln.via : [];
+      const viaObjects = via.filter((item) => item && typeof item === "object");
+      for (const item of viaObjects) {
+        const severity = item.severity ? String(item.severity).toLowerCase() : String(vuln.severity ?? "unknown").toLowerCase();
+        if (!NAME_PATTERNS.some((re) => re.test(severity))) continue;
+        const sourceId = item.source !== undefined && item.source !== null ? String(item.source) : pkgName;
+        const match = exceptionsList.find((ex) => ex.id === sourceId || ex.id === pkgName);
+        checkException(`advisory ${sourceId} (${pkgName})`, severity, match, todayDate, failures);
       }
-      if (!match.reason || !String(match.reason).trim()) {
-        failures.push(`advisory ${id} has an exception with an empty reason`);
-        continue;
-      }
-      const expires = Number.isInteger(Date.parse(match.expires)) ? new Date(`${match.expires}T00:00:00Z`) : null;
-      if (!expires || Number.isNaN(expires.getTime())) {
-        failures.push(`advisory ${id} has an exception with a bad expires date`);
-        continue;
-      }
-      if (expires.getTime() < todayDate.getTime()) {
-        failures.push(`advisory ${id} has an expired exception (expires ${match.expires})`);
-        continue;
-      }
-      const days = Math.floor((expires.getTime() - todayDate.getTime()) / 86400000);
-      if (days > maxExceptionAgeDays) {
-        failures.push(`advisory ${id} has an exception that expires ${days} days after today`);
+      if (viaObjects.length === 0) {
+        const severity = vuln.severity ? String(vuln.severity).toLowerCase() : "unknown";
+        if (!NAME_PATTERNS.some((re) => re.test(severity))) continue;
+        const hasSevereViaRef = via.some(
+          (ref) =>
+            typeof ref === "string" &&
+            vulns[ref] &&
+            NAME_PATTERNS.some((re) => re.test(String(vulns[ref].severity ?? "unknown").toLowerCase())),
+        );
+        if (!hasSevereViaRef) {
+          const match = exceptionsList.find((ex) => ex.id === pkgName);
+          checkException(`advisory ${pkgName}`, severity, match, todayDate, failures);
+        }
       }
     }
   }
+
   return { ok: failures.length === 0, failures };
 }
 

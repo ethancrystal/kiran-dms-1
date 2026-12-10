@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { SurfaceHeader } from "@/components/surface-header";
 import { Tooltip } from "@/components/tooltip";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
@@ -31,8 +32,10 @@ export default function OfficeLogin() {
   }
 
   return (
-    <main>
-      <h1>Office sign-in</h1>
+    <>
+      <SurfaceHeader />
+      <main>
+        <h1>Office sign-in</h1>
       <p className="muted">Owner and manager accounts only.</p>
       <form className="card" onSubmit={submit}>
         <label htmlFor="email">Email</label>
@@ -111,6 +114,7 @@ export default function OfficeLogin() {
           Reset Password
         </Link>
       </div>
-    </main>
+      </main>
+    </>
   );
 }

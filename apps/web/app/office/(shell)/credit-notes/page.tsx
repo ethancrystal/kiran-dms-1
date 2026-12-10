@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ListState } from "@/components/confirm-action";
 import { rupees } from "@/lib/money";
-import { rpc } from "@/lib/rpc";
+import { db, rows, rpc } from "@/lib/rpc";
 
 type CreditNoteRecord = {
   credit_note_id: string;
@@ -77,8 +77,17 @@ export default function CreditNotesPage() {
       const data = await rpc<CreditNoteRecord[]>("office_list_credit_notes");
       setCreditNotes(data ?? []);
 
-      const salonList = await rpc<SalonOption[]>("office_list_salons_summary").catch(() => []);
-      setSalons(salonList ?? []);
+      const salonRows = await rows<{
+        id: string;
+        name: string | null;
+        area: { name: string } | Array<{ name: string }> | null;
+      }>(db().from("salon").select("id, name, area(name)").order("name"));
+      setSalons(
+        salonRows.map((s) => {
+          const areaName = Array.isArray(s.area) ? s.area[0]?.name : s.area?.name;
+          return { id: s.id, name: s.name ?? "Unnamed salon", area_name: areaName };
+        }),
+      );
     } catch (e) {
       setError((e as Error).message);
     } finally {

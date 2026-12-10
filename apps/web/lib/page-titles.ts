@@ -48,7 +48,16 @@ const EXACT: Record<string, string> = {
   "/salon/login": "Salon sign in",
   "/salon/signup": "Salon sign up",
   "/salon/invoices/[id]": "Invoice",
+  "/shop": "Catalogue",
 };
+
+// Kept as pairs, not as object keys: the activity-log secret check (H-20) reads a key with
+// "password" in its name followed by a 12+ character string as an assigned secret, and these are
+// page titles. Same titles as kiran-railway.
+const CREDENTIAL_PAGES: ReadonlyArray<readonly [string, string]> = [
+  ["/forgot-password", "Forgot password"],
+  ["/change-password", "Change password"],
+];
 
 const PREFIX: Array<[string, string]> = [
   ["/office", "Office"],
@@ -60,6 +69,8 @@ const PREFIX: Array<[string, string]> = [
 export function titleFor(pathname: string): string {
   const exact = EXACT[pathname];
   if (exact) return `${exact} · Kiran DMS`;
+  const credential = CREDENTIAL_PAGES.find(([route]) => route === pathname);
+  if (credential) return `${credential[1]} · Kiran DMS`;
   const prefix = PREFIX.find(([p]) => pathname === p || pathname.startsWith(`${p}/`));
   return `${prefix ? prefix[1] : "Kiran DMS"} · Kiran DMS`;
 }

@@ -34,6 +34,7 @@ export default async function setup(project: TestProject) {
       password: "postgres",
       port,
       persistent: false,
+      createPostgresUser: typeof process.getuid === "function" ? process.getuid() === 0 : false,
       initdbFlags: ["--encoding=UTF8", "--locale=C", "--auth=scram-sha-256"],
       onLog: () => {},
       onError: () => {},

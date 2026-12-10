@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { OpenRepDays } from "@/components/open-rep-days";
+import { supabaseConfigured } from "@/lib/env";
 import { rupees } from "@/lib/money";
 import {
   type CashCapRep,
@@ -35,6 +36,16 @@ function NextStep({ r }: { r: OverviewRow }) {
 // has already required TOTP). Nothing is added up here. The phone and people counts below are read
 // through RLS, as before. Each row links to the page where the next step is taken.
 export default async function OfficeHome() {
+  if (!supabaseConfigured) {
+    return (
+      <>
+        <h1>Overview</h1>
+        <p className="error" role="alert">
+          Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY.
+        </p>
+      </>
+    );
+  }
   const sb = await supabaseServer();
   const head = { count: "exact" as const, head: true };
   const n = (r: { count: number | null; error: unknown }) => (r.error ? null : (r.count ?? 0));

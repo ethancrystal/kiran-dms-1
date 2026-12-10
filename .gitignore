@@ -1,8 +1,13 @@
 node_modules/
+**/node_modules
 .pnpm-store/
 dist/
+**/dist/
 .next/
+**/.next/
+apps/web/.next/
 out/
+**/out/
 /coverage/
 *.log
 .env
@@ -44,3 +49,8 @@ worktrees/
 
 # Accidental nested clone of a different repository (ethancrystal/kiran), never part of kiran-dms
 kiran/
+
+# Ported from kiran-railway
+bun.lock
+bun.lockb
+apps/web/AGENTS.md

@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ListState } from "@/components/confirm-action";
 import { rupees } from "@/lib/money";
-import { rpc } from "@/lib/rpc";
+import { db, rows, rpc } from "@/lib/rpc";
 
 type ReturnRecord = {
   return_id: string;
@@ -90,24 +90,49 @@ export default function ReturnsPage() {
       const data = await rpc<ReturnRecord[]>("office_list_returns");
       setReturns(data ?? []);
 
-      // Load reference data
-      const salonList = await rpc<SalonOption[]>("office_list_salons_summary").catch(() => []);
-      setSalons(salonList ?? []);
-
-      const whList = await rpc<WarehouseOption[]>("office_list_warehouses").catch(() => []);
-      setWarehouses(whList ?? []);
-      if (whList && whList.length > 0 && !warehouseId) {
-        setWarehouseId(whList[0].id);
+      // Load reference data via RLS-scoped public tables
+      const [salonRows, whRows, skuRows] = await Promise.all([
+        rows<{ id: string; name: string | null; area: { name: string } | Array<{ name: string }> | null }>(
+          db().from("salon").select("id, name, area(name)").order("name"),
+        ),
+        rows<WarehouseOption>(
+          db().from("stock_location").select("id, name").eq("kind", "warehouse").eq("active", true).order("name"),
+        ),
+        rows<{
+          id: string;
+          code: string;
+          variant: string;
+          list_price_paisa: number | null;
+          product: { name: string } | Array<{ name: string }> | null;
+        }>(db().from("sku").select("id, code, variant, list_price_paisa, product(name)").eq("active", true).order("code")),
+      ]);
+      setSalons(
+        salonRows.map((s) => {
+          const areaName = Array.isArray(s.area) ? s.area[0]?.name : s.area?.name;
+          return { id: s.id, name: s.name ?? "Unnamed salon", area_name: areaName };
+        }),
+      );
+      setWarehouses(whRows);
+      if (whRows.length > 0) {
+        setWarehouseId((prev) => prev || whRows[0].id);
       }
-
-      const skuList = await rpc<SkuOption[]>("office_list_skus").catch(() => []);
-      setSkus(skuList ?? []);
+      setSkus(
+        skuRows.map((sk) => {
+          const prodName = Array.isArray(sk.product) ? sk.product[0]?.name : sk.product?.name;
+          return {
+            id: sk.id,
+            code: sk.code,
+            name: prodName ? `${prodName} · ${sk.variant}` : sk.variant,
+            list_price_paisa: sk.list_price_paisa ?? 0,
+          };
+        }),
+      );
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setLoading(false);
     }
-  }, [warehouseId]);
+  }, []);
 
   useEffect(() => {
     void load();

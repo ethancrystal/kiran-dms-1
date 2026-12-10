@@ -62,7 +62,11 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "DATABASE_URL is required for headless cron reminders." }, { status: 503 });
     }
     const client = new pg.Client({ connectionString: dbUrl });
-    await client.connect();
+    try {
+      await client.connect();
+    } catch {
+      return NextResponse.json({ error: "Service temporarily unavailable (database offline)" }, { status: 503 });
+    }
     try {
       const counts = await runReminderJob({
         adapter,

@@ -2,6 +2,7 @@
 import type { StorefrontProduct } from "@kiran/shared";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { BrandLogo } from "@/components/brand-logo";
 import { rupees } from "@/lib/money";
 import { storefrontRpc } from "@/lib/rpc";
 import { storefrontImageUrl } from "@/lib/storefront-images";
@@ -32,6 +33,7 @@ export default function ShopPage() {
     <div className="shop-shell">
       <header className="shop-header">
         <div>
+          <BrandLogo />
           <h1>Kiran Company Catalogue</h1>
           <p className="muted">Professional salon hair care products at official PKR list prices.</p>
         </div>
