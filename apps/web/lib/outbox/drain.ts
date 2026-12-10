@@ -6,6 +6,15 @@ import type { AttemptResult, OutboxFn, OutboxItem, OutboxStore } from "./types";
 // oldest pending item is always the next one, and an item that has to wait makes the items behind
 // it wait too. A refused item is the exception: it is set aside for the rep and the pass goes on.
 
+export type DrainProgress = {
+  /** Items handled (sent or rejected) so far in this pass. */
+  completed: number;
+  /** Total pending items targeted in this pass. */
+  total: number;
+  /** Label of the item currently being sent, or null between items / at completion. */
+  currentLabel: string | null;
+};
+
 export type DrainDeps = {
   store: OutboxStore;
   userId: string;
@@ -16,6 +25,8 @@ export type DrainDeps = {
   newId?: () => string;
   /** Runs one drain at a time across tabs; answers "busy" when another drain holds the lock. */
   lock: <T>(run: () => Promise<T>) => Promise<T | "busy">;
+  /** Optional progress callback invoked before and after each item attempt. */
+  onProgress?: (progress: DrainProgress) => void;
 };
 
 /** `held` says why the pass stopped early: "offline" (try again later) or "auth" (the rep must act). */
@@ -28,6 +39,9 @@ const BACKOFF_FACTOR = 2;
 const BACKOFF_CAP_MS = 30_000;
 /** A reconnect is picked up well inside 60 s (NFR-01): 5 s, 10 s, 20 s, then every 30 s. */
 export const backoffMs = (attempts: number): number => Math.min(BACKOFF_BASE_MS * BACKOFF_FACTOR ** attempts, BACKOFF_CAP_MS);
+
+export const CHECK_IN_MAX_AGE_MS = 60 * 60 * 1000;
+export const EXPIRED_CHECK_IN = "A check-in saved more than 1 hour ago cannot be applied. Check in again.";
 
 // A store that never changes an item would otherwise keep a pass going for ever.
 const MAX_STEPS_PER_PASS = 500;
@@ -85,46 +99,73 @@ const note = async (deps: DrainDeps, item: OutboxItem, started: number, result: 
   }
 };
 
-type Outcome = { report: DrainReport; goOn: boolean };
+type Outcome = { report: DrainReport; goOn: boolean; total: number };
 
 /** Sends the oldest pending item, or decides why it cannot be sent. */
-const step = async (deps: DrainDeps, report: DrainReport): Promise<Outcome> => {
+const step = async (deps: DrainDeps, report: DrainReport, totalSoFar: number): Promise<Outcome> => {
   const queue = await deps.store.list(deps.userId);
+  const pendingCount = queue.filter((item) => item.state === "pending").length;
+  const completed = report.sent + report.rejected;
+  const total = Math.max(totalSoFar, completed + pendingCount);
   const head = queue.find((item) => item.state === "pending");
-  if (!head) return { report, goOn: false };
-  if (head.nextAttemptAt > deps.now()) return { report: { ...report, held: "offline" }, goOn: false };
+  if (!head) {
+    if (total > 0) deps.onProgress?.({ completed, total, currentLabel: null });
+    return { report, goOn: false, total };
+  }
+  if (head.nextAttemptAt > deps.now()) return { report: { ...report, held: "offline" }, goOn: false, total };
 
   const blocked = blockedReason(head, queue);
   if (blocked !== null) {
+    deps.onProgress?.({ completed, total, currentLabel: head.label });
     await deps.store.update(head.id, { state: "rejected", error: blocked });
-    return { report: { ...report, rejected: report.rejected + 1 }, goOn: true };
+    const nextReport = { ...report, rejected: report.rejected + 1 };
+    deps.onProgress?.({ completed: nextReport.sent + nextReport.rejected, total, currentLabel: null });
+    return { report: nextReport, goOn: true, total };
   }
 
   const started = deps.now();
+  if (head.fn === "rep_check_in" && deps.now() - Date.parse(head.capturedAt) > CHECK_IN_MAX_AGE_MS) {
+    deps.onProgress?.({ completed, total, currentLabel: head.label });
+    await note(deps, head, started, "rejected", EXPIRED_CHECK_IN);
+    await deps.store.update(head.id, { state: "rejected", error: EXPIRED_CHECK_IN });
+    const nextReport = { ...report, rejected: report.rejected + 1 };
+    deps.onProgress?.({ completed: nextReport.sent + nextReport.rejected, total, currentLabel: null });
+    return { report: nextReport, goOn: true, total };
+  }
+
+  deps.onProgress?.({ completed, total, currentLabel: head.label });
   try {
     const result = await deps.send(head.fn, head.args);
     await note(deps, head, started, "sent", null);
     const refused = await settleDependents(deps.store, head, queue, result);
     await deps.store.remove(head.id);
-    return { report: { ...report, sent: report.sent + 1, rejected: report.rejected + refused }, goOn: true };
+    const nextReport = { ...report, sent: report.sent + 1, rejected: report.rejected + refused };
+    deps.onProgress?.({ completed: nextReport.sent + nextReport.rejected, total, currentLabel: null });
+    return { report: nextReport, goOn: true, total };
   } catch (error) {
     const failure = classifyFailure(error);
     await note(deps, head, started, failure === "transient" ? "offline" : failure, failureMessage(error));
-    if (failure === "auth") return { report: { ...report, held: "auth" }, goOn: false };
+    if (failure === "auth") {
+      deps.onProgress?.({ completed, total, currentLabel: null });
+      return { report: { ...report, held: "auth" }, goOn: false, total };
+    }
     if (failure === "transient") {
       const nextAttemptAt = deps.now() + backoffMs(head.attempts);
       await deps.store.update(head.id, { attempts: head.attempts + 1, nextAttemptAt });
-      return { report: { ...report, held: "offline" }, goOn: false };
+      deps.onProgress?.({ completed, total, currentLabel: null });
+      return { report: { ...report, held: "offline" }, goOn: false, total };
     }
     await deps.store.update(head.id, { state: "rejected", error: failureMessage(error) });
-    return { report: { ...report, rejected: report.rejected + 1 }, goOn: true };
+    const nextReport = { ...report, rejected: report.rejected + 1 };
+    deps.onProgress?.({ completed: nextReport.sent + nextReport.rejected, total, currentLabel: null });
+    return { report: nextReport, goOn: true, total };
   }
 };
 
-const pass = async (deps: DrainDeps, report: DrainReport, stepsLeft: number): Promise<DrainReport> => {
+const pass = async (deps: DrainDeps, report: DrainReport, stepsLeft: number, totalSoFar = 0): Promise<DrainReport> => {
   if (stepsLeft === 0) return report;
-  const outcome = await step(deps, report);
-  return outcome.goOn ? pass(deps, outcome.report, stepsLeft - 1) : outcome.report;
+  const outcome = await step(deps, report, totalSoFar);
+  return outcome.goOn ? pass(deps, outcome.report, stepsLeft - 1, outcome.total) : outcome.report;
 };
 
 /** Sends what can be sent now. Safe to call as often as wanted: a second caller is told "busy" and does nothing. */

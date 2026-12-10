@@ -38,6 +38,10 @@ export function InvoiceSheet({ doc, signatureImage }: { doc: InvoiceDocument; si
       )}
       <header className="inv-head">
         <div className="inv-company">
+          {c.logo_url && (
+            // biome-ignore lint/performance/noImgElement: the printable invoice sheet must render the mark directly
+            <img className="inv-company-logo" src={c.logo_url} alt="" width={72} height={72} style={{ objectFit: "contain" }} />
+          )}
           <strong className="inv-company-name">{c.name_en ?? "Company name not set"}</strong>
           {c.address && <div>{c.address}</div>}
           {c.city && !c.address && <div>{c.city}</div>}

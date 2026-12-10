@@ -406,6 +406,18 @@ ul.summary strong { display: block; font-size: 1.8rem; color: var(--accent); }
 .draft-banner { margin: 0 0 1rem; padding: 0.5rem; border: 2px solid #b00020; color: #b00020; text-align: center; font-weight: 800; letter-spacing: 0.04em; }
 .inv-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; border-bottom: 2px solid #111; padding-bottom: 0.75rem; }
 .inv-company-name { font-size: 1.3rem; }
+.inv-company-logo { height: 72px; width: auto; max-width: 160px; object-fit: contain; margin-bottom: 8px; }
+.mobile-nav { display: none; }
+.mobile-nav-toggle { display: none; align-items: center; gap: 0.35rem; }
+.mobile-nav-drawer, .mobile-nav-scrim { display: none; }
+@media (max-width: 61.99rem) {
+  .office-nav-desktop { display: none; }
+  .mobile-nav { display: block; }
+  .mobile-nav-toggle { display: inline-flex; }
+  .mobile-nav-scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 40; }
+  .mobile-nav-drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(85vw, 20rem); overflow-y: auto; background: var(--card, #fff); box-shadow: -0.25rem 0 1rem rgba(0, 0, 0, 0.2); z-index: 50; padding: 1rem; }
+  .mobile-nav-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; }
+}
 .inv-title { text-align: right; }
 .inv-title h1 { margin: 0; font-size: 1.6rem; }
 .inv-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }

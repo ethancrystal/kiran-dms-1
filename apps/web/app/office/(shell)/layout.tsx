@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { BrandLogo } from "@/components/brand-logo";
 import { CommandPalette } from "@/components/command-palette";
+import { MobileNav } from "@/components/mobile-nav";
 import { OfficeNav } from "@/components/office-nav";
 import { CurrentPage, PageTitle } from "@/components/page-title";
 import { SurfaceHeader } from "@/components/surface-header";
@@ -84,13 +85,16 @@ export default async function OfficeShell({ children }: { children: React.ReactN
         <BrandLogo className="topbar-brand" />
         <CurrentPage />
         <CommandPalette isOwner={profile.role === "owner"} />
+        <MobileNav role={profile.role as OfficeRole} vaultGrant={profile.vault_grant === true} />
         <span className="muted who">
           {profile.full_name} · {profile.role}
         </span>
         <SignOut />
       </header>
       <div className="office-body">
-        <OfficeNav role={profile.role as OfficeRole} vaultGrant={profile.vault_grant === true} />
+        <div className="office-nav-desktop">
+          <OfficeNav role={profile.role as OfficeRole} vaultGrant={profile.vault_grant === true} />
+        </div>
         <main>{children}</main>
       </div>
     </div>

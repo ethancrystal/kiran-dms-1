@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import { CompanyLogoUpload } from "@/components/company-logo-upload";
 import { ListState } from "@/components/confirm-action";
 import { Notice } from "@/components/notice";
 import { evaluatePassword, PasswordStrength } from "@/components/password-strength";
@@ -146,6 +147,8 @@ export default function Settings() {
   const showReminders = reminderNumbers.length === REMINDER_NUMBERS.length && reminderKinds.length === REMINDER_KINDS.length;
   const unused = config.filter((c) => c.key in NOT_USED);
 
+  const profileValue = (profile?.value ?? {}) as Record<string, unknown>;
+  const logoUrl = typeof profileValue.logo_url === "string" ? (profileValue.logo_url as string) : null;
   return (
     <>
       <h1>Settings</h1>
@@ -161,6 +164,15 @@ export default function Settings() {
       {!loading && role === "owner" && (
         <>
           <p className="muted">Each change needs a reason and is kept in the audit log.</p>
+          {profile && (
+            <CompanyLogoUpload
+              profile={profileValue}
+              logoUrl={logoUrl}
+              onSaved={() => {
+                void done("Company logo updated.");
+              }}
+            />
+          )}
           {profile && <ProfileForm key={profile.updated_at} row={profile} onDone={done} />}
           {banks && <BankForm key={banks.updated_at} row={banks} onDone={done} />}
           {showReminders && (
@@ -259,7 +271,7 @@ function FormError({ error }: { error: string | null }) {
 
 function ProfileForm({ row, onDone }: { row: ConfigRow; onDone: Done }) {
   const base = (typeof row.value === "object" && row.value !== null ? row.value : {}) as Record<string, unknown>;
-  const fields = Object.keys(base).filter((k) => typeof base[k] === "string");
+  const fields = Object.keys(base).filter((k) => typeof base[k] === "string" && k !== "logo_url" && k !== "logo_path");
   const [form, setForm] = useState<Record<string, string>>(() => Object.fromEntries(fields.map((k) => [k, String(base[k])])));
   const [reason, setReason] = useState("");
   const { busy, error, setError, save } = useSave(onDone);
@@ -271,7 +283,12 @@ function ProfileForm({ row, onDone }: { row: ConfigRow; onDone: Done }) {
         e.preventDefault();
         if (fields.some((k) => form[k].trim() === "")) return setError("Fill in every field.");
         const trimmed = Object.fromEntries(fields.map((k) => [k, form[k].trim()]));
-        void save(PROFILE, { ...base, ...trimmed }, reason, "Company details saved.");
+        void save(
+          PROFILE,
+          { ...base, ...trimmed, logo_url: base.logo_url ?? null, logo_path: base.logo_path ?? null },
+          reason,
+          "Company details saved.",
+        );
       }}
     >
       <h2 id="profile-h">Company details</h2>

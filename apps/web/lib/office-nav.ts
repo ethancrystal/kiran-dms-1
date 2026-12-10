@@ -71,6 +71,7 @@ export const OFFICE_NAV: readonly NavGroup[] = [
     title: "Administration",
     items: [
       { href: "/office/reports", label: "Reports & Accountant pack" },
+      { href: "/office/account", label: "My account" },
       { href: "/office/settings", label: "Settings", ownerOnly: true },
       { href: "/office/digest", label: "Daily checks", ownerOnly: true },
     ],

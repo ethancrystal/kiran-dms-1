@@ -27,7 +27,7 @@ rows:
     refs: 03; 06 §7; 16; audit:snw
     backend: app.is_aal2, assert_actor_ready (20261024223304); Supabase Auth MFA
     database: user_profile read; auth schema
-    frontend: apps/web/app/office/login/page.tsx; apps/web/app/office/mfa/page.tsx; apps/web/proxy.ts; apps/web/app/forgot-password/page.tsx; apps/web/app/change-password/page.tsx
+    frontend: apps/web/app/office/login/page.tsx; apps/web/app/office/mfa/page.tsx; apps/web/app/office/(shell)/account/page.tsx; apps/web/components/account-panel.tsx; apps/web/components/mobile-nav.tsx; apps/web/proxy.ts; apps/web/app/forgot-password/page.tsx; apps/web/app/change-password/page.tsx
     roles: O, Mg
     calculations: n/a
     evidence: supabase/tests/foundation.test.ts | owner at AAL1 cannot create users; supabase/tests/function-gates.test.ts | TOTP enforced for office; apps/web/e2e/password-flow.spec.ts | password reset and change password flow

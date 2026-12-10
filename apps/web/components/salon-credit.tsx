@@ -291,10 +291,18 @@ function RaiseLimit({
         if (paisa === null) return setError("Enter the new limit in rupees, for example 75000.");
         setBusy(true);
         try {
-          await rpc("office_raise_limit", { p_salon_id: salonId, p_new_limit_paisa: paisa, p_reason: reason.trim() });
+          const result = (await rpc("office_credit_raise", {
+            p_salon_id: salonId,
+            p_new_limit_paisa: paisa,
+            p_reason: reason.trim(),
+          })) as { status?: string; request_id?: string } | null;
           setLimit("");
           setReason("");
-          await onDone(`Limit raised to ${rupees(paisa)}.`);
+          if (result?.status === "pending_approval") {
+            await onDone(`Sent to the owner for approval (request ${result.request_id ?? "unknown"}).`);
+          } else {
+            await onDone(`Limit raised to ${rupees(paisa)}.`);
+          }
         } catch (err) {
           setError((err as Error).message);
         } finally {
@@ -303,7 +311,10 @@ function RaiseLimit({
       }}
     >
       <h3>Raise the limit{manager ? "" : " (any amount)"}</h3>
-      <p className="muted">Now {rupees(current)}. Lowering a limit is the owner&apos;s, with Set plan and limit.</p>
+      <p className="muted">
+        Now {rupees(current)}. Lowering a limit is the owner&apos;s, with Set plan and limit.
+        {manager ? " Beyond the configured share it goes to the owner&apos;s approval queue." : ""}
+      </p>
       <label htmlFor="credit-raise-limit">Raised limit (Rs)</label>
       <input
         id="credit-raise-limit"

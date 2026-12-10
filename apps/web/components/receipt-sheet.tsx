@@ -94,6 +94,17 @@ export function ReceiptSheet({ doc: d, showReversalReason = false }: { doc: Rece
     <>
       <div className="doc-head">
         <div>
+          {d.company.logo_url && (
+            // biome-ignore lint/performance/noImgElement: the printable receipt sheet must render the mark directly
+            <img
+              className="inv-company-logo"
+              src={d.company.logo_url}
+              alt=""
+              width={72}
+              height={72}
+              style={{ objectFit: "contain" }}
+            />
+          )}
           <strong>{d.company.name_en}</strong>
           {d.company.city && <div className="muted">{d.company.city}</div>}
         </div>
