@@ -310,7 +310,7 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
   expect(discountSalon[0].approval_status).toBe("approved");
 
   const salonNameRe = discountSalon[0].name.replace(/[[\\]]/g, "\\$&");
-  const createdNotice = (held: string) => new RegExp(`Order created for ${salonNameRe}: draft · .+ \\(held: ${held}\\\\.`);
+  const createdNotice = (held: string) => new RegExp(`Order created for ${salonNameRe}: draft · .+ \(held: ${held}\)`);
   const newestOrderOn = (salonId: string) =>
     stackQuery<{
       id: string;
@@ -324,8 +324,7 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
       [salonId],
     );
   const catalogueSalonNameRe = seed.catalogueSalon.name.replace(/[[\\]]/g, "\\$&");
-  const catalogueNotice = (held: string) =>
-    new RegExp(`Order created for ${catalogueSalonNameRe}: draft · .+ \\(held: ${held}\\\\.`);
+  const catalogueNotice = (held: string) => new RegExp(`Order created for ${catalogueSalonNameRe}: draft · .+ \(held: ${held}\)`);
   const makeDiscountedOrder = async (page: Page, salonId: string) => {
     await page.goto("/office/orders");
     await page.getByRole("button", { name: "Create New Order" }).click();

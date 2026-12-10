@@ -1174,10 +1174,10 @@ test("a salon sends a request, the manager converts it in one click, and the sal
   await salon.getByRole("button", { name: "Send request" }).click();
   await expect(salon.getByText("Your order is in review. The office is verifying pricing and schedule.")).toBeVisible();
   const request = salon.getByTestId("salon-request").filter({ hasText: PORTAL_NOTE });
-  await expect(request).toContainText("Waiting for the office");
+  await expect(request).toContainText("In Review");
   await expect(request).toContainText(`${PORTAL_QTY} × ${seed.sku.code}`);
   await salon.reload();
-  await expect(request).toContainText("Waiting for the office");
+  await expect(request).toContainText("In Review");
   // The salon reaches no office page.
   await salon.goto("/office/orders");
   await expect(salon.getByRole("navigation", { name: "Office" })).toHaveCount(0);
