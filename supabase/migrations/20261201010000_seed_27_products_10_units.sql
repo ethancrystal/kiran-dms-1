@@ -1,6 +1,6 @@
 -- =============================================================================
--- Kiran DMS · migration 20261201010000 · Seed 27 Products & 10 Units Stock
--- Seeds all 27 Core Professional Salon Products from the catalog specification
+-- Kiran DMS · migration 20261201010000 · Seed 31 Products & 10 Units Stock
+-- Seeds all 31 Core Professional Salon Products from the attached catalogue
 -- with exact names, variants, list prices, image paths, and ensures exactly
 -- 10 units of initial warehouse stock on hand with lot tracking.
 -- =============================================================================
@@ -20,7 +20,7 @@ declare
   v_needed_stock bigint;
 begin
   -- 1. Purpose for audit trail
-  perform app.set_purpose('seed 27 core salon products with images and 10 units warehouse stock');
+  perform app.set_purpose('seed 31 core salon products with images and 10 units warehouse stock');
 
   -- 2. Resolve an active administrative actor, or create a seed manager profile if none exists yet.
   select id into v_actor_id
@@ -59,8 +59,8 @@ begin
     values (v_warehouse_id, 'warehouse', 'Main Central Warehouse', null, null, true, v_actor_id);
   end if;
 
-  -- 4. Temporary table for the 27 Catalog Items
-  create temp table _kh_seed_27 (
+  -- 4. Temporary table for the 31 Catalog Items
+  create temp table _kh_seed_31 (
     group_name text not null,
     brand_label text not null,
     product_name text not null,
@@ -71,41 +71,47 @@ begin
     list_price_paisa bigint not null
   ) on commit drop;
 
-  insert into _kh_seed_27 (group_name, brand_label, product_name, sku_code, variant, unit, size_value, list_price_paisa) values
-    -- Lunex Keratin System (6 products)
-    ('Lunex Keratin System', 'Lunex', 'Clarifying Shampoo', 'KH-LNX-CLAR-1000', '1000 ml', 'ml', 1000, 400000),
-    ('Lunex Keratin System', 'Lunex', 'Deep Conditioning Mask', 'KH-LNX-MASK-1000', '1000 ml', 'ml', 1000, 500000),
-    ('Lunex Keratin System', 'Lunex', 'Keratin Botox', 'KH-LNX-BTX-1000', '1000 ml', 'ml', 1000, 1400000),
-    ('Lunex Keratin System', 'Lunex', 'Keratin Zero', 'KH-LNX-ZERO-1000', '1000 ml', 'ml', 1000, 1600000),
-    ('Lunex Keratin System', 'Lunex', 'Strong Keratin', 'KH-LNX-STR-1000', '1000 ml', 'ml', 1000, 1400000),
-    ('Lunex Keratin System', 'Lunex', 'Botox Keratin', 'KH-LNX-BTX-300', '300 ml', 'ml', 300, 450000),
+  insert into _kh_seed_31 (group_name, brand_label, product_name, sku_code, variant, unit, size_value, list_price_paisa) values
+    -- Lunex Keratin System (9 SKUs across Botox/Strong/Zero variants)
+    ('Lunex Keratin System', 'Lunex', 'Step 1 Shampoo', 'LNX-SYS-BOTOX-S1', 'Botox', 'ml', 1000, 400000),
+    ('Lunex Keratin System', 'Lunex', 'Step 2 Botox Keratin', 'LNX-SYS-BOTOX-S2', 'Botox', 'ml', 1000, 1400000),
+    ('Lunex Keratin System', 'Lunex', 'Step 3 Mask', 'LNX-SYS-BOTOX-S3', 'Botox', 'ml', 1000, 500000),
+    ('Lunex Keratin System', 'Lunex', 'Step 1 Shampoo', 'LNX-SYS-STRONG-S1', 'Strong', 'ml', 1000, 400000),
+    ('Lunex Keratin System', 'Lunex', 'Step 2 Strong Keratin', 'LNX-SYS-STRONG-S2', 'Strong', 'ml', 1000, 1400000),
+    ('Lunex Keratin System', 'Lunex', 'Step 3 Mask', 'LNX-SYS-STRONG-S3', 'Strong', 'ml', 1000, 500000),
+    ('Lunex Keratin System', 'Lunex', 'Step 1 Shampoo', 'LNX-SYS-ZERO-S1', 'Zero', 'ml', 1000, 400000),
+    ('Lunex Keratin System', 'Lunex', 'Step 2 Zero', 'LNX-SYS-ZERO-S2', 'Zero', 'ml', 1000, 1600000),
+    ('Lunex Keratin System', 'Lunex', 'Step 3 Mask', 'LNX-SYS-ZERO-S3', 'Zero', 'ml', 1000, 500000),
 
-    -- Lunex Home Care (2 products)
-    ('Lunex Home Care', 'Lunex', 'After Care Shampoo', 'KH-LNX-SHMP-300', '300 ml', 'ml', 300, 140000),
-    ('Lunex Home Care', 'Lunex', 'After Care Conditioner', 'KH-LNX-COND-300', '300 ml', 'ml', 300, 140000),
+    -- Lunex Home Care (5 SKUs)
+    ('Lunex Home Care', 'Lunex', 'Sulphate Free Shampoo', 'LNX-HC-SHP-300', 'Standard', 'ml', 300, 140000),
+    ('Lunex Home Care', 'Lunex', 'Sulphate Free Conditioner', 'LNX-HC-CND-300', 'Standard', 'ml', 300, 140000),
+    ('Lunex Home Care', 'Lunex', 'Keratin Refill Serum', 'LNX-HC-REFILL-100', 'Standard', 'ml', 100, 140000),
+    ('Lunex Home Care', 'Lunex', 'Lunex Straight Therapy Mask', 'LNX-HC-MASK-500', 'Standard', 'ml', 500, 225000),
+    ('Lunex Home Care', 'Lunex', 'Lunex Straight Therapy Anti-Freeze Serum', 'LNX-HC-ANTIFREEZE-50', 'Standard', 'ml', 50, 140000),
 
-    -- Kits • Best Value (2 products)
-    ('Kits • Best Value', 'Lunex', 'Nano Plastia', 'KH-KIT-NANO-1000', 'Kit', 'pack', 1, 1150000),
-    ('Kits • Best Value', 'Lunex', 'Straight', 'KH-KIT-STR-1000', 'Kit', 'pack', 1, 800000),
+    -- Kits (6 SKUs)
+    ('Kits', 'Lunex', 'Lunex Keratin System (Botox)', 'LNX-KIT-BOTOX-1000', 'Standard', 'ml', 1000, 2300000),
+    ('Kits', 'Lunex', 'Lunex Keratin System (Strong)', 'LNX-KIT-STRONG-1000', 'Standard', 'ml', 1000, 2300000),
+    ('Kits', 'Lunex', 'Lunex Keratin System (Zero)', 'LNX-KIT-ZERO-1000', 'Standard', 'ml', 1000, 2600000),
+    ('Kits', 'Lunex', 'Lunex Coca Nut Keratin', 'LNX-KIT-COCANUT-1000', 'Standard', 'ml', 1000, 1300000),
+    ('Kits', 'Lunex', 'Lunex Nano Plastia', 'LNX-KIT-NANOPLASTIA-1000', 'Standard', 'ml', 1000, 1150000),
+    ('Kits', 'Lunex', 'Lunex Straight Smooth Silk Therapy (Kit)', 'LNX-KIT-STRAIGHT-1000', 'Standard', 'ml', 1000, 800000),
 
-    -- Mocheqi Musk (17 products)
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Anti Dandruff Shampoo', 'KH-MSK-AD-SHMP-318', '318 ml', 'ml', 318, 220000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Argan Oil Hair Mask', 'KH-MSK-ARG-MSK-500', '500 ml', 'ml', 500, 240000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Argan Oil Repairing Conditioner', 'KH-MSK-ARG-COND-318', '318 ml', 'ml', 318, 220000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Dustless Bleaching Powder', 'KH-MSK-BLD-600', '600 g', 'g', 600, 350000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Ginger Shampoo', 'KH-MSK-GIN-SHMP-318', '318 ml', 'ml', 318, 220000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Hair Color Tube (add one line per shade)', 'KH-MSK-COL-100', '100 ml', 'ml', 100, 85000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Hair Rebonding Kit', 'KH-MSK-REB-1000', '1000 ml', 'ml', 1000, 800000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Hair Serum', 'KH-MSK-SER-150', '150 ml', 'ml', 150, 150000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Hydrolyzed Collagen Conditioner', 'KH-MSK-COL-COND-318', '318 ml', 'ml', 318, 220000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Macadamia Oil', 'KH-MSK-MAC-OIL-60', '60 ml', 'ml', 60, 140000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Nutrient Moisturizing Treatment Mask', 'KH-MSK-NUT-MSK-500', '500 ml', 'ml', 500, 240000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Peroxide Developer 10 vol', 'KH-MSK-DEV-10V-1000', '1000 ml', 'ml', 1000, 160000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Peroxide Developer 20 vol', 'KH-MSK-DEV-20V-1000', '1000 ml', 'ml', 1000, 160000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Peroxide Developer 30 vol (9%)', 'KH-MSK-DEV-30V-1000', '1000 ml', 'ml', 1000, 160000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Peroxide Developer 40 vol (12%)', 'KH-MSK-DEV-40V-1000', '1000 ml', 'ml', 1000, 160000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Shea Butter Nourishing Shampoo', 'KH-MSK-SHEA-SHMP-318', '318 ml', 'ml', 318, 220000),
-    ('Mocheqi Musk', 'Mocheqi Musk', 'Straightening Cream + Neutralizer Kit', 'KH-MSK-STR-KIT-120', '120 ml', 'ml', 120, 380000);
+    -- Rica Wax (2 SKUs)
+    ('Rica Wax', 'Rica', 'Rica Wax (All Flavours)', 'RICA-WAX-800', 'Standard', 'ml', 800, 260000),
+    ('Rica Wax', 'Rica', 'Rica Face Wax (Double Tray)', 'RICA-FACE-1000', 'Standard', 'g', 1000, 330000),
+
+    -- Mocheqi Musk (9 SKUs)
+    ('Mocheqi Musk', 'Mocheqi Musk', 'Musk Colour Tube', 'MSK-COLOUR-100', 'Standard', 'ml', 100, 85000),
+    ('Mocheqi Musk', 'Mocheqi Musk', 'Musk Developer', 'MSK-DEV-1000', 'Standard', 'ml', 1000, 160000),
+    ('Mocheqi Musk', 'Mocheqi Musk', 'Musk Blonder', 'MSK-BLONDER-600', 'Standard', 'g', 600, 350000),
+    ('Mocheqi Musk', 'Mocheqi Musk', 'Musk Shampoo for Dry Hairs', 'MSK-SHP-DRY-318', 'Standard', 'ml', 318, 220000),
+    ('Mocheqi Musk', 'Mocheqi Musk', 'Musk Conditioner', 'MSK-CND-318', 'Standard', 'ml', 318, 220000),
+    ('Mocheqi Musk', 'Mocheqi Musk', 'Musk Repair Mask', 'MSK-MASK-500', 'Standard', 'ml', 500, 240000),
+    ('Mocheqi Musk', 'Mocheqi Musk', 'Lunex Anti Frizz Serum (Oil Based)', 'LNX-SERUM-OIL-60', 'Standard', 'ml', 60, 140000),
+    ('Mocheqi Musk', 'Mocheqi Musk', 'Lunex Anti Frizz Serum (Water Based)', 'LNX-SERUM-WATER-150', 'Standard', 'ml', 150, 150000),
+    ('Mocheqi Musk', 'Mocheqi Musk', 'Musk Rebonding Kit', 'MSK-REBOND-1000', 'Standard', 'ml', 1000, 800000);
 
   -- 5. Insert or update product groups
   insert into public.product_group (id, name, default_cycle_days, active, created_by)
@@ -115,14 +121,14 @@ begin
     30,
     true,
     v_actor_id
-  from _kh_seed_27 s
+  from _kh_seed_31 s
   on conflict (name) do update set active = true;
 
   -- 6. Upsert products with validated image paths conforming to product_image_path_shape
-  for r in (select * from _kh_seed_27) loop
+  for r in (select * from _kh_seed_31) loop
     select id into v_group_id from public.product_group where name = r.group_name limit 1;
-    v_prod_id := md5('kh-prod-27:' || r.product_name)::uuid;
-    v_img_uuid := md5('kh-img-27:' || r.product_name)::uuid;
+    v_prod_id := md5('kh-prod-31:' || r.product_name)::uuid;
+    v_img_uuid := md5('kh-img-31:' || r.product_name)::uuid;
     v_image_path := 'products/' || v_prod_id::text || '/' || v_img_uuid::text || '.png';
 
     insert into public.product (
@@ -158,7 +164,7 @@ begin
     where name = r.product_name and id <> v_prod_id;
 
     -- 7. Upsert SKUs
-    v_sku_id := md5('kh-sku-27:' || r.sku_code)::uuid;
+    v_sku_id := md5('kh-sku-31:' || r.sku_code)::uuid;
     insert into public.sku (
       id,
       product_id,
@@ -206,7 +212,7 @@ begin
       v_sku_id,
       null,
       r.list_price_paisa,
-      'Catalogue 27 products seed with initial stock (Effective 1st October 2025)',
+      'Catalogue 31 products seed with initial stock (Effective 1st October 2025)',
       'owner_set_sku_price',
       v_actor_id
     )
@@ -280,12 +286,12 @@ begin
     end if;
   end loop;
 
-  -- 11. Deactivate any previous KH-% SKUs and products that are not part of the official 27 catalog
+  -- 11. Deactivate any previous KH-% SKUs and products that are not part of the official 31 catalog
   update public.sku
   set active = false,
       updated_at = now()
   where code like 'KH-%'
-    and code not in (select sku_code from _kh_seed_27);
+    and code not in (select sku_code from _kh_seed_31);
 
   update public.product
   set active = false,
@@ -293,7 +299,7 @@ begin
   where id in (
     select p.id from public.product p
     where not exists (select 1 from public.sku s where s.product_id = p.id and s.active = true)
-      and p.name not in (select product_name from _kh_seed_27)
+      and p.name not in (select product_name from _kh_seed_31)
   );
 
 end $$;

@@ -3,7 +3,7 @@
  * catalogue seeding and initial warehouse inventory receipts.
  *
  * Verifies:
- *  - All groups, products, and SKUs (27 total) exist in public schema.
+ *  - All groups, products, and SKUs (27 products / 31 SKUs) exist in public schema.
  *  - SKU list prices in integer paisa match the official price list exactly.
  *  - Each SKU has exactly 10 units of stock on hand in the central warehouse.
  *  - Each SKU has stock_lot entries totaling 10 units with lot_code 'LOT-2025-10' and expires_on '2027-10-01'.
@@ -37,14 +37,14 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
       );
       expect(res.rows.length, `Product "${prod.name}" should exist`).toBe(1);
       expect(res.rows[0].brand_label).toBe(prod.brandLabel);
-      expect(res.rows[0].image_path).toBeNull();
+      expect(res.rows[0].image_path).not.toBeNull();
       expect(res.rows[0].group_name).toBe(prod.groupName);
       expect(res.rows[0].active).toBe(true);
     }
   });
 
-  it("has seeded all 27 SKUs with exact integer paisa prices and attributes", async () => {
-    expect(KH_SKUS.length).toBe(27);
+  it("has seeded all 31 SKUs with exact integer paisa prices and attributes", async () => {
+    expect(KH_SKUS.length).toBe(31);
 
     for (const sku of KH_SKUS) {
       const res = await run(
@@ -87,7 +87,7 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
     }
   });
 
-  it("has exactly 10 units of initial stock on hand in the warehouse for each of the 27 SKUs", async () => {
+  it("has exactly 10 units of initial stock on hand in the warehouse for each of the 31 SKUs", async () => {
     // 1. Locate active warehouse
     const whRes = await run(
       "postgres",
@@ -181,11 +181,17 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
 
   it("office can view catalogue and prices, whereas reps see only active catalogue items", async () => {
     // Office (owner) can read prices
-    const ownerRes = await run(OWNER, "select count(*)::int as n from public.sku where code like 'KH-%' and active = true");
-    expect(ownerRes.rows[0].n).toBe(27);
+    const ownerRes = await run(
+      OWNER,
+      "select count(*)::int as n from public.sku where (code like 'LNX-%' or code like 'MSK-%' or code like 'RICA-%') and active = true",
+    );
+    expect(ownerRes.rows[0].n).toBe(31);
 
     // Rep can view active SKUs
-    const repRes = await run(REP_A, "select count(*)::int as n from public.sku where code like 'KH-%' and active = true");
-    expect(repRes.rows[0].n).toBe(27);
+    const repRes = await run(
+      REP_A,
+      "select count(*)::int as n from public.sku where (code like 'LNX-%' or code like 'MSK-%' or code like 'RICA-%') and active = true",
+    );
+    expect(repRes.rows[0].n).toBe(31);
   });
 });
