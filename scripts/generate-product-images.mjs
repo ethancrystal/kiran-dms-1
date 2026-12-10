@@ -2,7 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import pkg from "../apps/web/node_modules/@playwright/test/index.js";
-import { KH_SKUS } from "./lib/kh-catalogue.mjs";
+import { KH_PRODUCTS, KH_SKUS } from "./lib/kh-catalogue.mjs";
 
 const { chromium } = pkg;
 
@@ -70,6 +70,17 @@ function getStyleForProduct(sku) {
       capColor: "#1e293b",
       glowColor: "rgba(56, 189, 248, 0.25)",
     };
+  } else if (group.includes("rica")) {
+    theme = {
+      bgFrom: "#ffffff",
+      bgTo: "#fdf1e7",
+      bottleBg: "linear-gradient(145deg, #7c2d12, #431407)",
+      accentColor: "#fbbf24",
+      textColor: "#ffffff",
+      subtextColor: "#fde68a",
+      capColor: "#92400e",
+      glowColor: "rgba(251, 191, 36, 0.3)",
+    };
   } else {
     // Mocheqi Musk
     if (name.includes("argan") || name.includes("macadamia")) {
@@ -124,7 +135,7 @@ function getStyleForProduct(sku) {
 
 function generateSvgHtml(sku) {
   const { bottleType, theme } = getStyleForProduct(sku);
-  const brand = sku.groupName.includes("Lunex") ? "LUNEX" : "MOCHEQI MUSK";
+  const brand = sku.groupName.includes("Rica") ? "RICA" : sku.groupName.includes("Lunex") ? "LUNEX" : "MOCHEQI MUSK";
   const name = sku.productName;
   const size = sku.variant;
 
@@ -254,7 +265,7 @@ function generateSvgHtml(sku) {
 }
 
 async function main() {
-  console.log("Starting product image generation for 27 items...");
+  console.log("Starting product image generation for 7 items...");
   const browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 400, height: 400 } });
 
@@ -262,9 +273,12 @@ async function main() {
   fs.mkdirSync(publicDir, { recursive: true });
 
   let count = 0;
-  for (const sku of KH_SKUS) {
-    const prodId = toUuid(`kh-prod-27:${sku.productName}`);
-    const imgUuid = toUuid(`kh-img-27:${sku.productName}`);
+  for (const prod of KH_PRODUCTS) {
+    const sku = KH_SKUS.find((s) => s.productName === prod.name);
+    if (!sku) throw new Error(`No SKU found for product ${prod.name}`);
+    const groupId = toUuid(`kh-group:${prod.groupName}`);
+    const prodId = toUuid(`kh-prod:${groupId}:${prod.name}`);
+    const imgUuid = toUuid(`kh-img-31:${prod.name}`);
     const targetDir = path.join(publicDir, prodId);
     fs.mkdirSync(targetDir, { recursive: true });
 
@@ -277,11 +291,11 @@ async function main() {
     await page.screenshot({ path: targetFile, type: "png" });
 
     count++;
-    console.log(`[${count}/27] Generated ${sku.productName} -> ${targetFile}`);
+    console.log(`[${count}/${KH_PRODUCTS.length}] Generated ${prod.name} -> ${targetFile}`);
   }
 
   await browser.close();
-  console.log("All 27 product images generated successfully!");
+  console.log("All 7 product images generated successfully!");
 }
 
 main().catch((err) => {

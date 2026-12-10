@@ -3,10 +3,11 @@
  * catalogue seeding and initial warehouse inventory receipts.
  *
  * Verifies:
- *  - All groups, products, and SKUs (27 products / 31 SKUs) exist in public schema.
+ *  - All groups, products, and SKUs (7 products / 31 SKUs) exist in public schema.
  *  - SKU list prices in integer paisa match the official price list exactly.
- *  - Each SKU has exactly 10 units of stock on hand in the central warehouse.
- *  - Each SKU has stock_lot entries totaling 10 units with lot_code 'LOT-2025-10' and expires_on '2027-10-01'.
+ *  - Each SKU has exactly 1 unit of stock on hand in the central warehouse.
+ *  - Each SKU has a stock_lot entry totaling 1 unit with lot_code 'LOT-2025-10' and expires_on '2027-10-01'.
+ *  - All 7 products have deterministic dummy picture paths.
  *  - Stock movements and lots are append-only (cannot be updated or deleted).
  */
 import { describe, expect, it } from "vitest";
@@ -25,19 +26,19 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
     }
   });
 
-  it("has seeded all 27 products with correct brand labels and no unuploaded image paths", async () => {
+  it("has seeded all 7 products with correct brand labels and dummy picture paths", async () => {
     for (const prod of KH_PRODUCTS) {
       const res = await run(
         "postgres",
         `select p.id, p.name, p.brand_label, p.image_path, p.active, g.name as group_name
          from public.product p
          join public.product_group g on g.id = p.product_group_id
-         where p.name = $1`,
+         where p.name = $1 and p.active = true`,
         [prod.name],
       );
       expect(res.rows.length, `Product "${prod.name}" should exist`).toBe(1);
       expect(res.rows[0].brand_label).toBe(prod.brandLabel);
-      expect(res.rows[0].image_path).not.toBeNull();
+      expect(res.rows[0].image_path).toMatch(/^products\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(png|jpg|jpeg|webp)$/);
       expect(res.rows[0].group_name).toBe(prod.groupName);
       expect(res.rows[0].active).toBe(true);
     }
@@ -87,7 +88,7 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
     }
   });
 
-  it("has exactly 10 units of initial stock on hand in the warehouse for each of the 31 SKUs", async () => {
+  it("has exactly 1 unit of initial stock on hand in the warehouse for each of the 31 SKUs", async () => {
     // 1. Locate active warehouse
     const whRes = await run(
       "postgres",
@@ -112,17 +113,17 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
         [skuId, warehouseId],
       );
       expect(movRes.rows.length, `Stock movement receipt for "${sku.code}"`).toBe(1);
-      expect(movRes.rows[0].total_qty).toBe(10);
+      expect(movRes.rows[0].total_qty).toBe(1);
       expect(movRes.rows[0].source_type).toBe("stock_receipt");
       expect(movRes.rows[0].to_location_id).toBe(warehouseId);
 
       // 4. Verify on_hand via app.on_hand
       const onHandRes = await run("postgres", "select app.on_hand($1, $2)::int as on_hand", [warehouseId, skuId]);
-      expect(onHandRes.rows[0].on_hand, `On hand for "${sku.code}"`).toBe(10);
+      expect(onHandRes.rows[0].on_hand, `On hand for "${sku.code}"`).toBe(1);
     }
   });
 
-  it("has 10 units in public.stock_lot with lot_code 'LOT-2025-10' and expires_on '2027-10-01' for each SKU", async () => {
+  it("has 1 unit in public.stock_lot with lot_code 'LOT-2025-10' and expires_on '2027-10-01' for each SKU", async () => {
     const whRes = await run(
       "postgres",
       "select id from public.stock_location where kind = 'warehouse' and active order by created_at asc limit 1",
@@ -179,19 +180,19 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
     ).rejects.toThrow(/append-only|forbid_mutation|42501/);
   });
 
-  it("office can view catalogue and prices, whereas reps see only active catalogue items", async () => {
-    // Office (owner) can read prices
-    const ownerRes = await run(
-      OWNER,
-      "select count(*)::int as n from public.sku where (code like 'LNX-%' or code like 'MSK-%' or code like 'RICA-%') and active = true",
-    );
+  it("office can view the actual catalogue and prices, whereas reps see only active catalogue items", async () => {
+    // Office (owner) can read the 31 active actual SKUs; legacy KH-% seed rows are inactive.
+    const ownerRes = await run(OWNER, "select count(*)::int as n from public.sku where code not like 'KH-%' and active = true");
     expect(ownerRes.rows[0].n).toBe(31);
 
+    const ownerLegacyRes = await run(OWNER, "select count(*)::int as n from public.sku where code like 'KH-%' and active = true");
+    expect(ownerLegacyRes.rows[0].n).toBe(0);
+
     // Rep can view active SKUs
-    const repRes = await run(
-      REP_A,
-      "select count(*)::int as n from public.sku where (code like 'LNX-%' or code like 'MSK-%' or code like 'RICA-%') and active = true",
-    );
+    const repRes = await run(REP_A, "select count(*)::int as n from public.sku where code not like 'KH-%' and active = true");
     expect(repRes.rows[0].n).toBe(31);
+
+    const repLegacyRes = await run(REP_A, "select count(*)::int as n from public.sku where code like 'KH-%' and active = true");
+    expect(repLegacyRes.rows[0].n).toBe(0);
   });
 });
