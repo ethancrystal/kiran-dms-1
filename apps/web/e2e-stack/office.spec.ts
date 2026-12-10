@@ -1127,7 +1127,8 @@ test("a manager sees the product groups but no controls for them (ADM-01, doc 06
   await expect(page.getByRole("button", { name: `Deactivate ${seed.productGroup.name}` })).toHaveCount(0);
 });
 
-// Slice 6 (P1-23; D-34, D-41): the salon invited in the slice 1 journey (suspended at its end, so the
+// Slice 6 (P1-23; D-34, D-41): the salon invited in the slice 1 journey
+// Consolidate the office and roles coverage for PR #188. (suspended at its end, so the
 // manager reactivates it first) sends a request from its portal; the manager converts it with one click
 // on the Requests queue; the salon sees the order. The salon has no own price, so the database prices the
 // seeded SKU at list: 2 x Rs 1,500 = Rs 3,000, a CASH order, confirmed at once.
