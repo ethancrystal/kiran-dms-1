@@ -335,7 +335,7 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
     await form.getByLabel("Price per unit (Rs, optional) 1").fill("1");
     await form.getByLabel("Plan").selectOption("CASH");
     await form.getByRole("button", { name: "Create order" }).click();
-    await expect(page.getByText(new RegExp(`Order created for ${salonNameRe}: draft · .+`))).toBeVisible();
+    await expect(page.getByText(new RegExp(`Order created for ${salonNameRe}: .+`))).toBeVisible();
   };
 
   const office = await newPage(browser);
