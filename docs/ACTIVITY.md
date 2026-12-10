@@ -395,6 +395,8 @@ Recommended build order is in §12.1. Deviation from the order needs a `DECISION
 | P1-42 | Repair the office browser job: the discount-tiers journey creates its own pending discount | run 44930031088; ACTIVITY 2.6 | DONE (self-reported; merged in pull request 136; run 44963768769 green on 6e8a511; main green since the merge) | run 44963768769 green on 6e8a511: 53 passed, all 8 jobs |
 | P1-43 | Adopt the vault and sheet worktrees: snapshot preserved, batch id made content-derived, vault encryption options to MJ | worktrees vault, sheet; doc 07; B-63 new | IN PROGRESS (pull request 135 merged the sheet half; the vault half waits on B-63 and pull request 137) | — |
 
+Inventory follow-up, `2026-12-11-anonymous-inventory-workflow`: the branch adds an anonymous alias/date warehouse receipt, quantity-blind Rep/Salon catalogue search, and a local catalogue preview. Status: PARTIALLY IMPLEMENTED — NOT VERIFIED end-to-end. This does not change P1-45's historical verification or complete P1-05; no stock is seeded, and stockout demand/Owner alerting, server-side request validation, reservation/delivery reconciliation, and channel reporting remain incomplete. Hosted migration state is unknown and unverified.
+
 ### Phase 2 — The Growth Engine
 
 | ID | Work item | Refs | Status | Claimed by |

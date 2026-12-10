@@ -168,8 +168,8 @@ describe("two-party issue to a rep bag (CTL-05)", () => {
     expect(r.lines).toEqual([{ sku_id: S1, qty: 10 }]); // duplicates summed
     expect(await onHand(BAG_A, S1)).toBe(0);
     expect(await onHand(WH, S1)).toBe(55);
-    const avail = (await run(REP_A, "select available from app.warehouse_availability() where sku_id = $1", [S1])).rows[0];
-    expect(Number(avail.available)).toBe(45);
+    const avail = (await run(REP_A, "select in_stock from app.warehouse_availability() where sku_id = $1", [S1])).rows[0];
+    expect(avail.in_stock).toBe(true);
   });
 
   it("another rep cannot confirm it, nor can the office", async () => {
@@ -200,8 +200,8 @@ describe("two-party issue to a rep bag (CTL-05)", () => {
     expect(await onHand(WH, S1)).toBe(45);
     await one(REP_A, "select app.rep_confirm_stock_issue($1, $2)", [issue, JSON.stringify([{ sku_id: S1, qty: 10 }])]);
     expect(await onHand(BAG_A, S1)).toBe(10);
-    const mine = (await run(REP_A, "select sku_id, on_hand from app.my_bag()")).rows;
-    expect(mine.map((m) => [m.sku_id, Number(m.on_hand)])).toEqual([[S1, 10]]);
+    const mine = (await run(REP_A, "select sku_id, in_stock from app.my_bag()")).rows;
+    expect(mine).toEqual([{ sku_id: S1, in_stock: true }]);
   });
 
   it("a different count disputes the issue and moves nothing; the office then cancels it", async () => {
@@ -285,16 +285,20 @@ describe("two-party issue to a rep bag (CTL-05)", () => {
 
 describe("counts (INV-05, CTL-05)", () => {
   it("the rep's daily close records the variance and never changes stock", async () => {
+    const clientId = id();
     const r = await one(REP_A, "select (app.record_count($1, $2, 'daily_close', $3)).*", [
-      id(),
+      clientId,
       BAG_A,
       JSON.stringify([{ sku_id: S1, qty: 6 }]),
     ]);
-    expect(r.variance_units).toBe(1);
-    expect(r.lines).toEqual([{ sku_id: S1, expected: 7, counted: 6 }]);
+    expect(r.variance_units).toBe(0);
+    expect(r.lines).toEqual([]);
+    const stored = await one(MANAGER, "select lines, variance_units from public.stock_count where client_id = $1", [clientId]);
+    expect(stored.variance_units).toBe(1);
+    expect(stored.lines).toEqual([{ sku_id: S1, expected: 7, counted: 6 }]);
     expect(await onHand(BAG_A, S1)).toBe(7);
     const empty = await one(REP_A, "select (app.record_count($1, $2, 'daily_close', '[]')).variance_units v", [id(), BAG_A]);
-    expect(empty.v).toBe(7);
+    expect(empty.v).toBe(0);
   });
 
   it("reps count only their own bag's daily close; the office spot-checks; nobody else closes for the rep", async () => {
@@ -307,12 +311,11 @@ describe("counts (INV-05, CTL-05)", () => {
       JSON.stringify([{ sku_id: S1, qty: 7 }]),
     ]);
     expect(s.v).toBe(0);
-    // Reps do not see spot checks of their bag (office only).
+    // Reps cannot read any count records, including their own daily close.
     const seen = (await run(REP_A, "select kind from public.stock_count where location_id = $1", [BAG_A])).rows.map(
       (x) => x.kind,
     );
-    expect(seen.length).toBeGreaterThan(0);
-    expect(seen.every((k) => k === "daily_close")).toBe(true);
+    expect(seen).toEqual([]);
   });
 });
 
@@ -356,7 +359,7 @@ describe("lost demand (DEM-01, D-18)", () => {
 });
 
 describe("reads and reorder points (INV-04, INV-06)", () => {
-  it("a rep sees its own bag's movements only", async () => {
+  it("reps cannot read stock movement rows, including their own bag history", async () => {
     const b = (
       await run(REP_B, "select count(*) n from public.stock_movement where to_location_id = $1 or from_location_id = $1", [BAG_A])
     ).rows[0];
@@ -364,7 +367,7 @@ describe("reads and reorder points (INV-04, INV-06)", () => {
     const a = (
       await run(REP_A, "select count(*) n from public.stock_movement where to_location_id = $1 or from_location_id = $1", [BAG_A])
     ).rows[0];
-    expect(Number(a.n)).toBe(2);
+    expect(Number(a.n)).toBe(0);
     expect((await run(REP_B, "select * from app.my_bag()")).rows).toEqual([]);
   });
 

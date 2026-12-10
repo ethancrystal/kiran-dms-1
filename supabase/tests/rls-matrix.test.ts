@@ -21,6 +21,7 @@ type Sel = "denied" | string;
 interface Row {
   table: string;
   writeCol: string;
+  selectCols?: string[];
   select: Record<string, Sel>;
 }
 
@@ -167,9 +168,9 @@ const MATRIX: Row[] = [
     writeCol: "reason",
     select: {
       anon: "denied",
-      repA: `from_location_id = ${bag("repA")} or to_location_id = ${bag("repA")}`,
+      repA: "false",
       repAWrongDevice: "false",
-      repB: `from_location_id = ${bag("repB")} or to_location_id = ${bag("repB")}`,
+      repB: "false",
       manager: "true",
       managerAal1: "false",
       owner: "true",
@@ -199,9 +200,9 @@ const MATRIX: Row[] = [
     writeCol: "variance_units",
     select: {
       anon: "denied",
-      repA: `counted_by = ${me("repA")} and kind = 'daily_close'`,
+      repA: "false",
       repAWrongDevice: "false",
-      repB: `counted_by = ${me("repB")} and kind = 'daily_close'`,
+      repB: "false",
       manager: "true",
       managerAal1: "false",
       owner: "true",
@@ -378,6 +379,7 @@ const MATRIX: Row[] = [
   {
     table: "public.rep_day",
     writeCol: "close_reason",
+    selectCols: ["id", "rep_id"],
     select: {
       anon: "denied",
       repA: `rep_id = ${me("repA")}`,
@@ -1398,8 +1400,11 @@ const MATRIX: Row[] = [
 
 // The rows of a table that match a predicate, as a sorted list of whole-row text: row identity,
 // not a count. Run as postgres with the expected predicate, and as the persona with `true`.
-const rowSet = (table: string, where: string) =>
-  `select coalesce(array_agg(t::text order by t::text), '{}') as rows from ${table} t where ${where}`;
+const rowSet = (table: string, where: string, selectCols?: string[]) => {
+  const row = selectCols ? `row(${selectCols.map((column) => `t.${column}`).join(", ")})::text` : "t::text";
+  const order = selectCols ? `t.${selectCols[0]}` : "t::text";
+  return `select coalesce(array_agg(${row} order by ${order}), '{}') as rows from ${table} t where ${where}`;
+};
 
 // Every relation (table, view, materialized view, foreign table) in our five schemas.
 const COVERAGE = `select n.nspname || '.' || c.relname as t from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -1455,8 +1460,8 @@ describe("RLS matrix", () => {
             expect(await sqlstate(who, `select count(*) from ${row.table}`)).toBe("42501");
             return;
           }
-          const want = await run<{ rows: string[] }>("postgres", rowSet(row.table, `(${exp})`));
-          const got = await run<{ rows: string[] }>(who, rowSet(row.table, "true"));
+          const want = await run<{ rows: string[] }>("postgres", rowSet(row.table, `(${exp})`, row.selectCols));
+          const got = await run<{ rows: string[] }>(who, rowSet(row.table, "true", row.selectCols));
           expect(got.rows[0].rows).toEqual(want.rows[0].rows);
         });
 

@@ -45,19 +45,19 @@ beforeAll(async () => {
 
   // Receive stock:
   // SKU_HEALTHY: 100 units in WH1
-  await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4)", [
+  await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
     id(),
     WH1,
     JSON.stringify([{ sku_id: SKU_HEALTHY, qty: 100 }]),
-    "[Test] receipt healthy stock",
+    "Supplier 1",
   ]);
 
   // SKU_LOW: 10 units in WH1, plus record 50 units sold/issued historically
-  await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4)", [
+  await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
     id(),
     WH1,
     JSON.stringify([{ sku_id: SKU_LOW, qty: 60 }]),
-    "[Test] receipt low stock base",
+    "Supplier 1",
   ]);
   // Move 50 units out as issue/sale
   await one(
@@ -174,15 +174,15 @@ describe("P2-05: Safe Stock Visibility & Restock Suggestions (INV-07, INV-12)", 
     expect(Number(hOut?.suggested_restock_qty)).toBeGreaterThan(0);
   });
 
-  it("app.rep_catalogue_availability provides safe aggregate availability without leaking internal bins or costs (INV-12)", async () => {
+  it("app.rep_catalogue_availability exposes only boolean availability and permitted product fields (INV-12)", async () => {
     const repCatalog = await all(REP_A, "select * from app.rep_catalogue_availability()");
     expect(repCatalog.length).toBeGreaterThanOrEqual(3);
 
     const healthyItem = repCatalog.find((r) => r.sku_id === SKU_HEALTHY);
     expect(healthyItem).toBeDefined();
     expect(healthyItem?.in_stock).toBe(true);
-    expect(Number(healthyItem?.available_units)).toBe(100);
-    expect(healthyItem?.is_low_stock).toBe(false);
+    expect(healthyItem?.available_units).toBeUndefined();
+    expect(healthyItem?.is_low_stock).toBeUndefined();
     // Ensure no location_id, supplier, or cost fields exist on the result
     expect((healthyItem as Record<string, unknown> | undefined)?.cost_paisa).toBeUndefined();
     expect((healthyItem as Record<string, unknown> | undefined)?.supplier_id).toBeUndefined();
@@ -191,13 +191,26 @@ describe("P2-05: Safe Stock Visibility & Restock Suggestions (INV-07, INV-12)", 
     const lowItem = repCatalog.find((r) => r.sku_id === SKU_LOW);
     expect(lowItem).toBeDefined();
     expect(lowItem?.in_stock).toBe(true);
-    expect(Number(lowItem?.available_units)).toBe(10);
-    expect(lowItem?.is_low_stock).toBe(true);
+    expect(lowItem?.available_units).toBeUndefined();
+    expect(lowItem?.is_low_stock).toBeUndefined();
 
     const outItem = repCatalog.find((r) => r.sku_id === SKU_OUT);
     expect(outItem).toBeDefined();
     expect(outItem?.in_stock).toBe(false);
-    expect(Number(outItem?.available_units)).toBe(0);
+    expect(outItem?.available_units).toBeUndefined();
+    expect(Object.keys(healthyItem ?? {}).sort()).toEqual([
+      "brand_label",
+      "code",
+      "group_name",
+      "in_stock",
+      "list_price_paisa",
+      "product_name",
+      "size_value",
+      "sku_id",
+      "unit",
+      "variant",
+    ]);
+    expect(outItem?.available_units).toBeUndefined();
 
     // Anon cannot query availability (42501)
     expect(await sqlstate("anon", "select * from app.rep_catalogue_availability()")).toBe("42501");

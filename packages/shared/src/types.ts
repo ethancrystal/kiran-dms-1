@@ -186,7 +186,19 @@ export type SalonCatalogueItem = {
   price_paisa: number;
   own_price: boolean;
   in_stock: boolean;
-  is_low_stock: boolean;
+};
+
+export type RepCatalogueAvailabilityItem = {
+  sku_id: string;
+  code: string;
+  variant: string;
+  unit: string;
+  size_value: number | null;
+  brand_label: string;
+  product_name: string;
+  group_name: string;
+  list_price_paisa: number;
+  in_stock: boolean;
 };
 
 export type RepScorecardData = {

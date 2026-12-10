@@ -24,11 +24,6 @@ const SALON = id(),
   SALON_B = id();
 const PIN = { lat: 24.9, lng: 67.1 };
 
-/** The rep's bag as counted lines, so a check-in or daily close can match the system figure. */
-const bagAsCounted = async (who: Who) =>
-  JSON.stringify(
-    (await run(who, "select sku_id, on_hand from app.my_bag()")).rows.map((r) => ({ sku_id: r.sku_id, qty: Number(r.on_hand) })),
-  );
 const stageOf = async (salon: string) =>
   (await run("postgres", "select stage from public.salon where id = $1", [salon])).rows[0].stage;
 const visit = (who: Who, cid: string, salon: string, outcome: string, lat = PIN.lat, lng = PIN.lng, mock = false) =>
@@ -88,14 +83,20 @@ describe("no field work without an open day (PIP-09)", () => {
     expect(await sqlstate(SUSPENDED, "select app.rep_check_in('[]')")).toBe("42501");
   });
 
-  it("check-in records the bag count against the system figure; a replay returns the same day", async () => {
-    const d = await one(REP_A, "select (app.rep_check_in($1, 24.9, 67.1, now())).*", [await bagAsCounted(REP_A)]);
+  it("check-in does not expose a bag count; a replay returns the same day", async () => {
+    const d = await one(REP_A, "select (app.rep_check_in('[]', 24.9, 67.1, now())).*");
     expect(d.status).toBe("open");
     expect(d.bag_variance_units).toBe(0);
+    expect(d.bag_lines).toEqual([]);
+    expect(await sqlstate(REP_A, "select bag_lines from public.rep_day")).toBe("42501");
+    expect(await sqlstate(REP_A, "select bag_variance_units from public.rep_day")).toBe("42501");
+    expect(await sqlstate(REP_A, "select app.rep_check_in($1)", [JSON.stringify([{ sku_id: id(), qty: 1 }])])).toBe("42501");
     const again = await one(REP_A, "select (app.rep_check_in('[]')).id");
     expect(again.id).toBe(d.id);
     const mine = (await run(REP_A, "select status, visits from app.my_day()")).rows;
     expect(mine).toEqual([{ status: "open", visits: 0 }]);
+    const mineJson = (await run(REP_A, "select to_jsonb(d) as row_value from app.my_day() d")).rows[0].row_value;
+    expect(mineJson).not.toHaveProperty("bag_variance_units");
   });
 
   it("an earlier day still open blocks check-in until the office closes it with a reason", async () => {
@@ -121,7 +122,7 @@ describe("no field work without an open day (PIP-09)", () => {
     ]);
     expect(closed.status).toBe("force_closed");
     expect(closed.closed_by).toBe(fx.manager.id);
-    const d = await one(REP_B, "select (app.rep_check_in($1)).status", [await bagAsCounted(REP_B)]);
+    const d = await one(REP_B, "select (app.rep_check_in('[]')).status");
     expect(d.status).toBe("open");
   });
 });

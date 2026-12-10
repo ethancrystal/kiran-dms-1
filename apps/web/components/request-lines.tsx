@@ -5,32 +5,50 @@
 // else the list price) and refuses any price sent with a line. Used by the rep's order card form, the
 // rep's card edit and the salon's request edit.
 
+import { type RepCatalogueAvailabilityItem, searchCatalogue } from "@kiran/shared";
 import { useState } from "react";
-import { db, rows } from "@/lib/rpc";
+import { rupees } from "@/lib/money";
+import { rpc } from "@/lib/rpc";
 
 const SKU_LIMIT = 1000;
 
 /**
- * The products a rep may put on a card: active, priced SKUs, read under RLS (reps read active product
- * and SKU rows). No price is shown: the salon's price is the office's to quote.
+ * The products a rep may put on a card, using the allow-listed, quantity-blind catalogue RPC.
  */
 export async function repProductOptions(): Promise<PickOption[]> {
-  const list = await rows<{ id: string; code: string; variant: string; product: { name: string } | null }>(
-    db()
-      .from("sku")
-      .select("id, code, variant, product:product_id(name)")
-      .eq("active", true)
-      .not("list_price_paisa", "is", null)
-      .order("code")
-      .limit(SKU_LIMIT),
-  );
-  return list.map((k) => ({ id: k.id, label: `${k.code} · ${k.product?.name ?? "Product"} ${k.variant}` }));
+  const list = await rpc("rep_catalogue_availability");
+  return list.slice(0, SKU_LIMIT).map((item: RepCatalogueAvailabilityItem) => ({
+    id: item.sku_id,
+    label: `${item.code} · ${item.brand_label} ${item.product_name} · ${item.group_name} · ${item.variant} · ${item.size_value ?? ""} ${item.unit} · ${rupees(Number(item.list_price_paisa))} · ${item.in_stock ? "In stock" : "Not available"}`,
+    product_name: item.product_name,
+    brand_label: item.brand_label,
+    group_name: item.group_name,
+    code: item.code,
+    variant: item.variant,
+    size_value: item.size_value,
+    unit: item.unit,
+    in_stock: item.in_stock,
+    list_price_paisa: item.list_price_paisa,
+  }));
 }
 
 /** One line as typed. */
 export type PickLine = { key: string; skuId: string; qty: string };
 /** A product the picker offers. */
-export type PickOption = { id: string; label: string };
+export type PickOption = {
+  id: string;
+  label: string;
+  product_name: string;
+  brand_label: string;
+  group_name: string;
+  code: string;
+  variant: string;
+  size_value: number | null;
+  unit: string;
+  in_stock: boolean;
+  price_paisa?: number;
+  list_price_paisa?: number;
+};
 
 const MAX_LINES = 50; // app.assert_card_lines: a request has 1 to 50 lines.
 const QTY_MAX = 10_000;
@@ -51,10 +69,7 @@ export function picksPayload(lines: PickLine[]): Array<{ sku_id: string; qty: nu
 }
 
 function getFilteredOptions(options: PickOption[], query: string | undefined, selectedId: string): PickOption[] {
-  const q = (query ?? "").trim().toLowerCase();
-  if (!q) return options;
-  const terms = q.split(/\s+/).filter(Boolean);
-  const matched = options.filter((o) => terms.every((t) => o.label.toLowerCase().includes(t)));
+  const matched = searchCatalogue(options, query ?? "");
   if (selectedId && !matched.some((o) => o.id === selectedId)) {
     const sel = options.find((o) => o.id === selectedId);
     if (sel) return [sel, ...matched];

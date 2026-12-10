@@ -84,7 +84,7 @@ export default function StockLevels() {
     try {
       const [s, a, l, r, h, loc, c, p] = await Promise.all([
         rows<Sku>(db().from("sku").select("id, code, variant").eq("active", true).order("code").limit(SKU_LIMIT)),
-        rpc<Available[]>("warehouse_availability"),
+        rpc<Available[]>("office_warehouse_availability"),
         rpc<Low[]>("low_stock"),
         rows<Rule>(db().from("reorder_rule").select("sku_id, reorder_point, safety_stock_units, target_qty, lead_time_days")),
         rpc<StockHealth[]>("office_stock_health", { p_history_days: 28 }),

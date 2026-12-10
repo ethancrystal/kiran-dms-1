@@ -4,7 +4,7 @@ Goal: no salon ever hears "it's finished", no cash sits in slow stock, and no un
 
 ## 1. Product structure
 
-> **PLACEHOLDER DATA.** Every product name, size, weight and shade below is dummy text to show the *shape* of the catalogue. MJ will supply the real product names, sizes, weights and pack details (OQ-16 in doc 12); the structure (group → product → SKU) stays, the values get replaced.
+> **PLACEHOLDER DATA.** The examples below are dummy text to show the *shape* of the catalogue. A separate user-provided 31-row CSV is maintained as a local import preview; it carries no quantities and is not a stock seed or evidence that catalogue rows have been applied to any database.
 
 Hair care catalogues are wide but shallow: a few product groups, many variants (shades, sizes, weights).
 
@@ -20,7 +20,7 @@ Consumables        [Dummy] Foils, caps, gloves      per pack
 
 Each SKU will carry: Kiran label, variant name, **size (ml/L or g/kg)**, **net weight**, pack type, units per carton, barcode if present, and shelf life — fields exist for all of these; the values come from MJ.
 
-Approved, not built (D-37, D-39, D-41): the owner or manager adds products with a picture and a description (INV-13) and sets SKU and per-salon prices with a reason (ORD-07). All salons see the same active catalogue, each with its own price; stock is not shown to salons in the current work (INV-12, Phase 2). Cost is never on these screens. The salon's catalogue is built in slice 6 (`app.salon_catalogue`, migration 20261105150000, not verified): active SKUs of active products with a list price, picture path, description and the salon's own price else list; no stock, location or cost. A salon request reserves no stock: stock moves only when the office's order is delivered.
+Approved, not built (D-37, D-39, D-41): the owner or manager adds products with a picture and a description (INV-13) and sets SKU and per-salon prices with a reason (ORD-07). All salons see the same active catalogue, each with its own price. Rep and Salon catalogue surfaces may show boolean availability only; exact quantities, receipt/source metadata, locations, movements, reservations and count records are office-only. Cost is never on these screens. The salon's catalogue is built in slice 6 (`app.salon_catalogue`, migration 20261105150000, not verified): active SKUs of active products with a list price, picture path, description and the salon's own price else list; no quantity, location or cost. A salon request reserves no stock: stock moves only when the office's order is delivered.
 
 - `product_group.default_cycle_days` seeds the repeat-cycle engine (doc 02) — e.g., Color 21, Developer 21, Shampoo 30, Treatment 30, Styling 45.
 - `product.brand_label` is Kiran's public name; the supplier never appears (doc 07).
@@ -30,7 +30,7 @@ Approved, not built (D-37, D-39, D-41): the owner or manager adds products with 
 
 | Location kind | Examples | Notes |
 |---|---|---|
-| `warehouse` | Main store/office | Receives from vault goods receipts; issues to reps |
+| `warehouse` | Main store/office | Receives through an authorized office receipt; supplier procurement records remain separately restricted; issues to reps |
 | `rep_bag` | One per rep | Virtual location; `bag_value_limit` caps what can be issued (probation lower) |
 | `quarantine` | Returns awaiting inspection | Entered by return requests; leaves by acceptance (→ warehouse) or write-off |
 | `damaged` | Damaged/expired | Only via approved write-off movements |
@@ -41,7 +41,7 @@ Stock on hand anywhere = Σ `stock_movement` for that location and SKU. Nothing 
 
 | Movement | From → To | Who initiates | Second party / evidence |
 |---|---|---|---|
-| `receipt` | (vault) → warehouse | Vault grantee posting a goods receipt | Vault record; "labels removed" confirmation |
+| `receipt` | (restricted procurement) → warehouse | Owner/Manager posts actual received units with an anonymous source alias | Alias, date and actor are reportable to office; no public supplier identity or commercial detail |
 | `issue_to_rep` | warehouse → rep_bag | Manager/owner | Rep confirms count in-app |
 | `sale` | rep_bag or warehouse → (salon) | Delivery by the office from a warehouse, or a rep's delivery once the office approves it (D-32, built in slice 4, migration 20261105130100, not verified): the rep's submission moves the goods bag to pending (`submitted_to_salon`), and only the approval writes this movement, out of the rep's pending location | Salon acknowledgment (OTP/signature; Phase 1: the receiver's name with GPS and server time (MJ, ACTIVITY L-0163); the OTP comes with the SMS adapter), invoice |
 | `return_in` | (salon) → quarantine | Rep requests with photo | Manager accepts at warehouse (CTL-12) |

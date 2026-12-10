@@ -1,0 +1,32 @@
+Product,Group,Brand,Variant,Size,Unit,SKU,Rs.
+Step 1 Shampoo,Lunex Keratin System,Lunex,Botox,1000,ml,LNX-SYS-BOTOX-S1,4000
+Step 2 Botox Keratin,Lunex Keratin System,Lunex,Botox,1000,ml,LNX-SYS-BOTOX-S2,14000
+Step 3 Mask,Lunex Keratin System,Lunex,Botox,1000,ml,LNX-SYS-BOTOX-S3,5000
+Step 1 Shampoo,Lunex Keratin System,Lunex,Strong,1000,ml,LNX-SYS-STRONG-S1,4000
+Step 2 Strong Keratin,Lunex Keratin System,Lunex,Strong,1000,ml,LNX-SYS-STRONG-S2,14000
+Step 3 Mask,Lunex Keratin System,Lunex,Strong,1000,ml,LNX-SYS-STRONG-S3,5000
+Step 1 Shampoo,Lunex Keratin System,Lunex,Zero,1000,ml,LNX-SYS-ZERO-S1,4000
+Step 2 Zero,Lunex Keratin System,Lunex,Zero,1000,ml,LNX-SYS-ZERO-S2,16000
+Step 3 Mask,Lunex Keratin System,Lunex,Zero,1000,ml,LNX-SYS-ZERO-S3,5000
+Sulphate Free Shampoo,Lunex Home Care,Lunex,Standard,300,ml,LNX-HC-SHP-300,1400
+Sulphate Free Conditioner,Lunex Home Care,Lunex,Standard,300,ml,LNX-HC-CND-300,1400
+Keratin Refill Serum,Lunex Home Care,Lunex,Standard,100,ml,LNX-HC-REFILL-100,1400
+Lunex Straight Therapy Mask,Lunex Home Care,Lunex,Standard,500,ml,LNX-HC-MASK-500,2250
+Lunex Straight Therapy Anti-Freeze Serum,Lunex Home Care,Lunex,Standard,50,ml,LNX-HC-ANTIFREEZE-50,1400
+Lunex Keratin System (Botox),Kits,Lunex,Standard,1000,ml,LNX-KIT-BOTOX-1000,23000
+Lunex Keratin System (Strong),Kits,Lunex,Standard,1000,ml,LNX-KIT-STRONG-1000,23000
+Lunex Keratin System (Zero),Kits,Lunex,Standard,1000,ml,LNX-KIT-ZERO-1000,26000
+Lunex Coca Nut Keratin,Kits,Lunex,Standard,1000,ml,LNX-KIT-COCANUT-1000,13000
+Lunex Nano Plastia,Kits,Lunex,Standard,1000,ml,LNX-KIT-NANOPLASTIA-1000,11500
+Lunex Straight Smooth Silk Therapy (Kit),Kits,Lunex,Standard,1000,ml,LNX-KIT-STRAIGHT-1000,8000
+Rica Wax (All Flavours),Rica Wax,Rica,Standard,800,ml,RICA-WAX-800,2600
+Rica Face Wax (Double Tray),Rica Wax,Rica,Standard,1000,g,RICA-FACE-1000,3300
+Musk Colour Tube,Mocheqi Musk,Mocheqi,Standard,100,ml,MSK-COLOUR-100,850
+Musk Developer,Mocheqi Musk,Mocheqi,Standard,1000,ml,MSK-DEV-1000,1600
+Musk Blonder,Mocheqi Musk,Mocheqi,Standard,600,g,MSK-BLONDER-600,3500
+Musk Shampoo for Dry Hairs,Mocheqi Musk,Mocheqi,Standard,318,ml,MSK-SHP-DRY-318,2200
+Musk Conditioner,Mocheqi Musk,Mocheqi,Standard,318,ml,MSK-CND-318,2200
+Musk Repair Mask,Mocheqi Musk,Mocheqi,Standard,500,ml,MSK-MASK-500,2400
+Lunex Anti Frizz Serum (Oil Based),Mocheqi Musk,Lunex,Standard,60,ml,LNX-SERUM-OIL-60,1400
+Lunex Anti Frizz Serum (Water Based),Mocheqi Musk,Lunex,Standard,150,ml,LNX-SERUM-WATER-150,1500
+Musk Rebonding Kit,Mocheqi Musk,Mocheqi,Standard,1000,ml,MSK-REBOND-1000,8000

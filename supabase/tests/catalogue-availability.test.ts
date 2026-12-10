@@ -35,8 +35,7 @@ const SIZE_ML = 100;
 const RECEIVED = 9;
 const QUARANTINED = 4;
 
-// The catalogue row as the salon may read it: every column of migration 20261105150000, in order,
-// plus in_stock and is_low_stock. No quantity, location or movement key exists.
+// The salon catalogue exposes product fields and boolean live availability only.
 const ROW_KEYS = [
   "product_id",
   "brand_label",
@@ -52,7 +51,6 @@ const ROW_KEYS = [
   "price_paisa",
   "own_price",
   "in_stock",
-  "is_low_stock",
 ];
 
 let login: Login;
@@ -131,8 +129,7 @@ describe("salon catalogue availability (INV-12)", () => {
     expect(empty).toBeDefined();
     expect(Object.keys(empty as object)).toEqual(ROW_KEYS);
     expect(empty?.in_stock).toBe(false);
-    expect(empty?.is_low_stock).toBe(false);
-    // The declared OUT parameters: in_stock and is_low_stock are the stock-shaped columns, and both are booleans.
+    // The declared OUT parameters expose one stock-shaped boolean and no quantity or threshold.
     const { rows: params } = await run(
       "postgres",
       `select parameter_name, data_type from information_schema.parameters
@@ -141,7 +138,7 @@ describe("salon catalogue availability (INV-12)", () => {
     );
     expect(params.map((p) => String(p.parameter_name))).toEqual(ROW_KEYS);
     expect(params.find((p) => p.parameter_name === "in_stock")?.data_type).toBe("boolean");
-    expect(params.find((p) => p.parameter_name === "is_low_stock")?.data_type).toBe("boolean");
+    expect(params.find((p) => p.parameter_name === "in_stock")?.data_type).toBe("boolean");
     expect(params.filter((p) => /qty|quantity|on_hand|units|available/i.test(String(p.parameter_name)))).toEqual([]);
     // H-10: no table stores a stock figure for the salon to read.
     const { rows: stored } = await run(
@@ -159,8 +156,8 @@ describe("salon catalogue availability (INV-12)", () => {
     const receipt = (
       await run(
         MANAGER,
-        "select app.office_receive_stock($1, $2, $3, $4) r",
-        [id(), WAREHOUSE, JSON.stringify([{ sku_id: SKU_STOCKED, qty: RECEIVED }]), "[Test] availability goods received"],
+        "select app.office_receive_stock($1, $2, $3, $4, current_date, null) r",
+        [id(), WAREHOUSE, JSON.stringify([{ sku_id: SKU_STOCKED, qty: RECEIVED }]), "Supplier 1"],
         C,
       )
     ).rows[0].r;
@@ -171,8 +168,9 @@ describe("salon catalogue availability (INV-12)", () => {
     expect(rowFor(rows, SKU_STOCKED)?.in_stock).toBe(true);
     expect(rowFor(rows, SKU_EMPTY)?.in_stock).toBe(false);
     // The same stock reads as a real count to the office (and only to the office).
-    const office = (await run(MANAGER, "select available from app.warehouse_availability() where sku_id = $1", [SKU_STOCKED]))
-      .rows[0];
+    const office = (
+      await run(MANAGER, "select available from app.office_warehouse_availability() where sku_id = $1", [SKU_STOCKED])
+    ).rows[0];
     expect(Number(office.available)).toBe(RECEIVED);
   });
 

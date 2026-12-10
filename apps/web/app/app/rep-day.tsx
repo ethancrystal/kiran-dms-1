@@ -13,10 +13,8 @@ type Day = {
   day: string;
   status: "open" | "closed" | "force_closed";
   check_in_at: string;
-  bag_variance_units: number;
   visits: number;
 };
-type BagLine = { sku_id: string; code: string; variant: string | null; on_hand: number };
 type Stop = {
   stop_id: string;
   sequence: number;
@@ -59,7 +57,6 @@ function position(): Promise<{ lat: number; lng: number } | null> {
 // page shows what it says.
 export function RepDay() {
   const [day, setDay] = useState<Day | null>(null);
-  const [_bag, setBag] = useState<BagLine[]>([]);
   const [route, setRoute] = useState<Stop[]>([]);
   const [due, setDue] = useState<Due[]>([]);
   const [areas, setAreas] = useState<AreaRow[]>([]);
@@ -73,9 +70,8 @@ export function RepDay() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [d, b, a, old] = await Promise.all([
+      const [d, a, old] = await Promise.all([
         rpc<Day[]>("my_day"),
-        rpc<BagLine[]>("my_bag"),
         rpc<AreaRow[]>("my_areas"),
         rows<{ day: string }>(
           db().from("rep_day").select("day").eq("status", "open").lt("day", karachiToday()).order("day").limit(1),
@@ -84,7 +80,6 @@ export function RepDay() {
       const today = (d ?? [])[0] ?? null;
       setDay(today);
       setStuck(old[0]?.day ?? null);
-      setBag(b ?? []);
       setAreas(a ?? []);
       if (today?.status === "open") {
         const [r, u] = await Promise.all([
@@ -207,11 +202,6 @@ export function RepDay() {
             <p>
               Checked in at {clock(day.check_in_at)}. Visits so far: {day.visits}.
             </p>
-            {day.bag_variance_units > 0 && (
-              <p className="error">
-                Your morning count differed from the bag by {day.bag_variance_units} units. The office can see this.
-              </p>
-            )}
           </div>
 
           <section aria-labelledby="route-h">

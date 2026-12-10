@@ -33,7 +33,6 @@ import {
 // only a changed file opens a new batch.
 
 const PRICE_REASON = "sheet upload";
-const RECEIPT_REASON = "sheet upload";
 const MAX_FILE_BYTES = 2 * 1024 * 1024;
 const NO_ERRORS = 0;
 
@@ -48,6 +47,9 @@ export default function UploadSheet() {
   const [groups, setGroups] = useState<CatalogueGroup[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [warehouseId, setWarehouseId] = useState("");
+  const [receiptAlias, setReceiptAlias] = useState("");
+  const [receivedOn, setReceivedOn] = useState("");
+  const [confirmedActualQuantities, setConfirmedActualQuantities] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [fileName, setFileName] = useState("");
@@ -93,6 +95,7 @@ export default function UploadSheet() {
     setNotice(null);
     setOutcomes(new Map());
     setApplied(false);
+    setConfirmedActualQuantities(false);
     setResolved([]);
     setFileName(file?.name ?? "");
     setBatch("");
@@ -129,6 +132,7 @@ export default function UploadSheet() {
     resolved.length > 0 &&
     withErrors === NO_ERRORS &&
     (stockRows === 0 || warehouseId !== "") &&
+    (stockRows === 0 || (receiptAlias !== "" && receivedOn !== "" && confirmedActualQuantities)) &&
     me !== null &&
     !wrongRole;
 
@@ -199,7 +203,9 @@ export default function UploadSheet() {
           p_client_id: batch,
           p_location_id: warehouseId,
           p_lines: received,
-          p_reason: RECEIPT_REASON,
+          p_source_alias: receiptAlias,
+          p_received_on: receivedOn,
+          p_operational_note: null,
         });
         for (const r of resolved) {
           const qty = r.plan?.quantity ?? 0;
@@ -294,6 +300,36 @@ export default function UploadSheet() {
               ))}
             </select>
           </label>
+        )}
+        {stockRows > 0 && (
+          <>
+            <label htmlFor="sheet-receipt-alias">Anonymous source alias for the receipt</label>
+            <select id="sheet-receipt-alias" value={receiptAlias} onChange={(e) => setReceiptAlias(e.target.value)} required>
+              <option value="">Choose an alias</option>
+              {Array.from({ length: 10 }, (_, index) => `Supplier ${index + 1}`).map((alias) => (
+                <option key={alias} value={alias}>
+                  {alias}
+                </option>
+              ))}
+            </select>
+            <label htmlFor="sheet-received-on">Date received</label>
+            <input
+              id="sheet-received-on"
+              type="date"
+              value={receivedOn}
+              onChange={(e) => setReceivedOn(e.target.value)}
+              required
+            />
+            <label htmlFor="sheet-confirm-quantities">
+              <input
+                id="sheet-confirm-quantities"
+                type="checkbox"
+                checked={confirmedActualQuantities}
+                onChange={(e) => setConfirmedActualQuantities(e.target.checked)}
+              />
+              I confirm these are the actual received quantities, not catalogue or package sizes.
+            </label>
+          </>
         )}
       </section>
 

@@ -46,14 +46,15 @@ beforeAll(async () => {
 describe("a receipt batch with several lines (the sheet import's shape)", () => {
   it("lands every line of a two-SKU batch into the warehouse", async () => {
     const r = (
-      await one(MANAGER, "select app.office_receive_stock($1, $2, $3, $4) r", [
+      await one(MANAGER, "select app.office_receive_stock($1, $2, $3, $4, current_date, $5) r", [
         BATCH,
         WH,
         JSON.stringify([
           { sku_id: S1, qty: 12 },
           { sku_id: S2, qty: 6 },
         ]),
-        "[Test] sheet template, two rows",
+        "Supplier 1",
+        null,
       ])
     ).r;
     expect(r.replay).toBe(false);
@@ -65,14 +66,15 @@ describe("a receipt batch with several lines (the sheet import's shape)", () => 
 
   it("a replay of the same batch is reported and changes nothing (H-08)", async () => {
     const r = (
-      await one(MANAGER, "select app.office_receive_stock($1, $2, $3, $4) r", [
+      await one(MANAGER, "select app.office_receive_stock($1, $2, $3, $4, current_date, $5) r", [
         BATCH,
         WH,
         JSON.stringify([
           { sku_id: S1, qty: 12 },
           { sku_id: S2, qty: 6 },
         ]),
-        "[Test] sheet template, two rows",
+        "Supplier 1",
+        null,
       ])
     ).r;
     expect(r.replay).toBe(true);
@@ -82,11 +84,12 @@ describe("a receipt batch with several lines (the sheet import's shape)", () => 
 
   it("a different batch may receive an overlapping SKU again; the first batch is untouched", async () => {
     const r = (
-      await one(MANAGER, "select app.office_receive_stock($1, $2, $3, $4) r", [
+      await one(MANAGER, "select app.office_receive_stock($1, $2, $3, $4, current_date, $5) r", [
         id(),
         WH,
         JSON.stringify([{ sku_id: S1, qty: 3 }]),
-        "[Test] a later goods-in of one SKU",
+        "Supplier 1",
+        null,
       ])
     ).r;
     expect(r.replay).toBe(false);
@@ -97,14 +100,15 @@ describe("a receipt batch with several lines (the sheet import's shape)", () => 
 
   it("a rep is refused for a multi-line batch (42501)", async () => {
     expect(
-      await sqlstate(REP_A, "select app.office_receive_stock($1, $2, $3, $4)", [
+      await sqlstate(REP_A, "select app.office_receive_stock($1, $2, $3, $4, current_date, $5)", [
         id(),
         WH,
         JSON.stringify([
           { sku_id: S1, qty: 1 },
           { sku_id: S2, qty: 1 },
         ]),
-        "[Test] rep tries goods in",
+        "Supplier 1",
+        null,
       ]),
     ).toBe("42501");
   });

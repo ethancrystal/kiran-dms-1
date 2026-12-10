@@ -84,41 +84,51 @@ beforeAll(async () => {
 
 describe("office stock receipt (INV-03)", () => {
   it("the office receives stock into a warehouse and on-hand rises; the audit chain still verifies", async () => {
+    const firstBatch = id();
     const r = (
-      await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4) r", [
-        id(),
+      await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null) r", [
+        firstBatch,
         WH,
         JSON.stringify([{ sku_id: S1, qty: 50 }]),
-        "[Test] goods received from a supplier delivery",
+        "Supplier 1",
       ])
     ).r;
     expect(r).toEqual({ replay: false, lines: 1, units: 50 });
     expect(await onHand(WH, S1)).toBe(50);
     const r2 = (
-      await one(MANAGER, "select app.office_receive_stock($1, $2, $3, $4) r", [
+      await one(MANAGER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null) r", [
         id(),
         WH,
         JSON.stringify([{ sku_id: S1, qty: 10 }]),
-        "[Test] a later carton of the same delivery",
+        "Supplier 1",
       ])
     ).r;
     expect(r2).toEqual({ replay: false, lines: 1, units: 10 });
     expect(await onHand(WH, S1)).toBe(60);
+    const receiptRows = (
+      await run(MANAGER, "select * from app.office_stock_receipt_report('Supplier 1') where receipt_id = $1", [firstBatch], C)
+    ).rows;
+    expect(receiptRows).toHaveLength(1);
+    expect(receiptRows[0]).toMatchObject({
+      receipt_id: firstBatch,
+      source_alias: "Supplier 1",
+      warehouse_id: WH,
+      sku_id: S1,
+      qty: 50,
+      actor_id: fx.owner.id,
+    });
+    expect(await sqlstate(REP_A, "select * from app.office_stock_receipt_report('Supplier 1')")).toBe("42501");
+    expect(await sqlstate(MANAGER_AAL1, "select * from app.office_stock_receipt_report('Supplier 1')")).toBe("42501");
     expect((await run("postgres", "select ok from control.verify_audit_chain()")).rows[0].ok).toBe(true);
   });
 
   it("a replayed batch id changes nothing (H-08)", async () => {
     const batch = id();
     const lines = JSON.stringify([{ sku_id: S2, qty: 25 }]);
-    await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4)", [batch, WH, lines, "[Test] first receipt of the batch"]);
+    await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [batch, WH, lines, "Supplier 1"]);
     expect(await onHand(WH, S2)).toBe(25);
     const replay = (
-      await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4) r", [
-        batch,
-        WH,
-        lines,
-        "[Test] first receipt of the batch",
-      ])
+      await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null) r", [batch, WH, lines, "Supplier 1"])
     ).r;
     expect(replay).toEqual({ replay: true, client_id: batch });
     expect(await onHand(WH, S2)).toBe(25);
@@ -128,66 +138,86 @@ describe("office stock receipt (INV-03)", () => {
   it("reps, anonymous and AAL1 office sessions are refused", async () => {
     const lines = JSON.stringify([{ sku_id: S1, qty: 1 }]);
     expect(
-      await sqlstate(REP_A, "select app.office_receive_stock($1, $2, $3, $4)", [id(), WH, lines, "[Test] rep tries goods-in"]),
+      await sqlstate(REP_A, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
+        id(),
+        WH,
+        lines,
+        "Supplier 1",
+      ]),
     ).toBe("42501");
     expect(
-      await sqlstate("anon", "select app.office_receive_stock($1, $2, $3, $4)", [id(), WH, lines, "[Test] anonymous goods-in"]),
+      await sqlstate("anon", "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
+        id(),
+        WH,
+        lines,
+        "Supplier 1",
+      ]),
     ).toBe("42501");
     expect(
-      await sqlstate(OWNER_AAL1, "select app.office_receive_stock($1, $2, $3, $4)", [id(), WH, lines, "[Test] aal1 goods-in"]),
+      await sqlstate(OWNER_AAL1, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
+        id(),
+        WH,
+        lines,
+        "Supplier 1",
+      ]),
     ).toBe("42501");
     expect(
-      await sqlstate(MANAGER_AAL1, "select app.office_receive_stock($1, $2, $3, $4)", [id(), WH, lines, "[Test] aal1 goods-in"]),
+      await sqlstate(MANAGER_AAL1, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
+        id(),
+        WH,
+        lines,
+        "Supplier 1",
+      ]),
     ).toBe("42501");
   });
 
   it("stock is refused anywhere but an active warehouse, and bad input is refused", async () => {
     expect(
-      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4)", [
+      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
         id(),
         BAG,
         JSON.stringify([{ sku_id: S1, qty: 5 }]),
-        "[Test] straight into a rep bag",
+        "Supplier 1",
       ]),
     ).toBe("42501");
     expect(
-      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4)", [
+      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
         id(),
         WH,
         JSON.stringify([{ sku_id: S1, qty: 0 }]),
-        "[Test] zero qty",
+        "Supplier 1",
       ]),
     ).toBe("22023");
     expect(
-      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4)", [
+      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
         id(),
         WH,
         JSON.stringify([{ sku_id: id(), qty: 5 }]),
-        "[Test] unknown sku",
+        "Supplier 1",
       ]),
     ).toBe("22023");
     expect(
-      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4)", [
+      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
         id(),
         WH,
         JSON.stringify([]),
-        "[Test] empty lines",
+        "Supplier 1",
       ]),
     ).toBe("22023");
     expect(
-      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4)", [
+      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
         id(),
         WH,
         JSON.stringify([{ sku_id: S1, qty: 5 }]),
-        "no",
+        "not-an-alias",
       ]),
     ).toBe("42501");
     expect(
-      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4)", [
+      await sqlstate(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date + 1, null)", [
         id(),
         WH,
         JSON.stringify([{ sku_id: S1, qty: 5 }]),
-        "x".repeat(301),
+        "Supplier 1",
       ]),
     ).toBe("42501");
   });
@@ -197,11 +227,11 @@ describe("restock suggestions (INV-07 estimate)", () => {
   beforeAll(async () => {
     // S3 must hold stock before outward rows can exist: the movement guard refuses
     // anything that would take a location below zero, even backdated history.
-    await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4)", [
+    await one(OWNER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
       id(),
       WH,
       JSON.stringify([{ sku_id: S3, qty: 20 }]),
-      "[Test] opening stock for the suggestion history",
+      "Supplier 1",
     ]);
     // Outward history: 14 units leaving the warehouse per sku over the last 14 of 28
     // days (backdated rows as postgres, the way the database tests seed history).

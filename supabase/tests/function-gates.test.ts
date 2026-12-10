@@ -692,7 +692,7 @@ describe("self_ok alone does not enforce TOTP for the office", () => {
          select app.office_upsert_sku('${sku}', '${product}', '${code}', '[Test] shade', 'ml', 100);
          select app.office_create_location('${store}', 'warehouse', '[Test] gate store');
          select set_config('request.jwt.claims', ${lit(claims(fx.manager.id, aal))}, true);
-         select count(*)::int n from app.warehouse_availability() where sku_id = '${sku}'`,
+         select count(*)::int n from app.office_warehouse_availability() where sku_id = '${sku}'`,
       )) as unknown as Array<{ rows: Array<{ n: number }> }>;
       return res[res.length - 1].rows[0].n;
     } catch (e) {
@@ -701,11 +701,11 @@ describe("self_ok alone does not enforce TOTP for the office", () => {
     }
   };
 
-  it("baseline: with TOTP the office sees the planted SKU in app.warehouse_availability()", async () => {
+  it("with TOTP the office sees the exact count in app.office_warehouse_availability()", async () => {
     expect(await warehouseRowsAt("aal2")).toBe(1);
   });
 
-  it("DEFECT CHECK: an office session without TOTP (AAL1) must not read app.warehouse_availability()", async () => {
+  it("an office session without TOTP (AAL1) cannot read exact availability", async () => {
     expect(await warehouseRowsAt("aal1")).toBe(0);
   });
 

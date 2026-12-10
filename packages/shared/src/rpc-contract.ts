@@ -35,6 +35,7 @@ import type {
   ReadyDispatchOrderRow,
   ReceivableWriteoffRow,
   ReconciliationCandidateResult,
+  RepCatalogueAvailabilityItem,
   RepScorecardData,
   RepVisitFollowupRow,
   RestockSuggestionRow,
@@ -144,7 +145,14 @@ export interface AppRpcMap {
   owner_offboard_readiness: RpcSpec<{ p_user_id: string }, OffboardReadiness>;
   owner_complete_offboard: RpcSpec<{ p_user_id: string; p_reason: string }, unknown>;
   office_receive_stock: RpcSpec<
-    { p_client_id: string; p_location_id: string; p_lines: Array<{ sku_id: string; qty: number }>; p_reason: string },
+    {
+      p_client_id: string;
+      p_location_id: string;
+      p_lines: Array<{ sku_id: string; qty: number }>;
+      p_source_alias: string;
+      p_received_on: string;
+      p_operational_note?: "quantity_verified" | "packaging_checked" | "storage_checked" | null;
+    },
     { replay: boolean; lines?: number; units?: number; client_id?: string }
   >;
   office_restock_suggestions: RpcSpec<{ p_cover_days?: number; p_history_days?: number }, RestockSuggestionRow[]>;
@@ -272,7 +280,7 @@ export interface AppRpcMap {
   >;
   office_compute_safety_stock_and_reorder: RpcSpec<{ p_sku_id?: string | null }, { computed_count: number }>;
   office_stock_health: RpcSpec<{ p_history_days?: number }, SafetyStockHealthRow[]>;
-  rep_catalogue_availability: RpcSpec<Record<string, never>, SalonCatalogueItem[]>;
+  rep_catalogue_availability: RpcSpec<Record<string, never>, RepCatalogueAvailabilityItem[]>;
 
   // Salon Order Review & Tokenized Approval Flow (Stage 1 to 4)
   salon_submit_order_request: RpcSpec<

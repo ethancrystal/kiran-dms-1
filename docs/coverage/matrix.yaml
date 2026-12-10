@@ -397,26 +397,26 @@ rows:
     domain: Inventory and stock
     requirement: Append-only stock movements: receipt, issue, sale, return, return-to-warehouse, write-off, adjustment (reason)
     refs: 03; 10; H-06; audit:soa
-    backend: office_post_adjustment, owner_adjust_stock (D-45, 20261105230000), office_receive_stock (20261121010000), rep_confirm_stock_issue; sale via finalise_delivery
+    backend: office_post_adjustment, owner_adjust_stock (D-45, 20261105230000), office_receive_stock (20261211010000; anonymous alias/date), office_stock_receipt_report; rep_confirm_stock_issue; sale via finalise_delivery
     database: stock_movement (append-only), stock_location, stock_issue, pending_stock_resolution
     frontend: apps/web/app/office/(shell)/stock/page.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx; apps/web/app/office/(shell)/deliveries/page.tsx; apps/web/app/app/stock/page.tsx; apps/web/app/office/(shell)/returns/page.tsx
     roles: O/Mg post; R confirm issue
     calculations: app.on_hand sums movements (no running balance)
-    evidence: supabase/tests/inventory.test.ts | no movement may leave a location below zero — movements, counts and demand append-only; supabase/tests/stock-receipt-restock.test.ts | receipt single-use and audit chain; supabase/tests/returns-quarantine-credit-notes.test.ts | returns and quarantine stock
+    evidence: supabase/tests/inventory.test.ts | no movement may leave a location below zero — movements, counts and demand append-only; supabase/tests/stock-receipt-multiline.test.ts | anonymous multiline receipt and replay; supabase/tests/stock-receipt-restock.test.ts | receipt single-use and audit chain; supabase/tests/returns-quarantine-credit-notes.test.ts | returns and quarantine stock
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-04 DONE self-reported; P1-25/P1-29/P1-30). Write-off movement path missing (B-39 roles decided; consumer open); office_receive_stock has no UI (C1); return_in is Phase 2. Matrix attribution: apps/web/app/office/(shell)/returns/page.tsx is an on-disk page attributed to stock returns and quarantine
+    notes: Status cell: IN PROGRESS (P1-04 DONE self-reported; P1-25/P1-29/P1-30). Anonymous receipt UI and alias/date report added in 20261211010000; limited to warehouse whole-unit receipts and not the P1-05 vault procurement workflow. End-to-end workflow remains incomplete. Write-off movement path missing (B-39 roles decided; consumer open); return_in is Phase 2. Matrix attribution: apps/web/app/office/(shell)/returns/page.tsx is an on-disk page attributed to stock returns and quarantine
   - id: INV-04
     domain: Inventory and stock
-    requirement: Live stock by location and SKU; rep sees own bag and warehouse availability (quantities only)
+    requirement: Live SKU availability; Rep and Salon see boolean only; exact quantities are Owner/Manager AAL2 only
     refs: 03; 10; audit:soa
-    backend: my_bag, warehouse_availability (AAL2 gate 20261117120000), stock_on_hand, on_hand
+    backend: my_bag (boolean), warehouse_availability (boolean), office_warehouse_availability (AAL2 exact), stock_on_hand, on_hand
     database: stock_movement, stock_location
-    frontend: apps/web/app/app/stock/page.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx; apps/web/app/office/(shell)/stock/page.tsx
-    roles: R own bag; O/Mg office
+    frontend: apps/web/app/app/stock/page.tsx; apps/web/app/app/salons/[id]/page.tsx; apps/web/components/request-lines.tsx; apps/web/app/office/(shell)/stock/levels/page.tsx; apps/web/app/office/(shell)/stock/page.tsx
+    roles: R/S boolean availability only; O/Mg exact counts through AAL2 functions
     calculations: app.on_hand derived by summing movements
-    evidence: supabase/tests/inventory.test.ts | a rep sees its own bag's movements only — office stock views exist and reps cannot call them
+    evidence: supabase/tests/catalogue-availability.test.ts | Rep/Salon availability is boolean-only; supabase/tests/inventory.test.ts | office exact counts and Rep/Salon quantity privacy
     status: IN PROGRESS
-    notes: Status cell: IN PROGRESS (P1-04; P1-29 screens). B-31(f) low-stock basis open
+    notes: Status cell: IN PROGRESS (P1-04; P1-29 screens). 20261211010000 also denies Rep direct movement/count access and keeps exact warehouse availability AAL2-gated. Shared request search is partial; unavailable-demand capture and end-to-end ordering are not implemented. B-31(f) low-stock basis open
   - id: INV-05
     domain: Inventory and stock
     requirement: Daily stock close per rep (expected vs counted) with variance logged
@@ -455,16 +455,16 @@ rows:
     notes: Status cell: NOT STARTED (P1-17). Depends on DEM-02 capture; P1-17 refs INV-11, DEM-02, DEM-03. Evidence cell: none found
   - id: INV-12
     domain: Inventory and stock
-    requirement: Authorized business users see safe aggregate availability per sellable SKU; never locations, custody, cost or margin
+    requirement: Salon catalogue exposes boolean live availability only; never quantity, low-stock threshold, location, custody, cost or margin
     refs: 03; D-41; P1-39; audit:soa
-    backend: salon_catalogue (availability flag, 20261121130000)
+    backend: salon_catalogue (boolean availability, 20261211010000)
     database: sku, product, stock_movement (availability derivation)
     frontend: apps/web/app/salon/page.tsx
-    roles: Salon members; reps see quantities via warehouse_availability
-    calculations: availability from active warehouses (20261121130000)
+    roles: Salon members and Reps; boolean only, no quantitative inventory response
+    calculations: availability from active warehouses, derived from canonical movements
     evidence: supabase/tests/catalogue-availability.test.ts | availability flag from active warehouses
     status: DONE (self-reported)
-    notes: Status cell: DONE (self-reported) — P1-39 (2026-11-21-inv12-catalogue-availability). Phase unsure (§C3): doc 03 says Phase 2 (stock not shown to salons); board P1-39 (Phase 1) built availability-only per MJ ruling 2026-11-20; unit counts never shown
+    notes: Status cell: DONE (self-reported) — P1-39 (2026-11-21-inv12-catalogue-availability). This extension removes low-stock disclosure and keeps the response boolean-only. Receipt/source alias, quantities and internal inventory records remain office-only; search remains partial and unavailable-demand capture is not built.
   - id: INV-13
     domain: Inventory and stock
     requirement: Product pictures and descriptions; product-images bucket; office writes; signed-in staff and salon members read

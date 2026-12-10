@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dry-run": "node src/cli.ts",
+    "catalogue:preview": "node src/catalogue-preview-cli.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit"
   },

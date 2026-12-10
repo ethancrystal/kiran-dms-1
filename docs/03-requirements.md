@@ -119,8 +119,8 @@ Invoice composer and customer acknowledgement (P1-31, D-49; MJ, 2026-11-05). ORD
 |---|---|---|---|
 | INV-01 | SKU master: product line, product, variant (size, shade), unit, barcode (optional), selling price, active flag. Cost price lives in the vault (VLT), not here | M | 1 |
 | INV-02 | Stock locations: warehouse(s) and one virtual location per rep ("bag/van stock") | M | 1 |
-| INV-03 | Stock movements: receipt (from vault purchase), issue to rep, sale/delivery, return from salon, return to warehouse, damage/expiry write-off, adjustment (Mg/O, reason required). Movements are append-only | M | 1 |
-| INV-04 | Live stock by location and SKU; rep sees own bag stock and warehouse availability (quantities only) | M | 1 |
+| INV-03 | Stock movements: authorized warehouse receipt with anonymous source alias, issue to rep, sale/delivery, return from salon, return to warehouse, damage/expiry write-off, adjustment (Mg/O, reason required). Movements are append-only; supplier identity and commercial records remain in the separate vault scope | M | 1 |
+| INV-04 | Live availability by SKU; Rep and Salon surfaces expose a boolean only, never exact quantities, locations, receipts, movements, reservations or count records. Owner/Manager exact counts require AAL2 office functions | M | 1 |
 | INV-05 | Daily stock close per rep (expected vs counted) with variance logging | M | 1 |
 | INV-06 | Reorder point per SKU (manual in Phase 1; computed from demand × lead time + safety in Phase 2); low-stock alerts | M | 1 / S | 2 |
 | INV-07 | Weekly restock suggestion: per SKU, suggested purchase qty with reasoning (sell-through, cover days, open orders) | S | 2 |
@@ -129,7 +129,7 @@ Invoice composer and customer acknowledgement (P1-31, D-49; MJ, 2026-11-05). ORD
 | INV-10 | Stock valuation report at cost (O/Mg only; cost from vault) | S | 2 |
 | INV-11 | **Route-linked bag load** (D-19): for a rep's next route day, suggest the bag issue per SKU = expected demand of that day's stops (open orders to deliver from the bag, due reorders × last quantity, a small prospect allowance) − current bag stock, capped by warehouse availability and the bag value limit. Shortages are shown and recorded as demand (DEM-02). The manager issues the suggestion in one step through the two-party issue (CTL-05) | M | 1 |
 
-| INV-12 | Authorized authenticated business users see safe aggregate on-hand and available-to-order quantities per active sellable SKU; salon/rep views never reveal internal locations, rep bag custody, supplier, cost, margin or restricted batch detail. Balances remain derived from append-only movements/reservations. Stays Phase 2: stock is not shown to salons in the current work (D-41) | M | 2 |
+| INV-12 | Authorized users see safe availability per active sellable SKU; Rep/Salon views expose a boolean only and never internal locations, rep bag custody, supplier, cost, margin, exact stock counts or restricted batch detail. Balances remain derived from append-only movements/reservations. Salon availability is boolean-only; quantitative customer stock remains deferred | M | 1 / 2 |
 | INV-13 | Product pictures and descriptions on the catalogue: `product.image_path`, `product.description`; bucket `product-images`, office writes, read by signed-in staff and salon members (an unredeemed login reads nothing), image types only, 5 MB. Owner or manager adds and edits products (D-39, D-41) | M | 1 |
 
 ### VLT — Supplier vault (classified supplier)

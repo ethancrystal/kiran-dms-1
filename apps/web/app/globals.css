@@ -342,21 +342,6 @@ td.actions { white-space: normal; }
 .badge.suspended, .badge.offboarded { color: var(--danger); }
 .badge.warning { color: var(--warning); background: var(--warning-bg); border-color: var(--warning-border); }
 .badge.muted { color: var(--muted); }
-/* Salon catalogue low-stock items (INV-12: qualitative status only, never unit counts). */
-.catalogue-item-low-stock {
-  background: var(--warning-bg);
-  border: 1px solid var(--warning-border) !important;
-  border-radius: 8px;
-  padding: 0.65rem 0.75rem !important;
-  margin: 0.4rem 0;
-}
-.low-stock-callout {
-  display: inline-block;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--warning);
-  margin-top: 0.25rem;
-}
 ul.plain { list-style: none; padding: 0; margin: 0.25rem 0; }
 ul.plain li { padding: 0.3rem 0; border-bottom: 1px solid var(--border); }
 code { overflow-wrap: anywhere; }

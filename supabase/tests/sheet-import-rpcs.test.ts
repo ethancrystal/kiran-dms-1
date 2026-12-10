@@ -52,11 +52,11 @@ async function applyRow(who: Who) {
   ]);
   await one(who, "select app.office_set_sku_price($1, $2, $3, $4)", [PRICE_KEY, SKU, PRICE_PAISA, PRICE_REASON]);
   return (
-    await one(who, "select app.office_receive_stock($1, $2, $3, $4) r", [
+    await one(who, "select app.office_receive_stock($1, $2, $3, $4, current_date, null) r", [
       batch,
       WH,
       JSON.stringify([{ sku_id: SKU, qty: QTY }]),
-      "sheet upload",
+      "Supplier 1",
     ])
   ).r;
 }
@@ -99,14 +99,24 @@ describe("a sheet row through the office functions", () => {
 
   it("refuses a rep, an anonymous session and an AAL1 office session", async () => {
     const lines = JSON.stringify([{ sku_id: SKU, qty: 1 }]);
-    expect(await sqlstate(REP_A, "select app.office_receive_stock($1, $2, $3, $4)", [id(), WH, lines, "sheet upload"])).toBe(
-      "42501",
-    );
+    expect(
+      await sqlstate(REP_A, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
+        id(),
+        WH,
+        lines,
+        "Supplier 1",
+      ]),
+    ).toBe("42501");
     expect(await sqlstate(REP_A, "select app.office_set_sku_price($1, $2, $3, $4)", [id(), SKU, PRICE_PAISA, PRICE_REASON])).toBe(
       "42501",
     );
     expect(
-      await sqlstate(MANAGER_AAL1, "select app.office_receive_stock($1, $2, $3, $4)", [id(), WH, lines, "sheet upload"]),
+      await sqlstate(MANAGER_AAL1, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
+        id(),
+        WH,
+        lines,
+        "Supplier 1",
+      ]),
     ).toBe("42501");
     expect(
       await sqlstate("anon", "select app.office_set_sku_price($1, $2, $3, $4)", [id(), SKU, PRICE_PAISA, PRICE_REASON]),
@@ -116,11 +126,11 @@ describe("a sheet row through the office functions", () => {
   it("refuses a quantity the sheet parser would have caught, at the database too", async () => {
     for (const qty of [0, -3, 100_001]) {
       expect(
-        await sqlstate(MANAGER, "select app.office_receive_stock($1, $2, $3, $4)", [
+        await sqlstate(MANAGER, "select app.office_receive_stock($1, $2, $3, $4, current_date, null)", [
           id(),
           WH,
           JSON.stringify([{ sku_id: SKU, qty }]),
-          "sheet upload",
+          "Supplier 1",
         ]),
       ).toBe("22023");
     }

@@ -221,7 +221,6 @@ function routeMock(
           price_paisa: 120_000, // Rs 1,200
           own_price: true,
           in_stock: true,
-          is_low_stock: false,
         },
         {
           product_id: "00000000-0000-0000-0000-000000000002",
@@ -238,7 +237,6 @@ function routeMock(
           price_paisa: 240_000, // Rs 2,400
           own_price: false,
           in_stock: true,
-          is_low_stock: true,
         },
         {
           product_id: "00000000-0000-0000-0000-000000000003",
@@ -255,7 +253,6 @@ function routeMock(
           price_paisa: 180_000,
           own_price: false,
           in_stock: false,
-          is_low_stock: false,
         },
       ]),
       headers: { "Content-Type": "application/json" },
@@ -832,13 +829,7 @@ test.describe
           expect(text).not.toMatch(/\b\d+\s*(units?|in stock|on hand|left)\b/i);
         }
 
-        // Check Low Stock filter
-        const filterLowStockBtn = page.locator('[data-testid="filter-low-stock"]');
-        if (await filterLowStockBtn.isVisible()) {
-          await filterLowStockBtn.click();
-          await expect(page.locator('[data-testid="low-stock-KHC-KM-250"]')).toBeVisible();
-          await page.locator('button:has-text("All products")').click();
-        }
+        await expect(page.locator('[data-testid="low-stock-KHC-KM-250"]')).toHaveCount(0);
 
         await page.screenshot({ path: path.join(ARTIFACT_DIR, "stage4-catalogue-inv12.png") });
       });

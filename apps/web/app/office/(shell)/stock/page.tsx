@@ -34,9 +34,23 @@ type Issue = {
 };
 type IssueLine = { sku: string; qty: string };
 type ReceiptLine = { sku: string; qty: string };
-// app.office_receive_stock returns this: a newly received batch (replay false, with lines and units) or
-// the replay report for a batch id it has already received (replay true, with the batch's client_id).
-type ReceiptResult = { replay: boolean; lines?: number; units?: number; client_id?: string };
+type ReceiptResult = {
+  replay: boolean;
+  lines?: number;
+  units?: number;
+  client_id?: string;
+};
+type ReceiptRecord = {
+  receipt_id: string;
+  source_alias: string;
+  received_on: string;
+  warehouse_id: string;
+  sku_id: string;
+  qty: number;
+  actor_id: string;
+  operational_note: string | null;
+  recorded_at: string;
+};
 // One app.office_restock_suggestions row per candidate SKU; every column is the database's.
 type RestockRow = {
   sku_id: string;
@@ -56,11 +70,8 @@ const ISSUE_LIST = 50;
 const MAX_ISSUE_LINES = 10;
 // UI entry cap for receipt lines, as on the issue form; the database sets no line-count limit.
 const MAX_RECEIPT_LINES = MAX_ISSUE_LINES;
-// app.office_receive_stock asks for a receipt reason of 4 to 300 characters.
-const RECEIPT_REASON_MIN = 4;
 // app.parse_lines refuses a receipt quantity above 100000 units.
 const MAX_RECEIPT_UNITS = 100_000;
-const DEFAULT_RECEIPT_QTY = "10";
 // app.office_post_adjustment refuses an adjustment above 100000 units.
 const MAX_ADJUSTMENT_UNITS = 100_000;
 // app.owner_adjust_stock asks for a reason of 5 to 300 characters (D-45).
@@ -87,6 +98,7 @@ export default function Stock() {
   const [skus, setSkus] = useState<Sku[]>([]);
   const [onHand, setOnHand] = useState<OnHand[]>([]);
   const [issues, setIssues] = useState<Issue[]>([]);
+  const [receipts, setReceipts] = useState<ReceiptRecord[]>([]);
   const [adjustments, setAdjustments] = useState<Approval[]>([]);
   const [myRole, setMyRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -96,7 +108,7 @@ export default function Stock() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [l, p, s, h, i, a, user] = await Promise.all([
+      const [l, p, s, h, i, a, receiptRows, user] = await Promise.all([
         rows<Location>(
           db()
             .from("stock_location")
@@ -115,6 +127,7 @@ export default function Stock() {
             .limit(ISSUE_LIST),
         ),
         rpc<Approval[]>("office_pending_approvals"),
+        rpc<ReceiptRecord[]>("office_stock_receipt_report", { p_source_alias: null }),
         supabaseBrowser().auth.getUser(),
       ]);
       setLocations(l);
@@ -122,6 +135,7 @@ export default function Stock() {
       setSkus(s);
       setOnHand(h ?? []);
       setIssues(i);
+      setReceipts(receiptRows ?? []);
       setAdjustments((a ?? []).filter((x) => x.kind === "adjustment" && x.location_kind !== "pending_delivery"));
       const me = user.data.user?.id;
       setMyRole(p.find((x) => x.id === me)?.role ?? null);
@@ -272,13 +286,45 @@ export default function Stock() {
           <section aria-labelledby="goodsin-h">
             <h2 id="goodsin-h">Goods in - warehouse receipt</h2>
             <p className="muted">
-              Submitting records a receipt batch in the database at once: every line becomes a stock movement into the chosen
-              warehouse, on the record with your reason. The office (owner or manager) records it directly; there is no approval
-              step. The batch id is single-use: submitting the same batch id again is reported back by the database and nothing is
-              received twice.
+              Record actual whole units received into a warehouse. Use an anonymous source alias only; do not enter supplier
+              identities, contact details, costs, invoices or terms. The batch ID is single-use and receipt history is limited to
+              the Owner and Manager.
             </p>
             {/* Receiving needs no price, so every active SKU is offered; the database refuses an unknown one. */}
             <GoodsInForm warehouses={warehouses} skus={skus.filter((s) => s.active)} onDone={done} />
+            <h3>Recent anonymous receipts</h3>
+            {receipts.length === 0 ? (
+              <p className="muted">No anonymous receipt records yet.</p>
+            ) : (
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>Receipt / batch ID</th>
+                    <th>Source alias</th>
+                    <th>Received</th>
+                    <th>Warehouse</th>
+                    <th>SKU</th>
+                    <th>Units</th>
+                    <th>Recorded by</th>
+                    <th>Operational note</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {receipts.map((r) => (
+                    <tr key={`${r.receipt_id}:${r.sku_id}`}>
+                      <td data-label="Receipt / batch ID">{r.receipt_id}</td>
+                      <td data-label="Source alias">{r.source_alias}</td>
+                      <td data-label="Received">{r.received_on}</td>
+                      <td data-label="Warehouse">{locName(r.warehouse_id)}</td>
+                      <td data-label="SKU">{skuName(r.sku_id)}</td>
+                      <td data-label="Units">{r.qty}</td>
+                      <td data-label="Recorded by">{personName(r.actor_id)}</td>
+                      <td data-label="Operational note">{r.operational_note?.replaceAll("_", " ") ?? ""}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </section>
 
           <section aria-labelledby="issue-h">
@@ -862,11 +908,7 @@ function ReturnForm({
   );
 }
 
-// INV-03 goods in: app.office_receive_stock(p_client_id uuid, p_location_id uuid, p_lines jsonb, p_reason text)
-// records a receipt batch into an active warehouse (owner or manager at AAL2; the database refuses anyone
-// else). One client id for the whole batch, kept until the database settles the call, so a refused attempt
-// can be retried as the same batch (H-08); a batch id the database has already received comes back as the
-// database's own replay report and changes nothing. The reason length is the function's own rule: 4 to 300.
+// The receipt UUID is both the client idempotency key and the canonical stock_movement batch id.
 function GoodsInForm({
   warehouses,
   skus,
@@ -877,9 +919,11 @@ function GoodsInForm({
   onDone: Done;
 }) {
   const [warehouse, setWarehouse] = useState("");
-  const [lines, setLines] = useState<ReceiptLine[]>([{ sku: "", qty: DEFAULT_RECEIPT_QTY }]);
+  const [lines, setLines] = useState<ReceiptLine[]>([{ sku: "", qty: "" }]);
+  const [sourceAlias, setSourceAlias] = useState("");
+  const [receivedOn, setReceivedOn] = useState("");
   const [confirmedActualQuantities, setConfirmedActualQuantities] = useState(false);
-  const [reason, setReason] = useState("");
+  const [operationalNote, setOperationalNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<string | null>(null);
@@ -910,22 +954,26 @@ function GoodsInForm({
             p_client_id: key,
             p_location_id: warehouse || null,
             p_lines: parsed,
-            p_reason: reason,
+            p_source_alias: sourceAlias,
+            p_received_on: receivedOn,
+            p_operational_note: operationalNote || null,
           });
           // The batch id is spent either way (received, or reported as already received): a fresh one for the next receipt.
           renew();
           if (r.replay) {
             // The database's own replay report (H-08), shown with the fields it returned: this batch was
             // already received, nothing was applied again.
-            setReport(
-              `The database reports a replay (replay: true, client_id: ${r.client_id}): batch ${r.client_id} was already received. Nothing was received again and no stock changed.`,
-            );
+            setReport(`Batch ${key} was already received. Nothing was received again and no stock changed.`);
             return;
           }
-          setLines([{ sku: "", qty: DEFAULT_RECEIPT_QTY }]);
+          setLines([{ sku: "", qty: "" }]);
+          setSourceAlias("");
+          setReceivedOn("");
+          setOperationalNote("");
           setConfirmedActualQuantities(false);
-          setReason("");
-          await onDone(`Goods in recorded: the database returned ${r.lines} line(s) and ${r.units} units received.`);
+          await onDone(
+            `Goods in recorded: batch ${key} · ${sourceAlias} · ${receivedOn} · ${r.lines} line(s), ${r.units} units.`,
+          );
         } catch (err) {
           setError((err as Error).message);
         } finally {
@@ -942,6 +990,17 @@ function GoodsInForm({
           </option>
         ))}
       </select>
+      <label htmlFor="goodsin-source-alias">Anonymous source alias</label>
+      <select id="goodsin-source-alias" value={sourceAlias} onChange={(e) => setSourceAlias(e.target.value)} required>
+        <option value="">Choose an alias</option>
+        {Array.from({ length: 10 }, (_, index) => `Supplier ${index + 1}`).map((alias) => (
+          <option key={alias} value={alias}>
+            {alias}
+          </option>
+        ))}
+      </select>
+      <label htmlFor="goodsin-date">Date received</label>
+      <input id="goodsin-date" type="date" value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} required />
       {lines.map((l, n) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: lines are positional and have no id of their own
         <div key={n} className="inline-form">
@@ -983,21 +1042,19 @@ function GoodsInForm({
           className="inline link"
           onClick={() => {
             setConfirmedActualQuantities(false);
-            setLines((all) => [...all, { sku: "", qty: DEFAULT_RECEIPT_QTY }]);
+            setLines((all) => [...all, { sku: "", qty: "" }]);
           }}
         >
           Add a line
         </button>
       )}
-      <label htmlFor="goodsin-reason">Why (kept on the record)</label>
-      <input
-        id="goodsin-reason"
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-        required
-        minLength={RECEIPT_REASON_MIN}
-        maxLength={300}
-      />
+      <label htmlFor="goodsin-note">Operational note (optional)</label>
+      <select id="goodsin-note" value={operationalNote} onChange={(e) => setOperationalNote(e.target.value)}>
+        <option value="">No note</option>
+        <option value="quantity_verified">Quantity verified</option>
+        <option value="packaging_checked">Packaging checked</option>
+        <option value="storage_checked">Storage checked</option>
+      </select>
       {report && <output className="muted">{report}</output>}
       <FormError error={error} />
       <button type="submit" className="inline" disabled={busy}>

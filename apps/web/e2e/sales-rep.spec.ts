@@ -222,7 +222,6 @@ function routeMock(
           day: "2026-11-30",
           status: "open",
           check_in_at: "2026-11-30T09:00:00Z",
-          bag_variance_units: 0,
           visits: state.mockVisits.length,
         },
       ]),
