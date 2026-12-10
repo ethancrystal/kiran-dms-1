@@ -1207,7 +1207,7 @@ test("a salon sends a request, the manager converts it in one click, and the sal
     "approved & listed under My orders",
   );
   const order = salon.getByTestId("salon-order").filter({ hasText: `${PORTAL_QTY} × ${seed.sku.code}` });
-  await expect(order).toContainText("confirmed");
+  await expect(order).toContainText("In Progress");
   await expect(order).toContainText(total);
   await expect(order).toContainText("from your request");
   // A reviewed request can no longer be edited or cancelled: the page offers neither.
