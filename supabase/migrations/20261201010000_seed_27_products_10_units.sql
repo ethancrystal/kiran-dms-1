@@ -272,7 +272,11 @@ begin
     if exists (select 1 from information_schema.tables where table_schema = 'storage' and table_name = 'objects') then
       insert into storage.objects (bucket_id, name, owner, metadata)
       values ('product-images', v_image_path, v_actor_id, jsonb_build_object('mimetype', 'image/png', 'size', 2048))
-      on conflict (bucket_id, name) do nothing;
+      -- The storage schema on the production project uses partial unique indexes
+      -- (archived_at IS NULL, NOT is_versioned) plus a (bucket_id, name, version)
+      -- key, so ON CONFLICT (bucket_id, name) cannot infer an arbiter. Target-less
+      -- DO NOTHING is equivalent for this seed and works on both storage schemas.
+      on conflict do nothing;
     end if;
   end loop;
 
