@@ -13,7 +13,7 @@
 - `pnpm lint`: passed, 432 files checked, 106 warnings and 6 infos, no errors.
 - `pnpm -C apps/web build`: passed; production Next.js build completed and generated routes.
 - Rep product requests now read from the quantity-blind `app.rep_catalogue_availability` RPC; the shared picker searches product, brand, group, SKU, variant, size and unit and shows permitted price plus boolean availability. Salon and Rep submission availability validation and stockout demand capture remain incomplete.
-- `pnpm activity:check`: failed closed because its default `origin/main` base does not contain `docs/log/archive.md`. The explicit known branch-base check will be recorded after commit; the archive was not changed.
+- `pnpm activity:check`: failed closed because its default `origin/main` base does not contain `docs/log/archive.md`; the archive was not changed.
 - `pnpm activity:check -- origin/feat/pr-consolidation HEAD`: passed, 2 new log entries and 36 changed files.
 - The full `pnpm db:test` suite was not rerun. Its baseline previously stalled for more than 23 minutes in `foundation.test.ts`, test `upgrade path: device ids leaked into audit history before 0004 (0005, L-0030 defect 1) / after all migrations, a raw id from pre-0004 history is revoked and cannot pass the device gate`; this is incomplete baseline evidence, not a pass.
 - Full role-based E2E was not run: `docker` is not installed and there are no local Supabase listeners on ports 54321 through 54324. No production or hosted Supabase project was accessed. The local test harness applied the repository migration chain including `20261211010000_anonymous_inventory_privacy_receipts.sql`; production application status is unknown and unverified.
