@@ -341,7 +341,7 @@ A pull request is not merge-ready because the author says it is complete. All re
 | P0-08 | Configuration definitions with owner: installment templates, credit rules, product groups, cycles, visit outcomes (use doc 09/10 defaults marked `[default-unconfirmed]`) | ADM-01, OQ-06/07 | VERIFIED (L-0030) | C-001 |
 | P0-09 | **Enforce this protocol:** `AGENTS.md` + `CLAUDE.md` at repo root (Appendix A); CI check for log structure, append-only history, and secret rules (Appendix C). A missing docs/log entry does not fail the job (2026-11-25-grok-drop-log-entry-rule) | this file | DONE (self-reported; redone in L-0089, L-0093, L-0097, L-0105 and L-0121 after L-0085 and L-0116; agent compliance kit, protocol, preflight and SessionStart hook added, L-0188, awaiting an independent check; log check and preflight rewritten for docs/log, 2026-11-04-claude-slim-docs-process) | C-001 |
 | P0-10 | Gate 0 sign-off by MJ | §8 | NOT STARTED | — |
-| P0-11 | Restore the main database CI order-creation path after the creator-aware order-builder overload; retain existing office controls and add a regression-tested forward migration | ORD-01, ORD-11–14; CI | IN PROGRESS | fix/ci-order-rpc-overload |
+| P0-11 | Restore the main database CI order-creation path after the creator-aware order-builder overload; retain existing Office controls, require an active parent product as well as an active SKU, and add regression-tested forward migrations | INV-01, INV-13; ORD-01, ORD-11–14; CI | IN PROGRESS | fix/order-active-product-guard |
 
 ### Phase 1 — MVP: the Khata, the Bag, and the Controls
 
