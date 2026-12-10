@@ -150,7 +150,7 @@ The rights of an Investor depend on the signed arrangement. An Investor does not
 
 A Salon is a direct business customer in the CRM and order-to-cash workflow. It has pipeline stages, territory, contacts, visit history, credit profile, orders, deliveries, invoices, installments, payments, receipts and customer communication. It may have a separately authenticated customer portal membership linked to its own salon record; a salon contact is not automatically a login.
 
-The salon portal must let an authorized salon user view the shared active product catalogue, that salon's assigned prices, its own orders/status/history and its own authorized invoices/receipts/statements (customer-safe aggregate stock stays Phase 2, INV-12), and submit order requests for that salon, which the office reviews (D-34). Portal users cannot see other salons, internal CRM notes, rep GPS, supplier identity, costs/margins or stock custody details. A representative's order request, captured during a genuine visit, is the other way in (D-30, D-34). Once the office converts a request, both use one canonical order engine. Independent Agents do not report the salons they serve, so do not infer or import those downstream customers into Kiran's salon CRM.
+The salon portal must let an authorized salon user view the shared active product catalogue, that salon's assigned prices, its own orders/status/history and its own authorized invoices/receipts/statements (customer-safe aggregate stock stays Phase 2, INV-12; when availability is shown, only Available or Not Available, never quantities or source labels), and submit order requests for that salon, which the office reviews (D-34). Portal users cannot see other salons, internal CRM notes, rep GPS, supplier identity, costs/margins or stock custody details. A representative's order request, captured during a genuine visit, is the other way in (D-30, D-34). Once the office converts a request, both use one canonical order engine. Independent Agents do not report the salons they serve, so do not infer or import those downstream customers into Kiran's salon CRM.
 
 ### 4.7 Supplier
 
@@ -160,11 +160,13 @@ A supplier login or self-service portal is not implied. Do not create supplier a
 
 Supplier identity, contacts, terms, purchasing documents, supplier references, purchase costs and landed costs stay in the restricted `supplier_vault` compartment and its approved vault API. Ordinary inventory, rep, agent and customer surfaces must never expose those values.
 
+Anonymous inventory sources use persistent operational aliases: Supplier 1, Supplier 2, and so on. An alias is not a supplier identity; it is retained across receipts and inventory history. The initial workflow collects no real or legal supplier identity, contacts, phone or WhatsApp numbers, emails, addresses, identity documents, invoices, contracts, commercial terms, credit or payment details, or purchase orders, and stores no mapping from aliases to real identities. Owner and Manager see exact quantities, goods-in records and aliases; Sales Reps and Salon Clients see only Available or Not Available, enforced at the database/API boundary. This is separate from Supplier Vault; the 2026-12-10 basic pgcrypto decision is preserved and B-63 is not repurposed.
+
 ## 5. How the domains connect
 
 ### 5.1 Supplier to available stock
 
-Authorised office user records supplier and purchase data in the restricted procurement workflow. A goods receipt validates received quantities and creates the minimum public inventory receipt needed for operations. The public stock record carries only permitted SKU, quantity, Kiran-owned batch reference, date and opaque linkage. It must not reveal supplier identity, supplier terms, lot reference or purchase cost.
+Authorised office user records supplier and purchase data in the restricted procurement workflow. A goods receipt validates received quantities and creates the minimum public inventory receipt needed for operations. The public stock record carries only permitted SKU, quantity, Kiran-owned batch reference, date, opaque linkage, and an optional anonymous alias label. It must not reveal supplier identity, supplier terms, lot reference or purchase cost. The alias is an operational label, not a supplier identity, and no mapping from the alias to a real identity is stored. Owner and Manager see exact quantities, goods-in records and the alias; Sales Reps and Salon Clients see only Available or Not Available, enforced at the database/API boundary, not by UI hiding. This is separate from Supplier Vault; the 2026-12-10 basic pgcrypto decision is preserved and B-63 is not repurposed.
 
 ### 5.2 Products and catalogue to every sales channel
 
@@ -236,10 +238,10 @@ The existing security plan remains binding. New domain access must be designed i
 |---|---|---|
 | Owner | Full authorised business view and owner-only governance | No bypass of audit, approvals or append-only history |
 | Manager | Operational access, explicit vault grant, and the D-39 powers | Owner-only governance as D-08 and D-39 leave it |
-| Salaried Rep | Own approved device, assigned territories, route, permitted salons, own bag and work records | Supplier data, costs, Investor data, other Rep data, unrestricted exports |
+| Salaried Rep | Own approved device, assigned territories, route, permitted salons and work records | Supplier data, costs, Investor data, other Rep data, unrestricted exports, exact stock quantities, source labels |
 | Independent Agent | Own account, agent catalogue, permitted quantity availability, own purchases and receipts | Salons, other Agents, supplier identity, Kiran cost/margin, Investor data |
 | Investor | Own contributions, allocations, batch statement and contractual settlement records only, if portal is approved | Other Investors, supplier identity, raw supplier documents, other channels' personal data |
-| Salon / Customer | Its own profile, shared catalogue, own assigned prices, own orders/status/history and authorized invoices/receipts/statements (safe aggregate stock stays Phase 2, INV-12); may submit own order requests | Other salons, internal CRM notes, Rep GPS/field data, supplier data, cost/margin, stock locations/custody and company administration |
+| Salon / Customer | Its own profile, shared catalogue, own assigned prices, own orders/status/history and authorized invoices/receipts/statements (safe aggregate stock stays Phase 2, INV-12; when availability is shown, only Available or Not Available, never quantities or source labels); may submit own order requests | Other salons, internal CRM notes, Rep GPS/field data, supplier data, cost/margin, stock locations/custody and company administration |
 | Supplier | No Kiran DMS login by default | Internal CRM, other suppliers, investor information and company-wide data |
 
 Mandatory controls:
@@ -251,6 +253,7 @@ Mandatory controls:
 - maker/checker where required; maker cannot approve own request;
 - server-side enforcement. UI hiding is not security;
 - no supplier identity or restricted costs in public tables, generic views, client bundles, prompts, errors, logs, screenshots or investor statements;
+- anonymous aliases are operational labels, not supplier identity; no mapping to real identities; they never carry contacts, terms, costs or real supplier data; Reps and Salons see only Available or Not Available, enforced in the database/API, not by UI hiding;
 - no cross-investor reads; Investor A must not be able to infer Investor B's identity, contribution, allocation or settlement;
 - synthetic records only in tests and staging. Never copy real supplier, salon, bank or investor personal data into this repo.
 
@@ -260,7 +263,7 @@ Map each journey to current code and tests before declaring it built.
 
 ### J1 — Procurement to inventory
 
-Authorised internal user → restricted supplier record → purchase order → goods receipt and reconciliation → opaque inventory receipt → warehouse availability → exception and audit review.
+Authorised internal user → restricted supplier record → purchase order → goods receipt and reconciliation → opaque inventory receipt (anonymous alias label, not identity) → warehouse availability → exception and audit review.
 
 ### J2 — Salon acquisition to repeat order
 

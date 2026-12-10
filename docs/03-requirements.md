@@ -142,7 +142,9 @@ Invoice composer and customer acknowledgement (P1-31, D-49; MJ, 2026-11-05). ORD
 | VLT-04 | Every vault read is audit-logged with user, time, record, and purpose | M | 1 |
 | VLT-05 | Vault documents (supplier invoices, contracts) in a private storage bucket, signed URLs ≤ 5 minutes, O/Mg only | M | 1 |
 | VLT-06 | Vault access is a revocable grant per user (default on for O/Mg), not an implied property of the role | M | 1 |
-| VLT-07 | Sensitive fields encrypted at the column level with a key held outside the database (see doc 07) | S | 2 |
+| VLT-07 | Sensitive fields encrypted at the column level with PostgreSQL pgcrypto AES-256; the initial key is stored in the isolated supplier_vault.encryption_key table, with the Phase 2 external KMS boundary deferred (B-63, 2026-12-10; see doc 07) | S | 2 |
+
+Anonymous inventory aliases are operational labels, not supplier records; they do not enter the `supplier_vault` schema and do not create a hidden mapping to real identities.
 
 ### SEC — Users, roles, security
 
@@ -161,8 +163,8 @@ Invoice composer and customer acknowledgement (P1-31, D-49; MJ, 2026-11-05). ORD
 | SEC-11 | Maker-checker: the user who initiates an approval-gated action can never approve it; approvals are recorded with approver, time and reason | M | 1 |
 | SEC-12 | Audit log lives in a schema no application role can write to directly (populated by triggers), is hash-chained, and is mirrored nightly to write-only storage controlled by the owner | M | 1 |
 | SEC-13 | Salon portal identity is a separate customer membership linked to specific salon IDs, never an internal staff role; accounts are created, suspended and revoked by the owner or manager and audited (D-30): by office invitation, or by the salon's own sign-up once the office approves it (D-51, MJ 2026-11-09; reps stay invitation-only), one salon per login (ACTIVITY L-0376); one login per salon for now, no staff sub-accounts (ACTIVITY L-0382). Phase moved by D-41 | M | 1 |
-| SEC-14 | Salon portal RLS/RPCs enforce own-salon-only access to profile, price, requests, orders and customer documents (aggregate stock too when INV-12 arrives); cross-salon ID tampering and revoked membership are denied by database tests. Phase moved by D-41 | M | 1 |
-| SEC-15 | Salon/customer functions expose only allow-listed catalogue/price/customer-document data (aggregate stock too when INV-12 arrives); no supplier, cost, margin, internal inventory location, rep GPS or internal CRM notes. Phase moved by D-41 | M | 1 |
+| SEC-14 | Salon portal RLS/RPCs enforce own-salon-only access to profile, price, requests, orders and customer documents (availability only when INV-12 arrives: Available or Not Available, never quantities or source labels); cross-salon ID tampering and revoked membership are denied by database tests. Phase moved by D-41 | M | 1 |
+| SEC-15 | Salon/customer functions expose only allow-listed catalogue/price/customer-document data (availability only when INV-12 arrives: Available or Not Available, never quantities or source labels); no supplier, cost, margin, internal inventory location, rep GPS or internal CRM notes. Phase moved by D-41 | M | 1 |
 | SEC-16 | Invitations (D-39): the office creates an invitation for a rep or a salon and shares the link. The token is random, stored hashed, single use, expires in 7 days and is bound to the invited email. The invitee confirms that email with the one-time code and the database redeems the token, creating the rep profile or the salon membership. No service-role key in the app (H-18). The invite page is the only page that creates a login; a login with nothing redeemed has no profile and RLS shows it nothing. A rep still needs phone approval (SEC-03) | M | 1 |
 | SEC-17 | The manager may invite, suspend and revoke reps and salons; only the owner creates or promotes an owner or manager, and agent accounts stay owner-created (AGT-01). The database refuses a manager who tries, as a role test (D-39) | M | 1 |
 

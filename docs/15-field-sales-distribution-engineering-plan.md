@@ -46,7 +46,7 @@ A salon's request waits for the manager's approval; nothing is reserved or deliv
 - All salons see the same active company product catalogue, subject to product sellability/availability.
 - Each salon sees only the price assigned to that salon.
 - SKU and per-salon prices are set by the owner or manager with a reason (D-37, D-39). Dated price lists remain owner-governed under D-08. Do not grant a generic admin role or promote Manager permissions further.
-- Authorised business-facing users may see product stock quantities (for salons this stays Phase 2, INV-12, D-41), but only safe aggregate quantities. Do not reveal supplier identity, purchase price, margin, internal stock location, rep-bag custody or restricted operational notes.
+- Authorised business-facing users may see safe availability (Available or Not Available), never exact quantities or source labels; Owner/Manager exact quantities and goods-in records are separate. Do not reveal supplier identity, purchase price, margin, internal stock location, rep-bag custody or restricted operational notes.
 - Inventory remains an append-only movement ledger. No user edits a stock balance directly. Office stock adjustments use the existing authorized movement/approval workflow.
 - Distinguish **on-hand** from **available-to-order**. On-hand is the sum of sellable stock across permitted locations. Available-to-order is on-hand less reservations/committed quantities and other explicitly unavailable quantities. Quarantine, damaged, expired and otherwise non-sellable units are excluded. Do not label one measure as the other.
 
@@ -99,7 +99,7 @@ Primary capabilities:
 - Secure invitation, account activation, sign-in, recovery and session revocation.
 - View the shared active product catalogue.
 - View the salon's own assigned selling prices.
-- Safe aggregate stock quantities and availability: stays Phase 2 (INV-12, D-41).
+- Safe availability only (Available or Not Available), never exact quantities or source labels; exact quantities are Owner/Manager only (INV-12, D-41).
 - Create and submit order requests for that salon.
 - View only that salon's requests, orders, statuses, order lines and permitted history.
 - View its invoices, receipts, payment records, outstanding statement and delivery information when those records exist and are customer-authorized.
@@ -246,13 +246,13 @@ The customer-facing part stays Phase 2 (INV-12, D-41); the ledger part is curren
 - Preserve warehouse, rep bag, quarantine, damaged and other internal locations as internal operational concepts.
 - Derive current balances from movements; cached balances are rebuildable projections and must be reconciled.
 - Define and test calculations for total on-hand, reserved/committed, unavailable and available-to-order.
-- Build an authorized aggregate endpoint/view per active SKU. It returns only product identity, safe aggregate quantity and availability status/quantity.
+- Build an authorized availability endpoint per active SKU. It returns only product identity and Available or Not Available to salon/rep users; exact quantities and goods-in records go only through a separate Owner/Manager function.
 - Do not expose individual locations, rep bag quantities, supplier receipt references, costs, lot details, investor attribution, write-off notes or custody movements to salon users.
 - Prevent overselling through transactional reservation/commitment and order validation; prevent negative stock at the database boundary.
 - All stock updates go through approved office actions and existing movement, two-party custody, maker-checker and audit controls. No editable quantity field may bypass the ledger.
 
 **Acceptance**
-- Salon, rep and office users receive the same approved aggregate stock definition, with office-only detail available through separate authorized functions.
+- Salon and rep users receive only availability; Owner/Manager receive exact stock and goods-in detail through separate authorized functions.
 - Tampering with an availability response cannot change the quantity accepted by the order function.
 - Concurrent orders cannot promise more than sellable available stock.
 - Returns, cancellations, delivery and reservation release update availability exactly once.
@@ -384,7 +384,7 @@ The customer-facing part stays Phase 2 (INV-12, D-41); the ledger part is curren
 
 1. Salon user authenticates to /salon.
 2. Server resolves active salon membership; client cannot choose another salon ID.
-3. Portal displays active catalogue and the salon's own prices (safe aggregate availability stays Phase 2, INV-12).
+3. Portal displays active catalogue and the salon's own prices (availability only, Available or Not Available, never quantities or source labels; stays Phase 2, INV-12).
 4. Salon builds a basket and submits with an idempotency key; no price is taken from the submitter.
 5. Server records the request with the authenticated salon user as its submitter; rep, rep day and visit stay null unless a separately verified business event supplies a legitimate relation.
 6. Salon receives acknowledgement of the true state. The request waits in the manager's Requests queue; nothing is reserved or delivered before confirmation (D-30, D-34). The salon may edit or cancel until then.

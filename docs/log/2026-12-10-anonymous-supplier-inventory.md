@@ -1,0 +1,11 @@
+# 2026-12-10 11:06 PKT · Hermes · Solar Mini 4.5 · feat/blocker-decisions-2026-12-10 · TASK
+**Task:** D-64 anonymous supplier aliases; documentation and governance only, no application functionality.
+**What / why:** The Owner decided on 2026-12-10 to use persistent anonymous inventory-source aliases (Supplier 1, Supplier 2, and so on) instead of real supplier names or commercial terms. The initial workflow collects no real or legal supplier identity, contact, phone or WhatsApp number, email, address, identity document, invoice, contract, commercial term, credit or payment detail, or purchase order, and stores no mapping from an alias to a real identity. Owner and Manager see exact quantities, goods-in records and aliases; Sales Reps and Salon Clients see only Available or Not Available. This is separate from Supplier Vault; the 2026-12-10 decision to keep basic pgcrypto AES-256 is preserved, B-63 is not repurposed, and P1-05 and P1-43 remain incomplete for their own scope.
+**Evidence:**
+- Files changed: docs/16-project-completion-goal.md; docs/12-decisions-and-open-questions.md; docs/ACTIVITY.md; docs/03-requirements.md; docs/06-security-plan.md; docs/07-supplier-confidentiality.md; docs/14-unified-business-domain-prompt.md; docs/05-architecture.md; docs/11-roadmap.md; docs/15-field-sales-distribution-engineering-plan.md; docs/plans/will-be-implemented/2026-12-10-anonymous-supplier-inventory.md; this log.
+- pnpm agent:preflight -> PREFLIGHT OK: governance files and references are in place, exit 0.
+- pnpm activity:check -> activity-log-check OK, exit 0.
+- git diff --check -> clean, exit 0.
+- No tests were run, per the task instruction. No application code, schema, migration, API, UI or test file was changed. No push or merge was made.
+**Next / needs:** MJ to review the diff and decide the commit. The current build still returns stock quantities to Sales Reps through app.rep_catalogue_availability and app.warehouse_availability; that is a future implementation gap, not a documented pass.
+**Security scope:** documentation and governance only. No code, schema, migration, API contract, UI or test change; no production system, real supplier data or Supplier Vault change. The pgcrypto decision is preserved; B-63 remains a Vault encryption decision.

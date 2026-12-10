@@ -15,6 +15,18 @@ The Office workspace provides: Rep and Salon account invitations and management;
 
 The Manager performs the specified account, product and pricing operations. Permissions go no further: for example, a Manager cannot promote a user to Owner.
 
+### Anonymous supplier aliases (Owner decision, 2026-12-10)
+
+Inventory sources use persistent anonymous aliases: Supplier 1, Supplier 2, Supplier 3, and so on. The same source keeps its alias across goods-in receipts and inventory history. Aliases are operational labels, not real supplier identities.
+
+The initial inventory workflow does not collect or require real or legal supplier names, contacts, phone or WhatsApp numbers, email addresses, physical addresses, identity documents, invoices, contracts, commercial terms, credit or payment details, or purchase orders. No mapping between aliases and real identities is created or stored.
+
+Owner and Manager can see exact stock quantities, goods-in records and anonymous source labels. Sales Reps and Salon Clients never see exact quantities or source labels; they see only Available or Not Available. The database and API enforce this, not only the UI.
+
+This anonymous inventory-source workflow is separate from Supplier Vault. The December 10, 2026 decision to keep basic pgcrypto encryption for Supplier Vault is preserved. B-63 is not repurposed for this decision, and this decision does not complete P1-05 or P1-43.
+
+Future implementation must support: anonymous aliases on receipts with consistent reuse; explicit received quantities and units, with no unsafe default; accurate stock movements and delivery reconciliation; Owner/Manager-only exact visibility; availability-only Rep/Salon visibility; shared product search by name, brand, group/category, SKU, variant, size and unit; stockout-attempt capture and Owner notification; and a clear separation of requests, confirmed orders, reservations and delivered sales. A cart or order request does not itself create a sale or deduct stock.
+
 ### Sales Representatives
 Reps access only their assigned Salons; view permitted Salon information in read-only mode; add Salon notes; check in and out, plan a route, record visits and follow-ups, and keep a dedicated Order Notes area where they write down what a client wants — including a potential (not yet approved) salon, since a prospect is a potential client. The office makes the order from a note once the salon is approved. Reps may browse the shared catalogue with product, brand, group, SKU, variant, size and unit search, see permitted price and boolean availability only, and submit New Order Details and order requests; they cannot read exact inventory quantities, receipt/source metadata, movements, reservations or stock-count records. They may view their requests and relevant official orders; deliver and collect according to the approved workflow; view their own commission information and payment history. Reps must not create, approve or modify official orders. SAL-09 is reconciled with this read-only requirement. (MJ's 2026-11-20 decision further narrows the rep area to check-in/out, route, notes and Order Notes with no bag, rep delivery or money handling; that rep-area cleanup is a separate slice, recorded in `docs/log/2026-11-20-mj-rep-scope-stock-investors.md`.)
 

@@ -63,7 +63,7 @@ Principles: ship the ledger and the controls first, because they are what make h
 | Collections | PAY-06 (bank reconciliation), PAY-08 timers, PAY-09 credit rules automation |
 | Orders | ORD-06 returns, ORD-07 dated price lists (per-salon prices moved to Phase 1, D-37), ORD-09 suggestions |
 | Salon portal and dual-channel ordering | Moved to Phase 1 by D-41; no longer Phase 2 scope. Only stock shown to salons stays here (INV-12) |
-| Safe stock visibility | INV-12: safe aggregate on-hand and available-to-order values for authorized users, including salons (the order channel model and membership isolation moved to Phase 1 by D-41) |
+| Safe availability | INV-12: Available or Not Available only for Salon/Rep; Owner/Manager exact quantities and goods-in records (the order channel model and membership isolation moved to Phase 1 by D-41) |
 | Stock | INV-07 restock suggestions, INV-08 batches/expiry, INV-09 counts, INV-10 valuation (vault) |
 | Vault | VLT-07 column encryption (if not already in Phase 1) |
 | Controls | CTL-10 monthly statements + dispute, CTL-11 automated confirmations, CTL-12 quarantine returns, CTL-13 commission (moved to Phase 1 by D-31), CTL-14 anomaly jobs |
