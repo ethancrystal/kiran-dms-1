@@ -615,7 +615,8 @@ export type DemandSource =
   | "order_shortfall"
   | "delivery_shortfall"
   | "bag_load_shortfall"
-  | "agent_purchase_shortfall";
+  | "agent_purchase_shortfall"
+  | "catalogue_attempt";
 
 export type DemandOutcome = "lost" | "backordered" | "substituted";
 
@@ -637,6 +638,52 @@ export type DemandSignalRow = {
   captured_by_name: string;
   captured_at_client: string | null;
   created_at: string;
+};
+
+export type InventoryOrderChannel = "rep_visit" | "salon_portal" | "office";
+
+export type OwnerStockoutNotification = {
+  notification_id: string;
+  demand_id: string;
+  sku_id: string;
+  sku_code: string;
+  product_name: string;
+  brand_label: string;
+  product_group: string;
+  requested_qty: number;
+  channel: InventoryOrderChannel;
+  salon_id: string | null;
+  salon_name: string | null;
+  actor_id: string;
+  actor_name: string;
+  outcome: DemandOutcome;
+  created_at: string;
+  read_at: string | null;
+};
+
+export type InventorySalesReportRow = {
+  sku_id: string;
+  sku_code: string;
+  product_name: string;
+  brand_label: string;
+  product_group: string;
+  channel: InventoryOrderChannel | null;
+  rep_id: string | null;
+  rep_name: string | null;
+  delivered_units: number;
+  opening_units: number;
+  movement_net_units: number;
+  expected_closing_units: number;
+  physical_at_period_end_units: number;
+  receipts_units: number;
+  returns_to_warehouse_units: number;
+  adjustments_in_units: number;
+  adjustments_out_units: number;
+  damaged_writeoff_units: number;
+  current_physical_units: number;
+  current_reserved_units: number;
+  reserved_at_period_end_units: number;
+  current_available_to_promise: number;
 };
 
 export type LostDemandReasonBreakdown = {

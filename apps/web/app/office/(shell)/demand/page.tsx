@@ -1,11 +1,10 @@
 "use client";
-import type { DemandOutcome, DemandReason, DemandSignalRow, DemandSource, LostDemandReport } from "@kiran/shared";
+import type { DemandReason, DemandSignalRow, DemandSource, LostDemandReport, OwnerStockoutNotification } from "@kiran/shared";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
 import { rupees } from "@/lib/money";
-import { db, rows, rpc } from "@/lib/rpc";
+import { db, mySession, rows, rpc } from "@/lib/rpc";
 import { when } from "@/lib/time";
 
 type TerritoryOption = {
@@ -33,6 +32,7 @@ const SOURCE_LABELS: Record<DemandSource, string> = {
   delivery_shortfall: "Dispatch Delivery Shortfall",
   bag_load_shortfall: "Morning Bag Load Shortfall",
   agent_purchase_shortfall: "Agent Purchase Shortfall",
+  catalogue_attempt: "Catalogue Availability Attempt",
 };
 
 export default function LostDemandPage() {
@@ -54,7 +54,28 @@ export default function LostDemandPage() {
   const [loading, setLoading] = useState(true);
   const [loadingSignals, setLoadingSignals] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [isOwner, setIsOwner] = useState(false);
+  const [stockoutUnread, setStockoutUnread] = useState<number | null>(null);
+  const [stockoutAlerts, setStockoutAlerts] = useState<OwnerStockoutNotification[]>([]);
+  const [alertsError, setAlertsError] = useState<string | null>(null);
+
+  const loadStockoutAlerts = useCallback(async () => {
+    try {
+      const session = await mySession();
+      const owner = session?.role === "owner";
+      setIsOwner(owner);
+      if (!owner) return;
+      const [count, alerts] = await Promise.all([
+        rpc<number>("owner_unread_stockout_count"),
+        rpc<OwnerStockoutNotification[]>("owner_stockout_notifications", { p_limit: 50 }),
+      ]);
+      setStockoutUnread(Number(count));
+      setStockoutAlerts(alerts ?? []);
+      setAlertsError(null);
+    } catch (err) {
+      setAlertsError((err as Error).message);
+    }
+  }, []);
 
   // Initialize dates
   useEffect(() => {
@@ -113,6 +134,10 @@ export default function LostDemandPage() {
   }, [loadData]);
 
   useEffect(() => {
+    void loadStockoutAlerts();
+  }, [loadStockoutAlerts]);
+
+  useEffect(() => {
     if (activeTab === "signals") {
       void loadSignalsFeed();
     }
@@ -147,11 +172,66 @@ export default function LostDemandPage() {
         </div>
       </header>
 
-      {notice && <Notice>{notice}</Notice>}
       {error && (
         <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-md text-sm" role="alert">
           {error}
         </div>
+      )}
+      {isOwner && (
+        <section className="card space-y-3" aria-labelledby="stockout-alerts-heading">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 id="stockout-alerts-heading">Stockout alerts</h2>
+              <p className="muted">
+                {stockoutUnread === null ? "Loading…" : `${stockoutUnread} unread in-app alert${stockoutUnread === 1 ? "" : "s"}`}
+              </p>
+            </div>
+            <button type="button" className="btn btn-secondary" onClick={() => void loadStockoutAlerts()}>
+              Refresh alerts
+            </button>
+          </div>
+          {alertsError && (
+            <p className="error" role="alert">
+              {alertsError}
+            </p>
+          )}
+          {stockoutAlerts.length === 0 && !alertsError && <p className="muted">No stockout alerts recorded.</p>}
+          <ul className="plain">
+            {stockoutAlerts.map((alert) => (
+              <li key={alert.notification_id} className="border-t py-3">
+                <p>
+                  <strong>
+                    {alert.requested_qty} × {alert.sku_code}
+                  </strong>{" "}
+                  · {alert.brand_label} {alert.product_name}
+                  {alert.product_group ? ` · ${alert.product_group}` : ""}
+                </p>
+                <p className="muted">
+                  {alert.channel.replaceAll("_", " ")} · {alert.actor_name}
+                  {alert.salon_name ? ` · ${alert.salon_name}` : ""} · {when(alert.created_at)}
+                </p>
+                {alert.read_at ? (
+                  <span className="badge">Read</span>
+                ) : (
+                  <button
+                    type="button"
+                    className="inline"
+                    onClick={async () => {
+                      try {
+                        await rpc("owner_mark_stockout_read", { p_notification_id: alert.notification_id });
+                        await loadStockoutAlerts();
+                      } catch (err) {
+                        setAlertsError((err as Error).message);
+                      }
+                    }}
+                  >
+                    Mark read
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
 
       {/* Filter Toolbar */}

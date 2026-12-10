@@ -63,7 +63,8 @@ const T = uuid(),
   SKU_1 = uuid(),
   SKU_2 = uuid(),
   SKU_OFF = uuid(),
-  SKU_UNPRICED = uuid();
+  SKU_UNPRICED = uuid(),
+  WAREHOUSE = uuid();
 
 let loginA: Login;
 let loginB: Login;
@@ -253,6 +254,16 @@ beforeAll(async () => {
     [uuid(), SALON_A, SKU_1, SALON_A_PRICE_1],
     C,
   );
+  await run(
+    "postgres",
+    `insert into public.stock_location (id, kind, name, created_by)
+       values ('${WAREHOUSE}', 'warehouse', '[Test] Portal warehouse ${tag()}', '${fx.manager.id}');
+     insert into public.stock_movement (client_id, sku_id, qty, to_location_id, kind, actor_id, created_at)
+       values (gen_random_uuid(), '${SKU_1}', ${STOCK}, '${WAREHOUSE}', 'receipt', '${fx.manager.id}', now() - interval '1 day'),
+              (gen_random_uuid(), '${SKU_2}', ${STOCK}, '${WAREHOUSE}', 'receipt', '${fx.manager.id}', now() - interval '1 day');`,
+    [],
+    C,
+  );
   const a = await inviteSalon(SALON_A);
   const b = await inviteSalon(SALON_B);
   loginA = a.l;
@@ -382,6 +393,123 @@ describe("salon reads resolve the salon from the membership (allow-listed fields
         expect(await stxCode([off(status), [A(), `${sql};`]]), `${status}: ${sql}`).toBe(DENIED),
       );
     });
+  });
+});
+
+describe("live inventory availability, stockout alerts and reconciliation reports", () => {
+  it("keeps requests non-consuming, deduplicates unavailable demand, restores availability after receipt, and reconciles the report", async () => {
+    const availableKey = uuid();
+    const requestId = uuid();
+    const unavailableKey = uuid();
+    const restoredKey = uuid();
+    const out = await stx([
+      ["owner", `select set_config('inventory.unread_before', app.owner_unread_stockout_count()::text, true);`],
+      [
+        A(),
+        `select set_config('inventory.available', app.check_stock_request('${availableKey}', '${SKU_1}', 1, 'salon_portal')::text, true);`,
+      ],
+      [
+        A(),
+        `select set_config('inventory.request',
+          app.salon_submit_request('${requestId}', ${lines([{ sku_id: SKU_1, qty: 2 }])}, null)::text, true);`,
+      ],
+      [
+        B(),
+        `select set_config('inventory.unavailable', app.check_stock_request('${unavailableKey}', '${SKU_1}', ${STOCK + 1}, 'salon_portal')::text, true);`,
+      ],
+      [
+        B(),
+        `select set_config('inventory.replay', app.check_stock_request('${unavailableKey}', '${SKU_1}', ${STOCK + 1}, 'salon_portal')::text, true);`,
+      ],
+      [
+        "postgres",
+        `do $block$ begin
+           perform app.check_stock_request('${unavailableKey}', '${SKU_1}', ${STOCK + 2}, 'salon_portal');
+         exception when unique_violation then perform set_config('inventory.mismatch', '23505', true);
+         end $block$;
+         select set_config('inventory.demand_count',
+           (select count(*)::text from public.demand_signal
+             where source = 'catalogue_attempt' and source_id = '${unavailableKey}' and sku_id = '${SKU_1}'), true);`,
+      ],
+      [
+        "owner",
+        `select set_config('inventory.notification',
+           (select to_jsonb(n)::text from app.owner_stockout_notifications(100) n
+             where n.sku_id = '${SKU_1}' and n.salon_id = '${SALON_B}' and n.read_at is null limit 1), true);`,
+      ],
+      ["owner", `select set_config('inventory.unread_on_alert', app.owner_unread_stockout_count()::text, true);`],
+      [
+        "owner",
+        `select set_config('inventory.marked', app.owner_mark_stockout_read(
+          (current_setting('inventory.notification')::jsonb ->> 'notification_id')::uuid)::text, true);
+         select set_config('inventory.unread_after', app.owner_unread_stockout_count()::text, true);`,
+      ],
+      [
+        "postgres",
+        `insert into public.stock_movement (client_id, sku_id, qty, to_location_id, kind, actor_id)
+         values (gen_random_uuid(), '${SKU_1}', 2, '${WAREHOUSE}', 'receipt', '${fx.manager.id}');`,
+      ],
+      [
+        B(),
+        `select set_config('inventory.restored', app.check_stock_request('${restoredKey}', '${SKU_1}', ${STOCK + 1}, 'salon_portal')::text, true);`,
+      ],
+      [
+        "owner",
+        `select set_config('inventory.report',
+           (select to_jsonb(r)::text from app.office_inventory_sales_report(current_date, current_date, null, null) r
+             where r.sku_id = '${SKU_1}' and r.channel is null limit 1), true);`,
+      ],
+      [
+        "postgres",
+        `select current_setting('inventory.available')::jsonb as available,
+                current_setting('inventory.request')::jsonb as request,
+                current_setting('inventory.unavailable')::jsonb as unavailable,
+                current_setting('inventory.replay')::jsonb as replay,
+                current_setting('inventory.mismatch') as mismatch,
+                current_setting('inventory.demand_count')::int as demand_count,
+                current_setting('inventory.notification')::jsonb as notification,
+                current_setting('inventory.marked')::boolean as marked,
+                current_setting('inventory.unread_before')::bigint as unread_before,
+                current_setting('inventory.unread_on_alert')::bigint as unread_on_alert,
+                current_setting('inventory.unread_after')::bigint as unread_after,
+                current_setting('inventory.restored')::jsonb as restored,
+                current_setting('inventory.report')::jsonb as report;`,
+      ],
+    ]);
+
+    expect(out[0].available).toEqual({ available: true });
+    expect(out[0].request).toMatchObject({ request_id: expect.any(String), version: 1 });
+    expect(out[0].unavailable).toMatchObject({ available: false });
+    expect((out[0].unavailable as { message: string }).message).toMatch(/not available/i);
+    expect(out[0].replay).toEqual(out[0].unavailable);
+    expect(out[0].mismatch).toBe("23505");
+    expect(out[0].demand_count).toBe(1);
+    expect(out[0].notification).toMatchObject({
+      sku_id: SKU_1,
+      salon_id: SALON_B,
+      requested_qty: STOCK + 1,
+      channel: "salon_portal",
+      actor_id: loginB.id,
+    });
+    expect(out[0].marked).toBe(true);
+    expect(Number(out[0].unread_on_alert)).toBe(Number(out[0].unread_before) + 1);
+    expect(out[0].unread_after).toBe(out[0].unread_before);
+    expect(out[0].restored).toEqual({ available: true });
+    expect(out[0].report).toMatchObject({
+      opening_units: STOCK,
+      receipts_units: 2,
+      expected_closing_units: STOCK + 2,
+      physical_at_period_end_units: STOCK + 2,
+      current_physical_units: STOCK + 2,
+    });
+  });
+
+  it("keeps exact reports and stockout notifications behind Owner/Manager AAL2 office authorization", async () => {
+    const report = `select * from app.office_inventory_sales_report(current_date, current_date, null, null);`;
+    expect(await stxCode([["managerAal1", report]])).toBe(DENIED);
+    expect(await stxCode([["repA", report]])).toBe(DENIED);
+    expect(await stxCode([["manager", "select app.owner_unread_stockout_count();"]])).toBe(DENIED);
+    expect(await stxCode([["repA", "select * from control.owner_stockout_notification;"]])).toBe(DENIED);
   });
 });
 

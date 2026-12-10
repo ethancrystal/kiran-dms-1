@@ -381,6 +381,7 @@ function Shop({
   };
 
   const [adding, setAdding] = useState<Record<string, string>>({});
+  const [checking, setChecking] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FieldError[]>([]);
@@ -391,7 +392,29 @@ function Shop({
   const estimate = basket.reduce((sum, b) => sum + Number(item(b.skuId)?.price_paisa ?? 0) * Number(b.qty || 0), 0);
   const displayed = searchCatalogue(catalogue, search);
 
-  const handleApplyUsual = (lines: Array<{ skuId: string; qty: string }>) => {
+  const checkAvailability = async (skuId: string, qty: number) => {
+    const result = await rpc<{ available: boolean; message?: string }>("check_stock_request", {
+      p_client_id: crypto.randomUUID(),
+      p_sku_id: skuId,
+      p_qty: qty,
+      p_channel: "salon_portal",
+    });
+    return result.available;
+  };
+
+  const handleApplyUsual = async (lines: Array<{ skuId: string; qty: string }>) => {
+    setErrors([]);
+    try {
+      for (const line of lines) {
+        if (!(await checkAvailability(line.skuId, Number(line.qty)))) {
+          setErrors([generalError("One or more products are not available in the requested quantity.")]);
+          return;
+        }
+      }
+    } catch {
+      setErrors([generalError("Availability could not be confirmed. Please try again.")]);
+      return;
+    }
     setBasket((current) => {
       const next = [...current];
       for (const l of lines) {
@@ -406,16 +429,30 @@ function Shop({
     });
   };
 
-  const add = (i: Item) => {
+  const add = async (i: Item) => {
     const qty = adding[i.sku_id] ?? "1";
     setErrors([]);
-    if (!i.in_stock) {
-      setErrors([generalError(`${i.code} is not available right now.`)]);
-      return;
-    }
     if (!Number.isInteger(Number(qty)) || Number(qty) < 1 || Number(qty) > QTY_MAX) {
       setErrors([generalError(`Enter a whole quantity from 1 to ${QTY_MAX}.`)]);
       return;
+    }
+    const existing = basket.find((line) => line.skuId === i.sku_id);
+    const requestedQty = Number(qty) + Number(existing?.qty ?? 0);
+    if (requestedQty > QTY_MAX) {
+      setErrors([generalError(`Enter a whole quantity from 1 to ${QTY_MAX}.`)]);
+      return;
+    }
+    setChecking((current) => ({ ...current, [i.sku_id]: true }));
+    try {
+      if (!(await checkAvailability(i.sku_id, requestedQty))) {
+        setErrors([generalError("This product is not available in the requested quantity.")]);
+        return;
+      }
+    } catch {
+      setErrors([generalError("Availability could not be confirmed. Please try again.")]);
+      return;
+    } finally {
+      setChecking((current) => ({ ...current, [i.sku_id]: false }));
     }
     setBasket((all) =>
       all.some((b) => b.skuId === i.sku_id)
@@ -474,8 +511,8 @@ function Shop({
                     disabled={!i.in_stock}
                     onChange={(e) => setAdding((all) => ({ ...all, [i.sku_id]: e.target.value }))}
                   />
-                  <button type="button" className="inline" disabled={!i.in_stock} onClick={() => add(i)}>
-                    Add {i.code} to the basket
+                  <button type="button" className="inline" disabled={checking[i.sku_id]} onClick={() => void add(i)}>
+                    {checking[i.sku_id] ? "Checking…" : `Add ${i.code} to the basket`}
                   </button>
                 </div>
               )}
@@ -503,7 +540,7 @@ function Shop({
             if (!lines) throw new Error("Add at least one product to the basket.");
 
             const res = await rpc<{
-              request_id: string;
+              request_id?: string;
               status: string;
               version: number;
               created_at: string;
@@ -514,6 +551,11 @@ function Shop({
               p_lines: lines,
               p_note: note.trim() || null,
             });
+            if (res.status === "unavailable") {
+              setClientId(crypto.randomUUID());
+              throw new Error("One or more requested products are not available in the requested quantity.");
+            }
+            if (!res.request_id) throw new Error("The request could not be saved. Please try again.");
 
             clearDraft();
             setBasket([]);
@@ -687,12 +729,16 @@ function EditRequest({
         try {
           const lines = picksPayload(picks);
           if (!lines) throw new Error("Keep at least one product, or cancel the request instead.");
-          await rpc("salon_edit_request", {
+          const result = await rpc<{ status?: string; message?: string }>("salon_edit_request", {
             p_client_id: clientId,
             p_request_id: request.request_id,
             p_lines: lines,
             p_note: note.trim() || null,
           });
+          if (result?.status === "unavailable") {
+            setClientId(crypto.randomUUID());
+            throw new Error("One or more requested products are not available in the requested quantity.");
+          }
           setClientId(crypto.randomUUID());
           await onDone();
         } catch (err) {

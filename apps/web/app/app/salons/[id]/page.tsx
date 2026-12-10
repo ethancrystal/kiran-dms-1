@@ -473,13 +473,17 @@ function CardForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
         setBusy(true);
         setError(null);
         try {
-          await rpc("rep_create_card", {
+          const result = await rpc<unknown>("rep_create_card", {
             p_client_id: clientId,
             p_salon_id: salonId,
             p_body: body.trim(),
             p_visit_id: null,
             p_lines: picksPayload(picks),
           });
+          if (result === null) {
+            setClientId(crypto.randomUUID());
+            throw new Error("One or more requested products are not available in the requested quantity.");
+          }
           clearDraft();
           setBody("");
           setPicks([newPick()]);

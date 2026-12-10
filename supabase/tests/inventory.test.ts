@@ -399,7 +399,7 @@ describe("stock integrity in the schema (doc 10 §3, H-06); runs last so every t
       values ($1, $2, 8, $3, 'sale', $4)`,
         [id(), S1, BAG_A, fx.manager.id],
       ),
-    ).toMatch(/insufficient stock: 7 on hand, 8 requested/);
+    ).toMatch(/insufficient stock at the source location/);
     expect(
       await sqlstate(
         "postgres",

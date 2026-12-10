@@ -208,12 +208,17 @@ function EditCard({
         setBusy(true);
         setError(null);
         try {
-          const r = await rpc<{ version: number }>("rep_edit_card", {
+          const r = await rpc<{ status?: string; version?: number }>("rep_edit_card", {
             p_client_id: clientId,
             p_card_id: card.card_id,
             p_body: body.trim(),
             p_lines: picksPayload(picks),
           });
+          if (r.status === "unavailable") {
+            setClientId(crypto.randomUUID());
+            throw new Error("One or more requested products are not available in the requested quantity.");
+          }
+          if (typeof r.version !== "number") throw new Error("The order card could not be updated. Please try again.");
           setClientId(crypto.randomUUID());
           await onDone(r.version);
         } catch (err) {

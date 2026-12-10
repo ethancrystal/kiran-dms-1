@@ -43,8 +43,6 @@ const me = (k: keyof typeof fx) => `'${fx[k].id}'`;
 // The persona's current territory ids as a subquery.
 const terr = (k: keyof typeof fx) =>
   `(select rt.territory_id from public.rep_territory rt where rt.rep_id = ${me(k)} and rt.to_date is null)`;
-const bag = (k: keyof typeof fx) =>
-  `(select l.id from public.stock_location l where l.kind = 'rep_bag' and l.owner_user_id = ${me(k)})`;
 
 const MATRIX: Row[] = [
   {
@@ -126,6 +124,22 @@ const MATRIX: Row[] = [
       owner: "true",
       ownerAal1: "false",
       suspended: "false",
+      service_role: "denied",
+    },
+  },
+  {
+    table: "control.owner_stockout_notification",
+    writeCol: "demand_signal_id",
+    select: {
+      anon: "denied",
+      repA: "denied",
+      repAWrongDevice: "denied",
+      repB: "denied",
+      manager: "denied",
+      managerAal1: "denied",
+      owner: "denied",
+      ownerAal1: "denied",
+      suspended: "denied",
       service_role: "denied",
     },
   },

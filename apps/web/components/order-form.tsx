@@ -307,7 +307,22 @@ export function OrderForm({
           return;
         }
         try {
-          const order = await rpc<CreatedOrder>("office_create_order", {
+          const availability = await Promise.all(
+            lines.map((line) =>
+              rpc<{ available: boolean }>("check_stock_request", {
+                p_client_id: clientId,
+                p_sku_id: line.skuId,
+                p_qty: Number(line.qty),
+                p_channel: "office",
+                p_salon_id: salonId,
+              }),
+            ),
+          );
+          if (availability.some((result) => !result?.available)) {
+            setClientId(crypto.randomUUID());
+            throw new Error("One or more requested products are not available in the requested quantity.");
+          }
+          const order = await rpc<CreatedOrder | null>("office_create_order", {
             p_client_id: clientId,
             p_salon_id: salonId,
             p_plan: plan,
@@ -317,6 +332,10 @@ export function OrderForm({
             // The version the office looked at: the database refuses the order if the request changed since.
             p_card_version: card?.version ?? null,
           });
+          if (!order) {
+            setClientId(crypto.randomUUID());
+            throw new Error("One or more requested products are not available in the requested quantity.");
+          }
           setLines([newLine()]);
           setRepId("");
           setPlan("CASH");

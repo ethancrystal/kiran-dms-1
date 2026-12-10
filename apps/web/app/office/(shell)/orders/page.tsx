@@ -158,7 +158,22 @@ export default function Orders() {
     setConvertKeys((all) => ({ ...all, [c.card_id]: key }));
     setConverting(c.card_id);
     try {
-      const order = await rpc<CreatedOrder>("office_create_order", {
+      const availability = await Promise.all(
+        c.lines.map((line) =>
+          rpc<{ available: boolean }>("check_stock_request", {
+            p_client_id: key,
+            p_sku_id: line.sku_id,
+            p_qty: line.qty,
+            p_channel: "office",
+            p_salon_id: c.salon_id,
+          }),
+        ),
+      );
+      if (availability.some((result) => !result?.available)) {
+        setConvertKeys(({ [c.card_id]: _done, ...rest }) => rest);
+        throw new Error("One or more requested products are not available in the requested quantity.");
+      }
+      const order = await rpc<CreatedOrder | null>("office_create_order", {
         p_client_id: key,
         p_salon_id: c.salon_id,
         p_plan: "CASH",
@@ -167,6 +182,10 @@ export default function Orders() {
         p_intake_card_id: c.card_id,
         p_card_version: c.version,
       });
+      if (!order) {
+        setConvertKeys(({ [c.card_id]: _done, ...rest }) => rest);
+        throw new Error("One or more requested products are not available in the requested quantity.");
+      }
       setConvertKeys(({ [c.card_id]: _done, ...rest }) => rest);
       if (form.kind === "card" && form.card.card_id === c.card_id) setForm({ kind: "closed" });
       setNotice(

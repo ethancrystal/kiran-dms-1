@@ -20,6 +20,8 @@ import type {
   DispatchManifestDetail,
   DispatchManifestRow,
   FollowUpRow,
+  InventoryOrderChannel,
+  InventorySalesReportRow,
   LiveRepVisitRow,
   LostDemandReport,
   NotificationQueueRow,
@@ -27,6 +29,7 @@ import type {
   OnboardingProgressData,
   OpenInstallmentRow,
   OverdueEscalationBoardData,
+  OwnerStockoutNotification,
   PipelineFunnelData,
   ProductDisputeLineReason,
   ProductDisputeResolutionResult,
@@ -401,6 +404,28 @@ export interface AppRpcMap {
       p_salon_id?: string | null;
     },
     DemandSignalRow[]
+  >;
+  check_stock_request: RpcSpec<
+    {
+      p_client_id: string;
+      p_sku_id: string;
+      p_qty: number;
+      p_channel: InventoryOrderChannel;
+      p_salon_id?: string | null;
+    },
+    { available: boolean; message?: string }
+  >;
+  owner_unread_stockout_count: RpcSpec<Record<string, never>, number>;
+  owner_stockout_notifications: RpcSpec<{ p_limit?: number }, OwnerStockoutNotification[]>;
+  owner_mark_stockout_read: RpcSpec<{ p_notification_id: string }, boolean>;
+  office_inventory_sales_report: RpcSpec<
+    {
+      p_from: string;
+      p_to: string;
+      p_channel?: InventoryOrderChannel | null;
+      p_rep_id?: string | null;
+    },
+    InventorySalesReportRow[]
   >;
   office_ready_dispatch_orders: RpcSpec<Record<string, never>, ReadyDispatchOrderRow[]>;
   office_create_dispatch_manifest: RpcSpec<

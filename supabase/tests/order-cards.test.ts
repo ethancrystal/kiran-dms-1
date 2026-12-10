@@ -41,7 +41,8 @@ const T_A = id(),
   SALON_2 = id(),
   GROUP = id(),
   PRODUCT = id(),
-  SKU = id();
+  SKU = id(),
+  WAREHOUSE = id();
 
 type Multi = Array<{ rows: Array<Record<string, unknown>> }>;
 const script = (
@@ -94,6 +95,14 @@ beforeAll(async () => {
     SKU_SIZE,
   ]);
   await one(OWNER, "select app.owner_set_sku_price($1, $2, 'dummy list price')", [SKU, SKU_PRICE]);
+  await one(MANAGER, "select app.office_create_location($1, 'warehouse', '[Test] Cards warehouse')", [WAREHOUSE]);
+  await run(
+    "postgres",
+    `insert into public.stock_movement (client_id, sku_id, qty, to_location_id, kind, actor_id)
+     values (gen_random_uuid(), '${SKU}', 100, '${WAREHOUSE}', 'receipt', '${fx.manager.id}');`,
+    [],
+    C,
+  );
 });
 
 afterAll(async () => {
@@ -511,5 +520,119 @@ describe("the office converts or dismisses a card (ORD-14, D-30)", () => {
     const nullClient: Step = ["repA", `select app.rep_create_card(null, '${SALON}', '${BODY}');`];
     expect(await stxCode([openDay("repA"), nullClient])).toBe(BAD_INPUT);
     expect(await stxError([openDay("repA"), nullClient])).toContain("client_id");
+  });
+});
+
+describe("confirmed orders reserve warehouse availability", () => {
+  it("confirmation reserves stock and cancellation releases it", async () => {
+    const clientId = id();
+    const [result] = await stx([
+      [
+        "manager",
+        `select set_config('inventory.before', (select available::text from app.office_warehouse_availability() where sku_id = '${SKU}'), true);`,
+      ],
+      [
+        "manager",
+        `select set_config('inventory.order', (app.office_create_order(
+          '${clientId}', '${SALON}', 'CASH',
+          jsonb_build_array(jsonb_build_object('sku_id', '${SKU}', 'qty', 3))
+        )).id::text, true);`,
+      ],
+      [
+        "manager",
+        `select set_config('inventory.reserved', (select available::text from app.office_warehouse_availability() where sku_id = '${SKU}'), true);`,
+      ],
+      ["manager", `select app.cancel_order(current_setting('inventory.order')::uuid, '[Test] release reservation');`],
+      [
+        "manager",
+        `select set_config('inventory.released', (select available::text from app.office_warehouse_availability() where sku_id = '${SKU}'), true);`,
+      ],
+      [
+        "postgres",
+        `select current_setting('inventory.before')::int as before,
+                current_setting('inventory.reserved')::int as reserved,
+                current_setting('inventory.released')::int as released,
+                (select status::text from public.sales_order where id = current_setting('inventory.order')::uuid) as status;`,
+      ],
+    ]);
+    expect(result).toEqual({ before: 100, reserved: 97, released: 100, status: "cancelled" });
+  });
+
+  it("an insufficient official order is not created and reports a generic null result with one demand alert", async () => {
+    const clientId = id();
+    const [result] = await stx([
+      [
+        "manager",
+        `select set_config('inventory.unavailable', (app.office_create_order(
+          '${clientId}', '${SALON}', 'CASH',
+          jsonb_build_array(jsonb_build_object('sku_id', '${SKU}', 'qty', 101))
+        ) is null)::text, true);`,
+      ],
+      [
+        "postgres",
+        `select current_setting('inventory.unavailable')::boolean as unavailable,
+                (select count(*)::int from public.sales_order where client_id = '${clientId}') as orders,
+                (select count(*)::int from public.demand_signal
+                  where source = 'order_shortfall' and source_id = '${clientId}' and sku_id = '${SKU}') as demand;`,
+      ],
+    ]);
+    expect(result).toEqual({ unavailable: true, orders: 0, demand: 1 });
+  });
+
+  it("an unavailable Rep order card returns no card and captures deduplicated rep-visit demand", async () => {
+    const clientId = id();
+    const requestLines = `'${JSON.stringify([{ sku_id: SKU, qty: 101 }])}'::jsonb`;
+    const [result] = await stx([
+      openDay("repA"),
+      [
+        "repA",
+        `select set_config('inventory.result',
+          (app.rep_create_card('${clientId}', '${SALON}', '${BODY}', null, ${requestLines}) is null)::text, true);`,
+      ],
+      ["repA", `select app.rep_create_card('${clientId}', '${SALON}', '${BODY}', null, ${requestLines});`],
+      [
+        "postgres",
+        `select current_setting('inventory.result')::boolean as unavailable,
+                (select count(*)::int from public.order_intake_card where client_id = '${clientId}') as cards,
+                (select count(*)::int from public.demand_signal
+                  where source = 'catalogue_attempt' and source_id = '${clientId}'
+                    and capture_channel = 'rep_visit' and sku_id = '${SKU}') as demand;`,
+      ],
+    ]);
+    expect(result).toEqual({ unavailable: true, cards: 0, demand: 1 });
+  });
+
+  it("two concurrent orders cannot reserve more than the warehouse holds", async () => {
+    const clientIds = [id(), id()];
+    const attempts = await Promise.all(
+      clientIds.map((clientId) =>
+        run(
+          MANAGER,
+          `select (app.office_create_order(
+             '${clientId}', '${SALON}', 'CASH',
+             jsonb_build_array(jsonb_build_object('sku_id', '${SKU}', 'qty', 60))
+           )).id as id;`,
+          [],
+          C,
+        ),
+      ),
+    );
+    const successful = attempts.flatMap((attempt, index) =>
+      attempt.rows[0]?.id ? [{ clientId: clientIds[index], orderId: String(attempt.rows[0].id) }] : [],
+    );
+    const failedClient = clientIds.find((_, index) => !attempts[index].rows[0]?.id);
+    expect(successful).toHaveLength(1);
+    expect(failedClient).toBeDefined();
+    const result = (
+      await run(
+        "postgres",
+        `select (select count(*)::int from public.sales_order
+                where client_id in ('${clientIds[0]}', '${clientIds[1]}') and status = 'confirmed') as confirmed,
+              (select count(*)::int from public.demand_signal
+                where source = 'order_shortfall' and source_id = '${failedClient}' and sku_id = '${SKU}') as demand;`,
+      )
+    ).rows[0];
+    expect(result).toEqual({ confirmed: 1, demand: 1 });
+    await run(MANAGER, `select app.cancel_order('${successful[0].orderId}', '[Test] release concurrent reservation');`, [], C);
   });
 });

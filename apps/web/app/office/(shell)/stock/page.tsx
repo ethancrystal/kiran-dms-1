@@ -1,6 +1,7 @@
 "use client";
+import type { InventoryOrderChannel, InventorySalesReportRow } from "@kiran/shared";
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
 import { Notice } from "@/components/notice";
 import type { Approval } from "@/lib/approvals";
@@ -392,6 +393,7 @@ export default function Stock() {
           </section>
 
           <RestockSuggestions />
+          <InventorySalesReport reps={people.filter((person) => person.role === "rep" && person.status === "active")} />
         </>
       )}
     </>
@@ -399,6 +401,164 @@ export default function Stock() {
 }
 
 type Done = (message: string) => Promise<void>;
+
+function dateInputValue(date: Date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function InventorySalesReport({ reps }: { reps: Person[] }) {
+  const [from, setFrom] = useState(() => {
+    const date = new Date();
+    date.setDate(date.getDate() - 30);
+    return dateInputValue(date);
+  });
+  const [to, setTo] = useState(() => dateInputValue(new Date()));
+  const [channel, setChannel] = useState<InventoryOrderChannel | "">("");
+  const [repId, setRepId] = useState("");
+  const [report, setReport] = useState<InventorySalesReportRow[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [loaded, setLoaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const loadReport = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      setReport(
+        (await rpc<InventorySalesReportRow[]>("office_inventory_sales_report", {
+          p_from: from,
+          p_to: to,
+          p_channel: channel || null,
+          p_rep_id: repId || null,
+        })) ?? [],
+      );
+      setLoaded(true);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const units = (value: number) => Number(value).toLocaleString();
+  const channelName = (value: InventoryOrderChannel | null) =>
+    value === "rep_visit"
+      ? "Rep visit"
+      : value === "salon_portal"
+        ? "Salon portal"
+        : value === "office"
+          ? "Office"
+          : "No deliveries";
+
+  return (
+    <section aria-labelledby="inventory-report-h">
+      <h2 id="inventory-report-h">Sales and inventory reconciliation</h2>
+      <p className="muted">
+        Delivered units are grouped by SKU, channel and rep. Stock reconciliation fields are warehouse totals repeated on matching
+        sales rows; do not sum those fields across channel/rep rows.
+      </p>
+      <form className="inline-form" aria-label="Inventory report filters" onSubmit={loadReport}>
+        <label>
+          From
+          <input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} required />
+        </label>
+        <label>
+          Through
+          <input
+            type="date"
+            value={to}
+            min={from}
+            max={dateInputValue(new Date())}
+            onChange={(event) => setTo(event.target.value)}
+            required
+          />
+        </label>
+        <label>
+          Channel
+          <select value={channel} onChange={(event) => setChannel(event.target.value as InventoryOrderChannel | "")}>
+            <option value="">All channels</option>
+            <option value="rep_visit">Rep visit</option>
+            <option value="salon_portal">Salon portal</option>
+            <option value="office">Office</option>
+          </select>
+        </label>
+        <label>
+          Rep
+          <select value={repId} onChange={(event) => setRepId(event.target.value)}>
+            <option value="">All reps</option>
+            {reps.map((rep) => (
+              <option key={rep.id} value={rep.id}>
+                {rep.full_name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="submit" className="inline" disabled={busy}>
+          {busy ? "Loading…" : "Run report"}
+        </button>
+      </form>
+      <FormError error={error} />
+      {loaded && report.length === 0 && <p className="muted">No matching delivered units or active SKUs for this range.</p>}
+      {report.length > 0 && (
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>SKU / product</th>
+                <th>Brand / group</th>
+                <th>Channel</th>
+                <th>Rep</th>
+                <th>Delivered</th>
+                <th>Opening</th>
+                <th>Receipts</th>
+                <th>Returns</th>
+                <th>Adjustments + / −</th>
+                <th>Damaged</th>
+                <th>Expected close</th>
+                <th>Physical at end</th>
+                <th>Reserved at end</th>
+                <th>Current physical</th>
+                <th>Current reserved</th>
+                <th>ATP</th>
+              </tr>
+            </thead>
+            <tbody>
+              {report.map((row) => (
+                <tr key={`${row.sku_id}:${row.channel ?? "none"}:${row.rep_id ?? "none"}`}>
+                  <td data-label="SKU / product">
+                    {row.sku_code} · {row.product_name}
+                  </td>
+                  <td data-label="Brand / group">
+                    {row.brand_label} · {row.product_group}
+                  </td>
+                  <td data-label="Channel">{channelName(row.channel)}</td>
+                  <td data-label="Rep">{row.rep_name ?? "—"}</td>
+                  <td data-label="Delivered">{units(row.delivered_units)}</td>
+                  <td data-label="Opening">{units(row.opening_units)}</td>
+                  <td data-label="Receipts">{units(row.receipts_units)}</td>
+                  <td data-label="Returns">{units(row.returns_to_warehouse_units)}</td>
+                  <td data-label="Adjustments + / −">
+                    {units(row.adjustments_in_units)} / −{units(row.adjustments_out_units)}
+                  </td>
+                  <td data-label="Damaged">{units(row.damaged_writeoff_units)}</td>
+                  <td data-label="Expected close">{units(row.expected_closing_units)}</td>
+                  <td data-label="Physical at end">{units(row.physical_at_period_end_units)}</td>
+                  <td data-label="Reserved at end">{units(row.reserved_at_period_end_units)}</td>
+                  <td data-label="Current physical">{units(row.current_physical_units)}</td>
+                  <td data-label="Current reserved">{units(row.current_reserved_units)}</td>
+                  <td data-label="ATP">{units(row.current_available_to_promise)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
 
 function FormError({ error }: { error: string | null }) {
   return error ? (

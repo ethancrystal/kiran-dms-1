@@ -27,7 +27,7 @@ const DUPLICATE = "23505";
 const CHECK = "23514";
 const BAG_LIMIT_PAISA = 50_000_000;
 const BAG_LOAD = 20;
-const OPENING_STOCK = 100;
+const OPENING_STOCK = 200;
 const SKU1_PAISA = 120_000; // Rs 1,200
 const SKU2_PAISA = 50_000; // Rs 500
 const PIN_LAT = 24.9;
@@ -777,22 +777,43 @@ describe("the office approves a submission: the official record is written once 
         "postgres",
         `create temp table mid on commit drop as
          select o.status::text status, (select sum(x.remaining)::int from app.order_lines_left(o.id) x) remaining,
-                (select i.total_paisa::int from public.invoice i where i.order_id = o.id) total
+                (select i.total_paisa::int from public.invoice i where i.order_id = o.id) total,
+                app.reserved_order_qty('${SKU1}')::int reserved
          from public.sales_order o where o.client_id = '${o}';`,
       ],
       submit(s2, o),
       approve(s2, id()),
       [
+        "manager",
+        `select set_config('inventory.sales_report',
+          (select to_jsonb(r)::text
+             from app.office_inventory_sales_report(current_date, current_date, 'office', '${fx.repA.id}') r
+            where r.sku_id = '${SKU1}' limit 1), true);`,
+      ],
+      [
         "postgres",
         `select (select row_to_json(mid) from mid) mid, o.status::text status,
-                (select array_agg(i.total_paisa::int order by i.total_paisa desc) from public.invoice i where i.order_id = o.id) totals
+               (select array_agg(i.total_paisa::int order by i.total_paisa desc) from public.invoice i where i.order_id = o.id) totals,
+               app.reserved_order_qty('${SKU1}')::int reserved,
+               current_setting('inventory.sales_report')::jsonb sales_report
          from public.sales_order o where o.client_id = '${o}';`,
       ],
     ]);
     expect(r).toEqual({
-      mid: { status: "partially_delivered", remaining: ORDER_OF_THREE - HANDED, total: HANDED * SKU1_PAISA },
+      mid: {
+        status: "partially_delivered",
+        remaining: ORDER_OF_THREE - HANDED,
+        total: HANDED * SKU1_PAISA,
+        reserved: ORDER_OF_THREE - HANDED,
+      },
       status: "delivered",
       totals: [HANDED * SKU1_PAISA, (ORDER_OF_THREE - HANDED) * SKU1_PAISA],
+      reserved: 0,
+      sales_report: expect.objectContaining({
+        delivered_units: ORDER_OF_THREE,
+        channel: "office",
+        rep_id: fx.repA.id,
+      }),
     });
   });
 

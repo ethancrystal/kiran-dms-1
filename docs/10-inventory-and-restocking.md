@@ -20,7 +20,7 @@ Consumables        [Dummy] Foils, caps, gloves      per pack
 
 Each SKU will carry: Kiran label, variant name, **size (ml/L or g/kg)**, **net weight**, pack type, units per carton, barcode if present, and shelf life — fields exist for all of these; the values come from MJ.
 
-Approved, not built (D-37, D-39, D-41): the owner or manager adds products with a picture and a description (INV-13) and sets SKU and per-salon prices with a reason (ORD-07). All salons see the same active catalogue, each with its own price. Rep and Salon catalogue surfaces may show boolean availability only; exact quantities, receipt/source metadata, locations, movements, reservations and count records are office-only. Cost is never on these screens. The salon's catalogue is built in slice 6 (`app.salon_catalogue`, migration 20261105150000, not verified): active SKUs of active products with a list price, picture path, description and the salon's own price else list; no quantity, location or cost. A salon request reserves no stock: stock moves only when the office's order is delivered.
+The owner or manager maintains products, pictures, descriptions, SKU prices and salon prices under the existing catalogue controls (INV-13, ORD-07). Rep and Salon catalogue responses show permitted prices and boolean availability only; exact quantities, receipt/source metadata, locations, movements, reservations and count records remain office-only. Cost is never on those screens. The anonymous inventory extension keeps the existing `app.salon_catalogue` and Rep catalogue search on the canonical SKU model; it does not add a catalogue or stock engine.
 
 - `product_group.default_cycle_days` seeds the repeat-cycle engine (doc 02) — e.g., Color 21, Developer 21, Shampoo 30, Treatment 30, Styling 45.
 - `product.brand_label` is Kiran's public name; the supplier never appears (doc 07).
@@ -51,6 +51,14 @@ Stock on hand anywhere = Σ `stock_movement` for that location and SKU. Nothing 
 | `adjustment` | ± at a location | Never from a rep; from a count variance | Approval; owner above threshold; always in digest |
 
 All movements are append-only (doc 04). "Negative stock" at any location is a hard integrity error that the nightly job and the sync path both refuse.
+
+### 3a. Availability, demand and order reservations
+
+The anonymous inventory continuation (migrations `20261212005000` and `20261212010000`) uses the existing `stock_movement`, `sales_order`, `sales_order_line` and `delivery_line` records. A request or cart does not consume stock. Rep, Salon and Office request/order paths check live warehouse availability before saving or creating; a confirmed order reserves available-to-promise stock, cancellation releases the reservation, and actual delivered lines reduce the remaining reservation. A delivery creates the canonical sale movement only for units actually delivered. The movement guard and order confirmation serialize by SKU so concurrent orders cannot oversell.
+
+An unavailable catalogue, request or order attempt records one idempotent demand signal linked to its authenticated Rep, Salon-member or Office actor, as applicable. Owner-only in-app alerts provide unread counts and detail; no email or SMS is sent. The report at `app.office_inventory_sales_report` requires Owner or Manager AAL2 and filters delivered units by SKU, channel, rep and date range. It also shows opening-to-closing warehouse movement reconciliation, period-end reservations and current physical/reserved/available-to-promise totals. Warehouse totals repeat on grouped sales rows and are not additive across Rep/channel rows.
+
+This code is not end-to-end verified. The targeted database tests pass for stockout dedupe, request non-consumption, order reservation/cancellation, partial delivery, actual sales and the AAL2 report. Full database-suite baseline and real-stack role E2E limitations are recorded in `docs/log/2026-12-11-anonymous-inventory-workflow.md`; no production migration state is asserted. Supplier identities, commercial records, alias mapping, and the supplier Vault remain out of scope and incomplete.
 
 ## 4. Counting rhythm
 
