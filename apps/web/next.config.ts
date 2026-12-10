@@ -2,8 +2,8 @@ import withSerwistInit from "@serwist/next";
 import type { NextConfig } from "next";
 
 // Security headers (doc 06 §7). CSP is tightened per route once the app has real assets.
-// Loopback http stays allowed for images as well as fetches: the local Supabase stack serves signed
-// picture URLs over http://127.0.0.1, and the hosted project is https either way.
+// Loopback http is allowed only for the local Supabase port 54321, for images and
+// fetches; the hosted project is https and no other loopback port is allowed.
 // X-Frame-Options and the CSP framing lock stay on in every build (H-16: no dev exemption).
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
@@ -14,7 +14,7 @@ const securityHeaders = [
   {
     key: "Content-Security-Policy",
     value:
-      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://127.0.0.1:* http://localhost:*; font-src 'self' data:; connect-src 'self' https: wss: http://127.0.0.1:* http://localhost:*; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://127.0.0.1:54321 http://localhost:54321; font-src 'self' data:; connect-src 'self' https: wss: http://127.0.0.1:54321 http://localhost:54321; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
   },
 ];
 
