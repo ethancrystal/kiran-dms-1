@@ -156,7 +156,7 @@ export interface AppRpcMap {
       p_received_on: string;
       p_operational_note?: "quantity_verified" | "packaging_checked" | "storage_checked" | null;
     },
-    { replay: boolean; lines?: number; units?: number; client_id?: string }
+    { replay: boolean; conflict?: boolean; lines?: number; units?: number; client_id?: string }
   >;
   office_restock_suggestions: RpcSpec<{ p_cover_days?: number; p_history_days?: number }, RestockSuggestionRow[]>;
   office_record_stock_lot: RpcSpec<

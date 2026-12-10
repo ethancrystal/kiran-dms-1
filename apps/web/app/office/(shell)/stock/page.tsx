@@ -37,6 +37,7 @@ type IssueLine = { sku: string; qty: string };
 type ReceiptLine = { sku: string; qty: string };
 type ReceiptResult = {
   replay: boolean;
+  conflict?: boolean;
   lines?: number;
   units?: number;
   client_id?: string;
@@ -1118,8 +1119,14 @@ function GoodsInForm({
             p_received_on: receivedOn,
             p_operational_note: operationalNote || null,
           });
-          // The batch id is spent either way (received, or reported as already received): a fresh one for the next receipt.
+          // A successful batch, replay or conflict consumes this id; the next attempt needs a fresh identity.
           renew();
+          if (r.conflict) {
+            setReport(
+              `Batch ${key} was already used with different receipt details. Nothing was received. Review the receipt and submit again with the new batch id.`,
+            );
+            return;
+          }
           if (r.replay) {
             // The database's own replay report (H-08), shown with the fields it returned: this batch was
             // already received, nothing was applied again.
