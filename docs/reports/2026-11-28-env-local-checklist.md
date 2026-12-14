@@ -24,7 +24,6 @@ Currently **dead** in `apps/web/.env.local` and removed in the alignment below: 
 | `KIRAN_DB_URL` | [scripts/apply-kiran-migrations.mjs](<scripts/apply-kiran-migrations.mjs>) | only when applying migrations | Hard-guarded: refuses a connection string that is not the canonical project, and refuses to run ahead of the last applied migration |
 | `KIRAN_TEST_DATABASE_URL` | db:test override | optional | Overrides the embedded Postgres; tests share the DB and run in file order |
 | `KIRAN_STAGING_URL`, `KIRAN_STAGING_ANON_KEY` | [scripts/staging-smoke.mjs](<scripts/staging-smoke.mjs>) | only for a staging smoke | Exits 2 with instructions if missing; staging stays read-only (H-19) |
-| `KIRAN_SENSITIVE_TERMS` | [scripts/activity-log-check.mjs](<scripts/activity-log-check.mjs>) | optional | Currently empty → "supplier names are not being blocked"; set it when MJ supplies the terms |
 | `DATABASE_URL`, `SUPABASE_SESSION_POOLER` | conventions for ad-hoc probes | optional | Kept for convenience; no script requires them |
 | `KIRAN_STACK_DB_URL`, `KIRAN_STACK_MAILPIT_URL` | **not user config** | — | `scripts/e2e-stack-run.mjs` computes and injects them for its children |
 | `CI`, `INIT_CWD`, `NODE_ENV` | framework/tooling | — | Provided by the environment, never set by hand |
@@ -63,7 +62,9 @@ SUPABASE_SESSION_POOLER=postgresql://postgres.nwxidylbfeciungrqdkm:<password>@aw
 # KIRAN_TEST_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:54322/postgres
 # KIRAN_STAGING_URL=https://<ref>.supabase.co
 # KIRAN_STAGING_ANON_KEY=<anon key>
-# KIRAN_SENSITIVE_TERMS=
 ```
+
+`KIRAN_SENSITIVE_TERMS` is no longer consumed: the owner-listed exact-name scanner was removed
+under B-15(a). Do not add supplier identifiers to CI; the generic wording and credential checks remain.
 
 **Verify after any edit:** `pnpm env:check` — it fails on duplicate keys, a non-canonical project ref, files disagreeing, or a `DATABASE_URL` that resolves elsewhere than the app's project.

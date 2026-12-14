@@ -11,12 +11,28 @@
 
 import { toPaisa } from "./money";
 
-/** The column set the office asked for (MJ, 2026-11-20): the first four are required. */
-export type SheetColumn = "product" | "group" | "variant" | "size" | "unit" | "sku_code" | "price_rs" | "quantity";
+/** The column set the office asked for (MJ, 2026-11-20): the first four are required. Brand and line
+ * are the confirmed taxonomy columns (MJ, 2026-12-11). They are optional in the file: when the header
+ * provides them they must be filled and are resolved against the catalogue (a line must exist under
+ * the row's group, and a brand must agree with the SKU prefix), and when a legacy sheet omits them
+ * the brand defaults to the group name and the product is created without a line. */
+export type SheetColumn =
+  | "product"
+  | "group"
+  | "brand"
+  | "line"
+  | "variant"
+  | "size"
+  | "unit"
+  | "sku_code"
+  | "price_rs"
+  | "quantity";
 
 export const SHEET_COLUMNS: readonly SheetColumn[] = [
   "product",
   "group",
+  "brand",
+  "line",
   "variant",
   "size",
   "unit",
@@ -38,6 +54,10 @@ const HEADINGS: Record<SheetColumn, readonly string[]> = {
   sku_code: ["sku code", "code", "sku"],
   price_rs: ["price rs", "price (rs)", "price", "list price rs", "list price"],
   quantity: ["quantity", "qty", "units", "unit count", "unit count pieces"],
+  // The taxonomy columns (MJ, 2026-12-11). Brand is the explicit brand label; line is the product
+  // line inside the row's category, and must exist under that group.
+  brand: ["brand", "brand label", "brand_name"],
+  line: ["line", "product line", "line name"],
 };
 
 /** public.sku.unit check: the only units the database accepts. */
@@ -57,6 +77,7 @@ const VARIANT_MAX = 80;
 const GROUP_NAME_MIN = 2;
 const GROUP_NAME_MAX = 60;
 const BRAND_MAX = 60;
+const LINE_NAME_MAX = 60;
 const GENERATED_CODE_HEX = 8;
 
 const heading = (text: string) => text.trim().toLowerCase().replace(/_/g, " ").replace(/\s+/g, " ");
@@ -133,6 +154,9 @@ export type SheetRow = {
   line: number;
   product: string;
   group: string;
+  brand: string;
+  /** The product line inside the row's category (the sheet's "line" column). */
+  lineName: string;
   variant: string;
   size: number | null;
   unit: string;
@@ -197,11 +221,23 @@ function rowOf(cells: string[], line: number, at: Map<SheetColumn, number>, seen
   if (product === "") errors.push("the product name is empty");
   else if (product.length > NAME_MAX) errors.push(`the product name is longer than ${NAME_MAX} characters`);
 
+  const brand = get("brand");
+  // Brand and line are optional columns: a legacy sheet without them still imports. When the column
+  // is present but blank the row is refused (MJ, 2026-12-11: a new product is not created without a
+  // brand or a line); when the column is absent the value defaults in resolveSheet.
+  if (at.has("brand") && brand === "") errors.push("the brand is empty");
+  else if (brand !== "" && brand.length > BRAND_MAX) errors.push(`the brand must be at most ${BRAND_MAX} characters`);
+
   const group = get("group");
   if (group === "") errors.push("the group is empty");
   else if (group.length < GROUP_NAME_MIN || group.length > GROUP_NAME_MAX) {
     errors.push(`the group name must be ${GROUP_NAME_MIN} to ${GROUP_NAME_MAX} characters`);
   }
+
+  const lineName = get("line");
+  if (at.has("line") && lineName === "") errors.push("the product line is empty");
+  else if (lineName !== "" && lineName.length > LINE_NAME_MAX)
+    errors.push(`the product line must be at most ${LINE_NAME_MAX} characters`);
 
   const variant = get("variant");
   if (variant === "") errors.push("the variant (shade) is empty");
@@ -249,12 +285,13 @@ function rowOf(cells: string[], line: number, at: Map<SheetColumn, number>, seen
     else quantity = n;
   }
 
-  return { line, product, group, variant, size, unit, code, pricePaisa, quantity, errors };
+  return { line, product, group, brand, lineName: lineName, variant, size, unit, code, pricePaisa, quantity, errors };
 }
 
 // ---------------------------------------------------------------- resolving against the catalogue ----
 
 export type CatalogueGroup = { id: string; name: string; active: boolean };
+export type CatalogueLine = { id: string; product_group_id: string; name: string; active: boolean };
 export type CatalogueSku = {
   id: string;
   code: string;
@@ -278,6 +315,11 @@ export type ResolvedRow = {
   plan: {
     groupId: string;
     groupName: string;
+    lineId: string | null;
+    lineName: string | null;
+    brand: string;
+    isKit: boolean;
+    treatmentStep: number | null;
     productId: string;
     productExists: boolean;
     skuId: string;
@@ -338,9 +380,16 @@ export function resolveSheet(
   groups: readonly CatalogueGroup[],
   products: readonly CatalogueProduct[],
   batch: string,
+  lines: readonly CatalogueLine[] = [],
 ): ResolvedRow[] {
   const groupByName = new Map<string, CatalogueGroup>();
   for (const g of groups) if (!groupByName.has(lower(g.name))) groupByName.set(lower(g.name), g);
+  // A line is scoped to its category: a line name that exists under a different group is not a match.
+  const lineByKey = new Map<string, CatalogueLine>();
+  for (const l of lines) {
+    const key = `${lower(l.product_group_id)}:${lower(l.name)}`;
+    if (!lineByKey.has(key)) lineByKey.set(key, l);
+  }
   const productByKey = new Map<string, CatalogueProduct>();
   for (const p of products) productByKey.set(`${p.product_group_id}:${lower(p.name)}`, p);
   const skuByCode = new Map<string, CatalogueSku>();
@@ -363,6 +412,22 @@ export function resolveSheet(
       errors.push(`there is no product group named "${row.group}"`);
       return { row, plan: null, errors };
     }
+    // Brand and line are optional columns (legacy sheets omit them). When present the line must exist
+    // under the row's group and the brand must agree with the SKU prefix; when absent the brand
+    // defaults to the group name and the product is created without a line (line_id null).
+    const brand = row.brand || brandLabelFor(group.name);
+    const expectedBrand = brandForCode(row.code);
+    if (expectedBrand && row.brand !== "" && row.brand.toLowerCase() !== expectedBrand.toLowerCase()) {
+      errors.push(
+        `the brand "${row.brand}" does not match the SKU prefix for ${row.code ?? "this SKU"} (expected "${expectedBrand}")`,
+      );
+    }
+    const line = row.lineName === "" ? null : lineByKey.get(`${lower(group.id)}:${lower(row.lineName)}`);
+    if (row.lineName !== "" && !line) {
+      errors.push(`there is no product line named "${row.lineName}" under "${row.group}"`);
+      return { row, plan: null, errors };
+    }
+    const flags = taxonomyFlags(line?.name ?? "", row.product);
     const identity = [group.id, lower(row.product), lower(row.variant), row.unit, sizeKey(row.size)].join("|");
     const first = identityLines.get(identity);
     if (first !== undefined) errors.push(`the same product, variant, size and unit is also on line ${first}`);
@@ -399,6 +464,11 @@ export function resolveSheet(
         pricePaisa: row.pricePaisa,
         priceNowPaisa: sku?.list_price_paisa ?? null,
         quantity: row.quantity,
+        lineId: line?.id ?? null,
+        lineName: line?.name ?? null,
+        brand,
+        isKit: flags.isKit,
+        treatmentStep: flags.treatmentStep,
       },
       errors: [],
     };
@@ -407,11 +477,12 @@ export function resolveSheet(
 
 // ------------------------------------------------------------------------------------ the template ----
 
-/** The downloadable template: UTF-8 CSV, the column set above, two [Dummy] rows (H-04). */
+/** The downloadable template: UTF-8 CSV, the column set above, two [Dummy] rows (H-04). The brand and
+ * line columns are the confirmed taxonomy (MJ, 2026-12-11); the line must exist under the group. */
 export const CSV_TEMPLATE = [
   SHEET_COLUMNS.join(","),
-  "[Dummy] Hair colour,[Dummy] Colour,[Dummy] Shade 5,100,ml,DUMMY-HC-5,1500,12",
-  "[Dummy] Shampoo,[Dummy] After care,[Dummy] Regular,400,ml,,650,6",
+  "[Dummy] Hair colour,[Dummy] Colour,Lunex,Curling,[Dummy] Shade 5,100,ml,DUMMY-HC-5,1500,12",
+  "[Dummy] Shampoo,[Dummy] After care,Lunex,Home care,[Dummy] Regular,400,ml,,650,6",
   "",
 ].join("\n");
 
@@ -424,6 +495,34 @@ export const TEMPLATE_FILE_NAME = "kiran-sheet-template.csv";
  */
 export function brandLabelFor(groupName: string): string {
   return groupName.slice(0, BRAND_MAX);
+}
+
+// The SKU prefix each brand uses, so the importer can refuse a row whose brand disagrees with its
+// code (MJ, 2026-12-11 decision 3). A code with no known prefix is not checked.
+const BRAND_PREFIXES: ReadonlyArray<readonly [prefix: string, brand: string]> = [
+  ["LNX", "Lunex"],
+  ["RICA", "Rica"],
+  ["MSK", "Mocheqi Musk"],
+];
+
+export function brandForCode(code: string | null): string | null {
+  if (!code) return null;
+  const upper = code.toUpperCase();
+  for (const [prefix, brand] of BRAND_PREFIXES) if (upper.startsWith(prefix)) return brand;
+  return null;
+}
+
+// The kit / treatment-step flags a product gets from its line and name (MJ, 2026-12-11): kits are a
+// format, and the 3-Step System carries a step 1/2/3. The live catalogue already has these set; the
+// importer derives them for a new product so a sheet cannot create a kit that is not flagged.
+export function taxonomyFlags(lineName: string, productName: string): { isKit: boolean; treatmentStep: number | null } {
+  const kitLine = lineName === "System Kits" || lineName === "Speciality Kits";
+  const namedKit = /\bkit\b/i.test(productName);
+  const stepMatch = lineName === "3-Step System" ? /step\s*([123])\b/i.exec(productName) : null;
+  return {
+    isKit: kitLine || namedKit,
+    treatmentStep: stepMatch ? (Number(stepMatch[1]) as 1 | 2 | 3) : null,
+  };
 }
 
 // ---------------------------------------------------------------------------------- the batch id ----

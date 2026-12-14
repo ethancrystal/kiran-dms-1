@@ -94,7 +94,7 @@ erDiagram
 | **invoice_draft_version** | Display text for the next invoice of an order: notes, payment instructions, a description per SKU; version per order, latest counts | **Append-only** (P1-31, D-49), migration 20261105220000. Never carries quantity, price, discount or SKU identity |
 | **invoice_snapshot** | The issued invoice as it was printed (document, hash), one per invoice | **Append-only**, written by an AFTER INSERT trigger on invoice in the issuing transaction (D-49). Reprints and the salon read it; payments and the acknowledgement are overlaid live |
 | **delivery_signature**, **delivery_signature_image**, **delivery_signature_use**, **delivery_signature_access** | The salon's acknowledgement of exactly the goods (hash, signatory, statement version, device, time), its private picture, the delivery it made final, and each opening of the picture | **Append-only**; no API role reads the first two; a delivery is final only with a signed, unused acknowledgement plus approval (D-49) |
-| **credit_note** | id, invoice_id, amount, reason (`return`/`price_correction`/`write_off`), return_id, approval_id, issued_by | Owner approval required above threshold; write-offs owner-only |
+| **credit_note** | id, invoice_id, amount, reason (`return`/`price_correction`/`write_off`), return_id, approval_id, issued_by | Owner approval required above threshold; a write-off is decided by the owner or a manager at any amount, never by its own maker (MJ, 2026-11-20, migration 20261120020000) |
 | **return** | id, delivery_id, salon_id, rep_id, lines (jsonb), reason, photo_url, status (`requested`/`accepted`/`rejected`), accepted_by, quarantine_movement_id | Stock goes to quarantine location until accepted |
 
 ### Money

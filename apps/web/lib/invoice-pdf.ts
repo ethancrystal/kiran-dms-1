@@ -1,6 +1,7 @@
 import { readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import PDFDocument from "pdfkit";
+import { settlementLabel } from "./billing-path";
 import { fullDay, type InvoiceDocument, ONLY_VALID_PROOF } from "./documents";
 import { rupees } from "./money";
 
@@ -180,7 +181,7 @@ export function createInvoicePdfLayout(doc: InvoiceDocument): InvoicePdfLayout {
     invoiceMetadata: [
       ["Invoice date", formatDate(doc.issue_date ?? doc.issued_at)],
       ["Order reference", doc.order_reference ?? ""],
-      ["Payment terms", doc.plan?.name ?? doc.plan?.code ?? ""],
+      ["Payment terms", settlementLabel(doc.plan?.code) || doc.plan?.name || ""],
     ].filter((entry): entry is [string, string] => Boolean(entry[1])),
     customerLines: [
       customer.name ? `Name: ${customer.name}` : null,

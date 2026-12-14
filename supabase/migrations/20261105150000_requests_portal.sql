@@ -224,13 +224,13 @@ begin
                 or (e.val ->> 'sku_id') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
                 or not (case when jsonb_typeof(e.val -> 'qty') = 'number' and (e.val ->> 'qty') ~ '^[0-9]{1,5}$'
                              then (e.val ->> 'qty')::integer between 1 and 10000 else false end)) then
-    raise exception using errcode = '22023', message = 'every line needs a SKU and a whole quantity of 1 to 10000';
+    raise exception using errcode = '22023', message = 'every line needs an active, priced SKU, a quantity of 1 to 10000 and a unit price above 0 and at most the list price';
   end if;
   if exists (select 1 from jsonb_array_elements(p_lines) e(val)
              left join public.sku k on k.id = (e.val ->> 'sku_id')::uuid
              left join public.product p on p.id = k.product_id
              where k.id is null or not k.active or not p.active or k.list_price_paisa is null) then
-    raise exception using errcode = '22023', message = 'every line needs an active, priced product from the catalogue';
+    raise exception using errcode = '22023', message = 'every line needs an active, priced SKU, a quantity of 1 to 10000 and a unit price above 0 and at most the list price';
   end if;
   if (select count(distinct (e.val ->> 'sku_id')::uuid) from jsonb_array_elements(p_lines) e(val)) <> jsonb_array_length(p_lines) then
     raise exception using errcode = '22023', message = 'a product appears once in a request';

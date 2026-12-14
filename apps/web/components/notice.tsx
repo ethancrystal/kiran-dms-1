@@ -1,6 +1,9 @@
 "use client";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
+import posthog from "posthog-js";
 import type { ReactNode } from "react";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { supabaseBrowser } from "@/lib/supabase/browser";
 /**
  * One polite notice channel for all three surfaces (audit F8). A save, a refusal or a background
  * refresh calls notify(); a single live region announces it. Messages marked persist survive the
@@ -54,6 +57,31 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
       timers.current = [];
     };
   }, [push]);
+
+  useEffect(() => {
+    let identifiedUserId: string | null = null;
+    const identify = (user: { id: string; email?: string | null }) => {
+      if (identifiedUserId === user.id) return;
+      if (identifiedUserId) posthog.reset();
+      posthog.identify(user.id, user.email ? { email: user.email } : {});
+      identifiedUserId = user.id;
+    };
+    const auth = supabaseBrowser().auth;
+    const { data } = auth.onAuthStateChange((event: AuthChangeEvent, session: Session | null) => {
+      if (event === "SIGNED_OUT") {
+        posthog.reset();
+        identifiedUserId = null;
+      } else if (session?.user && (event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "USER_UPDATED")) {
+        identify(session.user);
+      }
+    });
+
+    void auth.getSession().then(({ data: { session } }: { data: { session: Session | null } }) => {
+      if (session?.user) identify(session.user);
+    });
+
+    return () => data.subscription.unsubscribe();
+  }, []);
 
   const notify = useCallback(
     (message: string, options: NotifyOptions = {}) => {

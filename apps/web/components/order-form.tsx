@@ -1,10 +1,12 @@
 "use client";
+import posthog from "posthog-js";
 import { useEffect, useRef, useState } from "react";
 import { FormErrorSummary } from "@/components/form-error-summary";
+import { orderPlanChoices } from "@/lib/billing-path";
 import { type FieldError, generalError, orderErrors } from "@/lib/form-validation";
 import { rupees, toPaisa } from "@/lib/money";
 import { signedImageUrls } from "@/lib/product-images";
-import { db, rows, rpc } from "@/lib/rpc";
+import { db, mySession, type Role, rows, rpc } from "@/lib/rpc";
 import { label } from "@/lib/salons";
 
 /** A line of a request as the office reads it: a SKU and a quantity, and the price the database would take. */
@@ -64,12 +66,6 @@ type Rep = { id: string; full_name: string };
 type RepLink = { rep: { id: string; full_name: string; role: string; status: string } | null };
 type Line = { key: string; skuId: string; qty: string; price: string };
 
-// The plans of public.plan_code (migration 0012); the database checks the salon may use the plan.
-const PLANS: Array<[string, string]> = [
-  ["CASH", "Cash"],
-  ["INST2", "2 installments"],
-  ["INST4", "4 installments"],
-];
 const MAX_LINES = 50; // app.build_order: an order has 1 to 50 lines.
 const SALON_LIMIT = 500;
 // Rupees as typed: up to 9 digits and 2 decimals (lib/money.ts toPaisa).
@@ -87,22 +83,6 @@ const skuText = (s: Sku, salonPrice: number | undefined) =>
   `${s.code} · ${s.product?.name ?? "Product"} ${s.variant} · ${rupees(Number(s.list_price_paisa))}${
     salonPrice === undefined ? "" : ` · salon price ${rupees(salonPrice)}`
   }`;
-
-/** Filters SKUs by whitespace-separated search terms, preserving currently selected SKU */
-function getFilteredSkus(skus: Sku[], query: string | undefined, selectedId: string): Sku[] {
-  const q = (query ?? "").trim().toLowerCase();
-  if (!q) return skus;
-  const terms = q.split(/\s+/).filter(Boolean);
-  const filtered = skus.filter((s) => {
-    const text = `${s.code} ${s.product?.name ?? ""} ${s.variant}`.toLowerCase();
-    return terms.every((t) => text.includes(t));
-  });
-  if (selectedId && !filtered.some((s) => s.id === selectedId)) {
-    const selected = skus.find((s) => s.id === selectedId);
-    if (selected) return [selected, ...filtered];
-  }
-  return filtered;
-}
 
 /**
  * The reps who may deliver an order for this salon (R4, A-16): its directly assigned rep when it has
@@ -189,8 +169,10 @@ export function OrderForm({
   const [salonPrices, setSalonPrices] = useState<Record<string, number>>({});
   const [pictures, setPictures] = useState<Record<string, string>>({});
   const [plan, setPlan] = useState("CASH");
+  const [role, setRole] = useState<Role | null>(null);
+  // Null until this salon's credit row is read. Credit stays hidden until then.
+  const [gate, setGate] = useState<{ planEligibility: string; blocked: boolean } | null>(null);
   const [lines, setLines] = useState<Line[]>(() => linesOf(card));
-  const [lineFilters, setLineFilters] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [errors, setErrors] = useState<FieldError[]>([]);
   const formRef = useRef<HTMLFormElement>(null);
@@ -236,6 +218,43 @@ export function OrderForm({
     };
     void read();
   }, [card]);
+
+  useEffect(() => {
+    const read = async () => {
+      try {
+        setRole((await mySession())?.role ?? null);
+      } catch (e) {
+        setRole(null);
+        setLoadError((e as Error).message);
+      }
+    };
+    void read();
+  }, []);
+
+  // Credit is offered only after the owner has allowed it (plan eligibility INST2 or INST4, not blocked).
+  useEffect(() => {
+    setGate(null);
+    setPlan("CASH");
+    if (!salonId) return;
+    const read = async () => {
+      try {
+        const status =
+          (await rpc<Array<{ plan_eligibility: string; blocked: boolean }>>("salon_credit_status", {
+            p_salon_id: salonId,
+          })) ?? [];
+        const row = status[0];
+        setGate(
+          row
+            ? { planEligibility: row.plan_eligibility, blocked: Boolean(row.blocked) }
+            : { planEligibility: "CASH", blocked: false },
+        );
+      } catch (e) {
+        setGate({ planEligibility: "CASH", blocked: true });
+        setLoadError((e as Error).message);
+      }
+    };
+    void read();
+  }, [salonId]);
 
   // The salon's own prices (D-37). Shown on the lines; the database applies them to a line sent with no price.
   useEffect(() => {
@@ -290,6 +309,12 @@ export function OrderForm({
   const setLine = (key: string, change: Partial<Line>) =>
     setLines((all) => all.map((l) => (l.key === key ? { ...l, ...change } : l)));
   const salonName = card ? (card.salon_name ?? "Unnamed salon") : (salons.find((s) => s.id === salonId)?.name ?? "Unnamed salon");
+  const planChoices = orderPlanChoices({
+    role,
+    planEligibility: gate?.planEligibility ?? null,
+    blocked: gate ? gate.blocked : true,
+  });
+  const selectedPlan = planChoices.some((c) => c.code === plan) ? plan : "CASH";
 
   return (
     <form
@@ -307,35 +332,26 @@ export function OrderForm({
           return;
         }
         try {
-          const availability = await Promise.all(
-            lines.map((line) =>
-              rpc<{ available: boolean }>("check_stock_request", {
-                p_client_id: clientId,
-                p_sku_id: line.skuId,
-                p_qty: Number(line.qty),
-                p_channel: "office",
-                p_salon_id: salonId,
-              }),
-            ),
-          );
-          if (availability.some((result) => !result?.available)) {
-            setClientId(crypto.randomUUID());
-            throw new Error("One or more requested products are not available in the requested quantity.");
-          }
-          const order = await rpc<CreatedOrder | null>("office_create_order", {
+          const order = await rpc<CreatedOrder>("office_create_order", {
             p_client_id: clientId,
             p_salon_id: salonId,
-            p_plan: plan,
+            p_plan: selectedPlan,
             p_lines: linesPayload(lines),
             p_assigned_rep_id: repId || null,
             p_intake_card_id: card?.card_id ?? null,
             // The version the office looked at: the database refuses the order if the request changed since.
             p_card_version: card?.version ?? null,
           });
-          if (!order) {
-            setClientId(crypto.randomUUID());
-            throw new Error("One or more requested products are not available in the requested quantity.");
-          }
+          posthog.capture("office_order_created", {
+            source: card ? `${card.submitter_kind}_request_form` : "direct",
+            line_count: lines.length,
+            plan,
+            total_paisa: order.total_paisa,
+            status: order.status,
+            has_assigned_rep: Boolean(repId),
+            has_credit_hold: Boolean(order.hold_credit),
+            has_discount_hold: Boolean(order.hold_discount),
+          });
           setLines([newLine()]);
           setRepId("");
           setPlan("CASH");
@@ -395,18 +411,9 @@ export function OrderForm({
         <fieldset key={l.key} className="inline-form">
           <legend>Line {n + 1}</legend>
           <label htmlFor={`sku-${l.key}`}>Product {n + 1}</label>
-          <input
-            id={`sku-search-${l.key}`}
-            type="text"
-            placeholder="Search products (e.g. botox, 40 vol, serum)..."
-            value={lineFilters[l.key] ?? ""}
-            onChange={(e) => setLineFilters((prev) => ({ ...prev, [l.key]: e.target.value }))}
-            autoComplete="off"
-            data-testid={`sku-search-${n + 1}`}
-          />
           <select id={`sku-${l.key}`} value={l.skuId} onChange={(e) => setLine(l.key, { skuId: e.target.value })}>
             <option value="">Choose a product</option>
-            {getFilteredSkus(skus, lineFilters[l.key], l.skuId).map((s) => (
+            {skus.map((s) => (
               <option key={s.id} value={s.id}>
                 {skuText(s, salonPrices[s.id])}
               </option>
@@ -457,13 +464,17 @@ export function OrderForm({
       </p>
 
       <label htmlFor="order-plan">Plan</label>
-      <select id="order-plan" value={plan} onChange={(e) => setPlan(e.target.value)}>
-        {PLANS.map(([code, text]) => (
-          <option key={code} value={code}>
-            {text}
+      <select id="order-plan" value={selectedPlan} onChange={(e) => setPlan(e.target.value)}>
+        {planChoices.map((choice) => (
+          <option key={choice.code} value={choice.code}>
+            {choice.label}
           </option>
         ))}
       </select>
+      {role === "manager" && <p className="muted">Cash. A manager cannot choose credit.</p>}
+      {role === "owner" && planChoices.length === 1 && (
+        <p className="muted">Cash. Credit appears here only after you allow this salon to buy on credit.</p>
+      )}
 
       <label htmlFor="order-rep">Delivering rep</label>
       <select id="order-rep" value={repId} onChange={(e) => setRepId(e.target.value)} disabled={!salonId}>

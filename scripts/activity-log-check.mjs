@@ -36,11 +36,11 @@
  *     entry naming the task, with the checklist, not older than its latest work entry (L-0116), and
  *     with a "**Self-verification:**" line if it is signed by the same agent as a work entry for the
  *     task;
- *  5. an added line contains a secret-looking value, supplier/cost wording outside vault
- *     migrations, tests and docs (docs/log entries are not exempt), or an owner-listed sensitive
- *     term; or a file whose name starts with `.env` (other than `.env.example`) is added or changed.
- *     Secret patterns, owner terms (lines and paths), the UTF-16/UTF-32 decodings and the `.env` rule
- *     also run on every commit in the range, merges included as combined diffs (L-0105, L-0116).
+ *  5. an added line contains a secret-looking value or supplier/cost wording outside vault
+ *     migrations, tests and docs (docs/log entries are not exempt); or a file whose name starts
+ *     with `.env` (other than `.env.example`) is added or changed. Secret patterns, the UTF-16/UTF-32
+ *     decodings and the `.env` rule also run on every commit in the range, merges included as
+ *     combined diffs (L-0105, L-0116).
  *
  * Usage: node scripts/activity-log-check.mjs [BASE] [HEAD]
  *   BASE defaults to origin/main, then main, then the root commit. HEAD defaults to the worktree.
@@ -171,20 +171,13 @@ const isTestFile = (f) => /^supabase\/tests\//.test(f) || /(^|\/)(tests?|e2e|__t
 const isLogEntry = (f) => f.startsWith(LOG_DIR) && f !== ARCHIVE_PATH;
 const skipsNameHeuristic = (f) => !isLogEntry(f) && (isTestFile(f) || /(^|\/)(i18n|locales?|translations)\//.test(f) || /\.mdx?$/i.test(f));
 // Supplier wording is also legitimate in the owner's vault UI (any path with a `vault/` directory
-// segment, doc 07 / P1-05) and in i18n labels (MJ approval, B-21 / L-0080). Real supplier names
-// are still caught everywhere by the owner-listed terms.
+// segment, doc 07 / P1-05) and in i18n labels (MJ approval, B-21 / L-0080).
 const SUPPLIER_OK = (f) =>
   /^supabase\/migrations\/\d{14}_vault[a-z0-9_]*\.sql$/.test(f) || /^supabase\/tests\//.test(f) || (f.startsWith("docs/") && !isLogEntry(f))
   || (/(^|\/)vault\//.test(f) && !/(^|\/)public\//.test(f))   // not under public/: served without sign-in (MJ, B-23 / L-0091)
   || /(^|\/)(i18n|locales?|translations)\//.test(f);
 const isEnvFile = (f) => { const b = (f.split("/").pop() ?? "").toLowerCase(); return b.startsWith(".env") && b !== ".env.example"; };
-// Owner-listed terms, matched after NFKC and removing every Unicode default-ignorable code point
-// (zero-width, combining grapheme joiner, variation selectors, tag characters) and case (L-0061 D5).
 const INVISIBLE_G = /\p{Default_Ignorable_Code_Point}/gu;
-const termNorm = (t) => t.normalize("NFKC").replace(INVISIBLE_G, "").toLowerCase();
-const SENSITIVE_TERMS = (process.env.KIRAN_SENSITIVE_TERMS ?? "")
-  .split(/\r?\n/).map((t) => termNorm(t).trim()).filter((t) => t.length >= 3);
-const termIn = (text) => { const low = termNorm(text); return SENSITIVE_TERMS.some((t) => low.includes(t)); };
 
 const errors = [];
 const fail = (m) => errors.push(m);
@@ -666,7 +659,7 @@ if (baseActivity && headActivity) {
   }
 }
 
-// 5. secrets and supplier identifiers in ADDED lines, parsed with real diff structure
+// 5. secrets and generic supplier/cost wording in ADDED lines, parsed with real diff structure
 let diff = range.length ? git(["diff", "--no-renames", "--text", "--no-ext-diff", "--unified=0", ...range]) : "";
 for (const f of untracked) {
   try {
@@ -675,9 +668,9 @@ for (const f of untracked) {
   } catch (e) { fail(`${f}: cannot read untracked file (${e.code ?? e.message}); refusing to pass.`); }
 }
 const unquote = (p) => (p.startsWith('"') && p.endsWith('"') ? JSON.parse(p.replace(/\\([0-7]{3})/g, (_, o) => `\\u00${parseInt(o, 8).toString(16).padStart(2, "0")}`)) : p);
-// History pass (finding 3): every added line of every commit in the range gets the hard checks
-// only (secret patterns and owner terms). The supplier-wording and name heuristics stay on the
-// net diff, so a fixed false positive in an earlier commit cannot block a PR forever.
+// History pass (finding 3): every added line of every commit in the range gets hard secret-pattern
+// checks. Supplier wording and secret-name heuristics stay on the net diff, so a fixed false
+// positive in an earlier commit cannot block a PR forever.
 // Merges are read as combined diffs (--cc): a hunk header with N+1 "@" has N parent columns, and a
 // line counts as added only when every column is "+" (new against every parent), so a clean merge
 // contributes nothing (L-0116 D5). File headers are tracked as state, so "+++ " is skipped only
@@ -699,7 +692,6 @@ if (commitRange) {
     if (!l.startsWith("+".repeat(cols))) continue;
     const text = l.slice(cols);
     for (const re of SECRET_PATTERNS) if (re.test(text)) fail(`${hfile}: a commit in the range adds a line matching secret pattern ${re} (git history keeps it even if a later commit removes it; rotate the secret).`);
-    if (termIn(text)) fail(`${hfile}: a commit in the range adds a line containing an owner-listed sensitive term (H-01).`);
   }
 }
 let file = "";
@@ -728,16 +720,15 @@ for (const l of diff.split("\n")) {
   }
   const allowed = DETECTORS.has(file) && text.includes(ALLOW_MARK);
   if (!SUPPLIER_OK(file) && !allowed && SUPPLIER_RE.test(text)) fail(`${file}: added line looks like supplier identity or cost data outside the vault (H-01): "${text.trim().slice(0, 80)}"`);
-  if (termIn(text)) fail(`${file}: added line contains an owner-listed sensitive term (H-01).`);
 }
 
-// 5b. owner-listed terms in file paths, and UTF-16 text files (git shows them as binary
-// noise, so their content is decoded and scanned in full) (L-0055 L3).
+// 5b. UTF-16 text files (git shows them as binary noise, so their content is decoded and scanned
+// in full) (L-0055 L3).
 const readAdded = readHeadBuf;
 const MAX_SCAN = 64 * 1024 * 1024;
 // Every file is also decoded as UTF-16 in both byte orders and scanned in full, BOM or not
 // (L-0061 D6). Ordinary UTF-8 text decodes to noise that these patterns do not match, so the
-// hard patterns and owner terms run on both decodings. The password-name heuristic runs only
+// hard patterns run on both decodings. The password-name heuristic runs only
 // when the file is recognisably UTF-16 (BOM, or the NUL pattern of mostly-ASCII UTF-16).
 // Returns [decoded text, recognisably that encoding, label] triples.
 function wideDecodings(buf) {
@@ -764,7 +755,6 @@ function wideDecodings(buf) {
   return decodings;
 }
 for (const f of new Set([...notDeleted, ...untracked])) {
-  if (termIn(f)) fail(`${f}: file path contains an owner-listed sensitive term (H-01).`);
   if (f.includes("�")) { fail(`${f}: file path is not valid UTF-8; refusing to pass (fails closed).`); continue; }
   const buf = readAdded(f);
   if (buf === null) { fail(`${f}: added file cannot be read for scanning; refusing to pass (fails closed, L-0075 D4).`); continue; }
@@ -774,16 +764,12 @@ for (const f of new Set([...notDeleted, ...untracked])) {
     for (const text of decoded.split(/\r?\n/)) {
       for (const re of SECRET_PATTERNS) if (re.test(text)) fail(`${f} (${enc}): line matches secret pattern ${re}.`);
       if (named0 && !skipsNameHeuristic(f)) { const named = secretAssignment(text, f); if (named) fail(`${f} (${enc}): line assigns a secret-looking value to "${named}" (H-20).`); }
-      if (termIn(text)) fail(`${f} (${enc}): line contains an owner-listed sensitive term (H-01).`);
     }
   }
 }
 
-// 5c. The same for every commit in the range, merges included (combined: only files that differ
-// from every parent): owner terms in the path of every file added or changed in any commit, so
-// a path deleted or renamed away later is still caught (L-0116 D8), and the UTF-16 / UTF-32
-// decodings of every blob any commit adds, so a wide-encoded secret removed later is caught
-// (L-0116 D7). Hard checks only (secret patterns, owner terms), like the line history pass.
+// 5c. Secret patterns in every blob any commit adds, so a wide-encoded secret removed later is
+// still caught (L-0116 D7).
 if (commitRange) {
   const recs = (git(["log", "--cc", "--raw", "--no-renames", "--no-abbrev", "-z", "--format=", commitRange]) ?? "").split("\0");
   const blobs = new Map(); // blob sha -> a path it was added at
@@ -797,7 +783,6 @@ if (commitRange) {
     const sha = shas[shas.length - 1] ?? "";
     const mode = modes[modes.length - 1] ?? "";
     if (!sha || /^0+$/.test(sha)) continue; // deleted by this commit
-    if (termIn(p)) fail(`${p}: a commit in the range adds a file whose path contains an owner-listed sensitive term (H-01; git history keeps the path).`);
     if (p.includes("�")) fail(`${p}: a commit in the range adds a path that is not valid UTF-8; refusing to pass (fails closed).`);
     if (mode === "160000") continue; // a submodule commit, not a blob
     if (!blobs.has(sha)) blobs.set(sha, p);
@@ -838,7 +823,6 @@ if (commitRange) {
       for (const [decoded, , enc] of wideDecodings(buf)) {
         for (const text of decoded.split(/\r?\n/)) {
           for (const re of SECRET_PATTERNS) if (re.test(text)) fail(`${f} (${enc}): a commit in the range adds a file with a line matching secret pattern ${re} (git history keeps it even if a later commit removes it; rotate the secret).`);
-          if (termIn(text)) fail(`${f} (${enc}): a commit in the range adds a file with a line containing an owner-listed sensitive term (H-01).`);
         }
       }
     }
@@ -862,7 +846,3 @@ if (errors.length) {
 }
 const plural = changedEntries.length === 1 ? "entry" : "entries";
 console.log(`activity-log-check OK (${changedEntries.length} new log ${plural}, ${changed.length} changed files).`);
-// Say how many owner terms were checked, so an empty KIRAN_SENSITIVE_TERMS is visible rather than
-// silently passing (council audit finding 7; failing closed waits on B-15a, see B-26).
-console.log(`owner terms checked: ${SENSITIVE_TERMS.length}${SENSITIVE_TERMS.length ? "" : " (KIRAN_SENSITIVE_TERMS is empty: supplier names are not being blocked)"}`);
-

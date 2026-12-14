@@ -56,7 +56,8 @@ const FAKE_JWT = ["eyJ" + "hbGciOiJIUzI1NiJ9", "eyJ" + "zdWIiOiJ4eHh4eHh4eCJ9", 
 
 type Git = (...a: string[]) => string;
 type Write = (rel: string, content: string | Buffer) => void;
-// terms: KIRAN_SENSITIVE_TERMS for the run; after: further commits (merges, renames) after the case commit;
+// terms: synthetic KIRAN_SENSITIVE_TERMS value for verifying that the retired setting is ignored;
+// after: further commits (merges, renames) after the case commit;
 // seed: files, or edits, in the base commit before the case (an entry already merged, an older base).
 type Opts = { terms?: string; after?: (g: Git, write: Write) => void; seed?: (dir: string, write: Write) => void };
 function check(files: Record<string, string | Buffer>, entry: string[] = ENTRY, mutate?: (t: string) => string, removeLater: string[] = [], opts: Opts = {}): number | null {
@@ -315,14 +316,15 @@ describe("log check: history pass over merges, headers and wide encodings (L-011
   });
 });
 
-describe("log check: owner terms in paths of every commit (L-0116 D8)", { timeout: LOG_CHECK_TIMEOUT_MS }, () => {
-  const TERM = "Zentrivo"; // invented owner term
+describe("log check: owner-listed exact-name scanner is retired", { timeout: LOG_CHECK_TIMEOUT_MS }, () => {
+  const TERM = "Zentrivo"; // invented exact name
   const f = `apps/web/lib/${TERM.toLowerCase()}-notes.txt`;
-  it("refuses a path with an owner term that is deleted or renamed away later", () => {
-    expect(check({ [f]: "hello\n" }, ENTRY, undefined, [f], { terms: TERM })).toBe(1);
-    expect(check({ [f]: "hello\n" }, ENTRY, undefined, [], { terms: TERM, after: (g) => { g("mv", f, "apps/web/lib/notes.txt"); g("commit", "-q", "-m", "rename"); } })).toBe(1);
+  it("ignores the retired setting in added text and paths, including paths later removed or renamed", () => {
+    expect(check({ "apps/web/lib/note.ts": `// ${TERM}\n` }, ENTRY, undefined, [], { terms: TERM })).toBe(0);
+    expect(check({ [f]: "hello\n" }, ENTRY, undefined, [f], { terms: TERM })).toBe(0);
+    expect(check({ [f]: "hello\n" }, ENTRY, undefined, [], { terms: TERM, after: (g) => { g("mv", f, "apps/web/lib/notes.txt"); g("commit", "-q", "-m", "rename"); } })).toBe(0);
   });
-  it("passes honest paths with the owner terms set", () => {
+  it("passes ordinary paths when the retired setting is set", () => {
     expect(check({ "apps/web/lib/notes.txt": "hello\n" }, ENTRY, undefined, ["apps/web/lib/notes.txt"], { terms: TERM })).toBe(0);
   });
 });
@@ -412,17 +414,17 @@ describe("log check: a pull request that changes code needs evidence", { timeout
 });
 
 describe("log check: new log files are scanned", { timeout: LOG_CHECK_TIMEOUT_MS }, () => {
-  const TERM = "Zentrivo"; // invented owner term
-  it("refuses a secret, a secret-named value, supplier wording or an owner term in a new log file", () => {
+  const TERM = "Zentrivo"; // invented exact name
+  it("refuses secrets and generic supplier wording, but not an exact name in a new log file", () => {
     expect(check({}, [...ENTRY, `Token was ${FAKE_JWT}.`, ""])).toBe(1);
     expect(check({}, [...ENTRY, "api_key = xK9mQ2vL7pR4tZ8w", ""])).toBe(1);
     expect(check({}, [...ENTRY, "The supplier_name column.", ""])).toBe(1);
-    expect(check({}, [...ENTRY, `Bought from ${TERM}.`, ""], undefined, [], { terms: TERM })).toBe(1);
+    expect(check({}, [...ENTRY, `Bought from ${TERM}.`, ""], undefined, [], { terms: TERM })).toBe(0);
     expect(check({ "docs/log/2026-10-27-wide.md": utf16(`# x\n${FAKE_JWT}\n`, "le", true) })).toBe(1);
   });
-  it("refuses an owner term in the file name, and a secret in an entry added then removed", () => {
+  it("ignores an exact name in the file name, and refuses a secret in an entry added then removed", () => {
     const named = `docs/log/2026-10-27-${TERM.toLowerCase()}.md`;
-    expect(check({ [named]: [...ENTRY, ""].join("\n") }, ENTRY, undefined, [], { terms: TERM })).toBe(1);
+    expect(check({ [named]: [...ENTRY, ""].join("\n") }, ENTRY, undefined, [], { terms: TERM })).toBe(0);
     const leak = "docs/log/2026-10-27-leak.md";
     expect(check({ [leak]: [...ENTRY, FAKE_JWT, ""].join("\n") }, ENTRY, undefined, [leak])).toBe(1);
   });

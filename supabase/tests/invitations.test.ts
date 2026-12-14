@@ -379,6 +379,15 @@ describe("redeeming an invitation", () => {
       `select set_config('request.headers', '${JSON.stringify({ "x-kiran-device": dev })}', true); select (app.register_device('${dev}')).status`,
     );
     expect(reg[0].status).toBe("pending");
+
+    const passwordDevice = `dev-${uuid()}`;
+    expect(
+      await asLoginCode(
+        l,
+        `select set_config('request.headers', '${JSON.stringify({ "x-kiran-device": passwordDevice })}', true); select app.register_device('${passwordDevice}')`,
+        "password",
+      ),
+    ).toBe(DENIED);
   });
 
   it("a salon invitation creates a membership and no staff role", async () => {

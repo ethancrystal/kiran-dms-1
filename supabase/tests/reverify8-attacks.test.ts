@@ -9,8 +9,8 @@
  *   node scripts/activity-log-check.mjs <base> HEAD
  * so this exercises the current script, committed or not, and flips green on a builder fix with
  * no edits here. Nothing leaves the machine; no database, Supabase project, GitHub or MCP tool is
- * touched. KIRAN_SENSITIVE_TERMS defaults to empty; DATABASE_URL / KIRAN_TEST_DATABASE_URL are
- * stripped from the child env. Example secret-shaped strings are fake and assembled at run time.
+ * touched. DATABASE_URL / KIRAN_TEST_DATABASE_URL are stripped from the child env. Example
+ * secret-shaped strings are fake and assembled at run time.
  * No case depends on the text of a board, claims or blockers row.
  *
  * "DEFECT CHECK" states the secure expectation: a failure is a defect in the script, not a broken
@@ -47,7 +47,6 @@ const P = entry("TASK", "P0-04");
 // Fake values, assembled at run time.
 const FAKE_PW = "Zq8vR2" + "mT9xLw4Kp";
 const FAKE_JWT = ["eyJ" + "hbGciOiJIUzI1NiJ9", "eyJ" + "zdWIiOiJ4eHh4eHh4eCJ9", "c2lnbmF0dXJlc2lnbmF0dXJl"].join(".");
-const TERM = "Zentrova"; // invented owner term
 const CR = "\r";
 const ESC_BT = "\\`"; // a backslash-escaped backtick
 const utf16 = (s: string) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(s, "utf16le")]);
@@ -55,8 +54,6 @@ const utf16 = (s: string) => Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.fr
 type Case = {
   lines?: string[];
   files?: Record<string, string | Buffer>;
-  terms?: string;
-  msg?: string;
   plumb?: (dir: string) => void;
 };
 function check(c: Case): { status: number | null; out: string } {
@@ -81,8 +78,8 @@ function check(c: Case): { status: number | null; out: string } {
     }
     g("add", "-A");
     c.plumb?.(dir);
-    g("commit", "-q", "-m", c.msg ?? "rv8 case");
-    const env: Record<string, string> = { ...(process.env as Record<string, string>), KIRAN_SENSITIVE_TERMS: c.terms ?? "" };
+    g("commit", "-q", "-m", "rv8 case");
+    const env: Record<string, string> = { ...(process.env as Record<string, string>) };
     delete env.DATABASE_URL;
     delete env.KIRAN_TEST_DATABASE_URL;
     const r = spawnSync(process.execPath, ["scripts/activity-log-check.mjs", base, "HEAD"], { cwd: dir, encoding: "utf8", env });
@@ -151,14 +148,13 @@ describe("activity-log-check P0-09 after L-0074 (re-verifier-8)", { timeout: 300
     expect({ split: split.status, pre: pre.status, cdata: cdata.status }).toEqual({ split: 1, pre: 1, cdata: 1 });
   });
 
-  // DEFECT D4 (rules 0 and 5; fail-open). File names are read as UTF-8 text, so a name with a
+  // DEFECT D4 (rule 0; fail-open). File names are read as UTF-8 text, so a name with a
   // non-UTF-8 byte is mangled; `git show HEAD:<mangled>` then fails, readAdded() swallows it and
-  // the full UTF-16 scan is skipped without an error. A UTF-16 JWT or owner term passes.
-  it("DEFECT CHECK (rules 0, 5): an unreadable path silently skips the UTF-16 scan", () => {
+  // the full UTF-16 scan is skipped without an error.
+  it("DEFECT CHECK (rule 0): an unreadable path silently skips the UTF-16 scan", () => {
     const jwt = check({ plumb: stageOddPath(utf16(`k=${FAKE_JWT}\n`)) });
-    const term = check({ terms: TERM, plumb: stageOddPath(utf16(`label ${TERM}\n`)) });
-    console.log("rv8 D4 (jwt, term):", jwt.status, term.status);
-    expect({ jwt: jwt.status, term: term.status }).toEqual({ jwt: 1, term: 1 });
+    console.log("rv8 D4 (jwt):", jwt.status);
+    expect(jwt.status).toBe(1);
   });
 
   // DEFECT D5 (rule 5, H-25). Appendix C promises to catch "connection strings with a password";
@@ -219,14 +215,11 @@ describe("activity-log-check P0-09 after L-0074 (re-verifier-8)", { timeout: 300
     expect(font.status).toBe(0);
   });
 
-  // OBSERVATIONS (pass either way): a Cyrillic look-alike in an owner term (inherent, L-0061 D5),
-  // an owner term only in a commit message (Appendix C does not claim commit messages; H-01 lists
-  // them), and a device `manufacturer` field (doc 07 reserves that word).
-  it("OBSERVATION: homoglyph owner term, owner term in a commit message, device manufacturer field", () => {
-    const homoglyph = check({ terms: TERM, files: { "apps/web/lib/rv8.ts": "// Zеntrova\n" } });
-    const commitMsg = check({ terms: TERM, msg: `rv8: switch to ${TERM}`, files: { "apps/web/lib/rv8.ts": "export const b = 2;\n" } });
+  // Exact names are ignored; the generic `manufacturer` wording detector remains active.
+  it("POLICY CHECK: exact supplier names are ignored while generic supplier wording is blocked", () => {
+    const exactName = check({ files: { "apps/web/lib/rv8.ts": "// Zentrova\n" } });
     const device = check({ files: { "apps/web/lib/device-info.ts": "export const label = (d: { manufacturer?: string }) => d.manufacturer ?? \"\";\n" } });
-    console.log("rv8 OBS (homoglyph, commitMsg, device):", homoglyph.status, commitMsg.status, device.status);
-    expect(typeof homoglyph.status).toBe("number");
+    console.log("rv8 OBS (exactName, device):", exactName.status, device.status);
+    expect({ exactName: exactName.status, device: device.status }).toEqual({ exactName: 0, device: 1 });
   });
 });

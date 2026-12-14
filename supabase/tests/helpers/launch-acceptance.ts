@@ -112,7 +112,7 @@ export const ACCEPTANCE: Entry[] = [
         "every function that passes only on a device-only gate (self_ok, rep_device_ok) also carries a rep-only marker, or is a named exception",
         "every device-only exception still exists and still passes on a device-only gate alone (a fixed one must leave the list)",
         "anon can execute only the two public catalogue reads (D-52)",
-        "DEFECT CHECK: an office session without TOTP (AAL1) must not read app.warehouse_availability()",
+        "an office session without TOTP (AAL1) cannot read exact availability",
         "a rep on the approved device sees app.warehouse_availability(); an unapproved device sees no rows",
       ]),
     ],

@@ -3,6 +3,7 @@ import { supabaseBrowser } from "@/lib/supabase/browser";
 import { captureOwner, discardOwn, historyOwn, holder, type Live, listOwn, retryOwn, storedSessionUser } from "./access";
 import { type DrainReport, drain } from "./drain";
 import { enqueue } from "./queue";
+import { clearStoredCache } from "./read-cache";
 import { CANNOT_END, ownOutbox, type SignOutOutcome, signOutOfPhone } from "./sign-out";
 import { openIdbStore } from "./store-idb";
 import type { Dependency, OutboxFn, OutboxItem, SyncAttempt } from "./types";
@@ -132,6 +133,7 @@ const captureUserId = async (): Promise<string> => captureOwner(await liveSessio
 const forgetRep = (): void => {
   try {
     const rememberedId = window.localStorage.getItem(USER_KEY);
+    clearStoredCache(rememberedId || undefined);
     clearStoredDrafts(rememberedId);
     clearStoredDrafts(null);
     window.localStorage.removeItem(USER_KEY);

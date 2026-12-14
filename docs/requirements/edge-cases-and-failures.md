@@ -29,4 +29,4 @@ Derived reference (see [README.md](README.md)). Per-requirement failure behaviou
 | Vault read by an un-granted manager | Nothing returned; access logged | VLT-04, VLT-06 | Not built (P1-05) |
 | Database restore needed | Restore within 4 h, data no older than 24 h | NFR-10, SEC-10 | Not built |
 | Lost or stolen rep phone | Office revokes the device; cached data encrypted | SEC-04, P1-09 store | Revocation built; encrypted store built, unused |
-| Supplier term pasted into code, docs or a commit | CI blocks it (Appendix C rule 5, owner terms) | H-01, B-15(a) | Built; the owner-term secret is empty (B-15(a)) |
+| Generic supplier or cost wording pasted into code, docs or a commit diff | CI blocks configured supplier/cost wording patterns; a specific name alone is not checked | H-01, B-15(a) | Built; the owner-listed exact-name scanner was removed by the B-15(a) decision |

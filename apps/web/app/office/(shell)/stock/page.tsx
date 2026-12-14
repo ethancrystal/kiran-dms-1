@@ -1133,6 +1133,12 @@ function GoodsInForm({
             setReport(`Batch ${key} was already received. Nothing was received again and no stock changed.`);
             return;
           }
+          if (r.replay) {
+            // The database's own replay report (H-08), shown with the fields it returned: this batch was
+            // already received, nothing was applied again.
+            setReport(`Batch ${key} was already received. Nothing was received again and no stock changed.`);
+            return;
+          }
           setLines([{ sku: "", qty: "" }]);
           setSourceAlias("");
           setReceivedOn("");

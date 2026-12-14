@@ -145,9 +145,9 @@ const ALLOWLIST: AllowEntry[] = [
   {
     fn: "app.register_device(text, text, text)",
     reason:
-      "Must work before a device exists: it creates the caller's own pending device row (auth.uid()), which only an office user " +
-      "can approve through app.approve_device (gated by assert_office). Refuses a caller with no active profile, and a rep without " +
-      "the emailed-code session. Cannot approve or use a device.",
+      "Must work before a rep's device exists: it creates the caller's own pending device row (auth.uid()), which only an office user " +
+      "can approve through app.approve_device (gated by assert_office). Refuses a caller with no active profile, any role other " +
+      "than rep, and a rep without the emailed-code session. Cannot approve or use a device.",
     proof: ["app[.]user_role[(][)][[:space:]]+is[[:space:]]+null", callOf("app.rep_session_ok"), "insert into public[.]device"],
   },
   {
@@ -284,13 +284,6 @@ const ALLOWLIST: AllowEntry[] = [
       "authenticated only. Returns one boolean; it reads no price, no quantity and no supplier data, and names no row a visitor could " +
       "not already see. Needed because the storage policy runs as the caller.",
     proof: ["s[.]image_path = p_name and s[.]published"],
-  },
-  {
-    fn: "app.owner_approve_order_via_token(uuid, text, plan_code, uuid)",
-    reason:
-      "Stage 2 owner 1-click tokenized approval from transactional email. Authenticated by single-use SHA-256 action token " +
-      "in control.order_action_token; expires, validates un-used status, marks token used, and builds sales order.",
-    proof: ["control[.]order_action_token", "token_hash", "invalid, expired, or already used approval token"],
   },
   {
     fn: "app.karachi_today()",

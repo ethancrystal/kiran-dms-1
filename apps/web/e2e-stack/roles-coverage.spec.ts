@@ -123,6 +123,29 @@ async function stackQuery<T extends pg.QueryResultRow = Record<string, unknown>>
   }
 }
 
+/** One office RPC as this user at AAL2, on the local stack only. */
+async function asOffice(userId: string, sql: string, params: unknown[] = []) {
+  const dbUrl = process.env.KIRAN_STACK_DB_URL ?? "";
+  expect(["127.0.0.1", "localhost"]).toContain(new URL(dbUrl).hostname);
+  const c = new pg.Client({ connectionString: dbUrl });
+  await c.connect();
+  try {
+    await c.query("begin");
+    await c.query("select set_config('request.jwt.claims', $1, true), set_config('request.headers', '{}', true)", [
+      JSON.stringify({ sub: userId, role: "authenticated", aal: "aal2" }),
+    ]);
+    await c.query("set local role authenticated");
+    const result = await c.query(sql, params);
+    await c.query("commit");
+    return result.rows;
+  } catch (error) {
+    await c.query("rollback");
+    throw error;
+  } finally {
+    await c.end();
+  }
+}
+
 async function newPage(browser: Browser) {
   const ctx = await browser.newContext();
   return ctx.newPage();
@@ -266,8 +289,12 @@ test("salon self-signup, office review decisions and role isolation", async ({ b
 // manager takes two discounted office orders through the order form, sees the request in mine
 // mode (a Withdraw, no Approve — the UI face of maker ≠ checker, which the SQL layer pins in
 // supabase/tests/office-approvals.test.ts), withdraws the first, and the owner approves the second.
-// A third order at list price on an installment plan on the catalogue salon is held by the credit
-// check and the owner releases it; the salon portal still reads only its own account.
+// Journey 2 — discounts need a second office user at the right tier. The catalogue salon
+// already has a pending approval in the shared seed, so this journey creates its own approved
+// salon. The manager takes two discounted office orders, withdraws the first, and the owner
+// approves the second. A third list-price installment order is held by the credit check. The
+// manager form offers Cash only until the owner allows credit, so the denied plan is probed via RPC.
+// The salon portal still reads only its own account.
 test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release", async ({ browser }) => {
   test.setTimeout(JOURNEY_TIMEOUT);
 
@@ -310,7 +337,7 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
   expect(discountSalon[0].approval_status).toBe("approved");
 
   const salonNameRe = discountSalon[0].name.replace(/[[\\]]/g, "\\$&");
-  const createdNotice = (held: string) => new RegExp(`Order created for ${salonNameRe}: draft · .+ \(held: ${held}\)`);
+  const createdNotice = (held: string) => new RegExp(`Order created for ${salonNameRe}: draft · .+ (held: ${held})`);
   const newestOrderOn = (salonId: string) =>
     stackQuery<{
       id: string;
@@ -324,7 +351,7 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
       [salonId],
     );
   const catalogueSalonNameRe = seed.catalogueSalon.name.replace(/[[\\]]/g, "\\$&");
-  const catalogueNotice = (held: string) => new RegExp(`Order created for ${catalogueSalonNameRe}: draft · .+ \(held: ${held}\)`);
+  const catalogueNotice = (held: string) => new RegExp(`Order created for ${catalogueSalonNameRe}: draft · .+ (held: ${held})`);
   const makeDiscountedOrder = async (page: Page, salonId: string) => {
     await page.goto("/office/orders");
     await page.getByRole("button", { name: "Create New Order" }).click();
@@ -335,8 +362,11 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
     await form.getByLabel("Price per unit (Rs, optional) 1").fill("1");
     await form.getByLabel("Plan").selectOption("CASH");
     await form.getByRole("button", { name: "Create order" }).click();
-    await expect(page.getByText(new RegExp(`Order created for ${salonNameRe}:+`))).toBeVisible();
-  };
+      // The order is created and held for approval; wait for the form to close and the orders list to refresh.
+      await expect(page.getByRole("button", { name: "Create New Order" })).toBeVisible();
+      // The status and approval request are asserted below.
+      expect((await newestOrderOn(salonId))[0].status).toBe("draft");
+    };
 
   const office = await newPage(browser);
   await officeSignIn(office, manager);
@@ -402,19 +432,22 @@ test("discount tiers, maker-checker, withdrawal, cancel and credit-hold release"
   expect(confirmed.id).toBe(second.id);
   expect(confirmed.status).toBe("confirmed");
 
-  // At list price the form's price equals the database's: no discount, no approval. The installment
-  // plan is above the salon's eligibility (no credit profile: app.credit_of defaults to CASH), so the
-  // order is a draft held for credit; releasing is the owner's (doc 09 §2 caps the manager's override).
+  // At list price there is no discount. The manager's order form offers Cash only. An installment
+  // plan is still above this salon's eligibility (no credit profile: app.credit_of defaults to CASH),
+  // so an INST2 order made through the office RPC is a draft held for credit. Releasing it is the
+  // owner's (doc 09 section 2 caps the manager's override).
   await office.goto("/office/orders");
   await office.getByRole("button", { name: "Create New Order" }).click();
   const listForm = office.getByRole("form", { name: "New order" });
   await listForm.getByLabel("Salon", { exact: true }).selectOption(seed.catalogueSalon.id);
-  await listForm.getByLabel("Product 1").selectOption(seed.sku.id);
-  await listForm.getByLabel("Quantity 1").fill("1");
-  await listForm.getByLabel("Price per unit (Rs, optional) 1").fill((seed.sku.list_price_paisa / 100).toFixed(2));
-  await listForm.getByLabel("Plan").selectOption("INST2");
-  await listForm.getByRole("button", { name: "Create order" }).click();
-  await expect(office.getByText(catalogueNotice("plan not allowed"))).toBeVisible();
+  const plan = listForm.getByLabel("Plan");
+  await expect(plan.locator("option")).toHaveText(["Cash"]);
+  await listForm.getByRole("button", { name: "Cancel" }).click();
+  await asOffice(manager.id, "select app.office_create_order(, , 'INST2', ::jsonb, null)", [
+    randomUUID(),
+    seed.catalogueSalon.id,
+    JSON.stringify([{ sku_id: seed.sku.id, qty: 1 }]),
+  ]);
   const third = (await newestOrderOn(seed.catalogueSalon.id))[0];
   expect(third.status).toBe("draft");
   expect(third.hold_credit).toBe("plan_not_allowed");

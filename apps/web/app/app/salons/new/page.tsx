@@ -2,6 +2,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { type FieldError, FormErrorSummary } from "@/components/form-error-summary";
 import { useNotice } from "@/components/notice";
+import { createSalonInput } from "@/lib/outbox/actions";
+import { readWithCache } from "@/lib/outbox/read-cache";
+import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
 import { rpc } from "@/lib/rpc";
 import { label, position, SALON_TYPES } from "@/lib/salons";
 
@@ -23,7 +26,7 @@ export default function NewSalon() {
   const { notify } = useNotice();
 
   useEffect(() => {
-    rpc<AreaRow[]>("my_areas")
+    readWithCache("rep_my_areas", () => rpc<AreaRow[]>("my_areas"))
       .then((a) => {
         setAreas(a ?? []);
         if (a?.[0]) setForm((f) => ({ ...f, area: f.area || a[0].area_id }));
@@ -56,23 +59,26 @@ export default function NewSalon() {
             return setError("Choose the area.");
           }
           try {
-            await rpc("create_salon", {
-              p_id: id,
-              p_name: form.name.trim() || null,
-              p_type: form.type,
-              p_area_id: form.area,
-              p_source: pin ? "map_pin" : "manual",
-              p_address: form.address.trim() || null,
-              p_lat: pin?.lat ?? null,
-              p_lng: pin?.lng ?? null,
-              p_chairs: null,
-              p_contact_name: form.contact.trim() || null,
-              p_contact_phone: form.phone.trim() || null,
-              p_note: form.note.trim() || null,
-              p_created_at_client: new Date().toISOString(),
-            });
-            notify("Salon proposal sent. The office will review it.", { persist: true });
-            window.location.assign(`/app/salons/${id}`);
+            const res = await submitWithOutbox(
+              createSalonInput({
+                id,
+                name: form.name.trim() || null,
+                type: form.type,
+                areaId: form.area,
+                source: pin ? "map_pin" : "manual",
+                address: form.address.trim() || null,
+                lat: pin?.lat ?? null,
+                lng: pin?.lng ?? null,
+                contactName: form.contact.trim() || null,
+                contactPhone: form.phone.trim() || null,
+                note: form.note.trim() || null,
+                capturedAt: new Date().toISOString(),
+              }),
+              "Salon proposal sent. The office will review it.",
+              "Salon proposal saved on this phone: it is sent when the signal is back.",
+            );
+            notify(res.message, { persist: true });
+            window.location.assign(res.status === "sent" ? `/app/salons/${id}` : "/app/salons");
           } catch (err) {
             setErrorField(null);
             setError((err as Error).message);

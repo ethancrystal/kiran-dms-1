@@ -4,6 +4,9 @@ import { DraftRecoveryBanner } from "@/components/draft-recovery-banner";
 import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
+import { createCardInput } from "@/lib/outbox/actions";
+import { readWithCache } from "@/lib/outbox/read-cache";
+import { submitCardWithOutbox } from "@/lib/outbox/submit-feedback";
 import { useFormDraft } from "@/lib/outbox/use-form-draft";
 import { rpc } from "@/lib/rpc";
 import { when } from "@/lib/time";
@@ -56,9 +59,9 @@ export default function OrderNotes() {
     setError(null);
     try {
       const [cards, mine, picks] = await Promise.all([
-        rpc<Card[]>("my_cards"),
-        rpc<SalonOption[]>("my_salons", {}),
-        repProductOptions(),
+        readWithCache("rep_my_cards", () => rpc<Card[]>("my_cards")),
+        readWithCache("rep_my_salons", () => rpc<SalonOption[]>("my_salons", {})),
+        readWithCache("rep_pick_options", () => repProductOptions()),
       ]);
       setList(cards ?? []);
       // A rejected salon is shown because the rep may still be visiting it, but the form
@@ -68,7 +71,7 @@ export default function OrderNotes() {
           .filter((s) => s.approval_status !== "rejected")
           .map((s) => ({ id: s.id, name: s.name, approval_status: s.approval_status, area_name: s.area_name })),
       );
-      setOptions(picks);
+      setOptions(picks ?? []);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -192,22 +195,23 @@ function AddNote({
         try {
           if (!salonId) throw new Error("Choose the salon this note is for.");
           const lines = picksPayload(picks);
-          const result = await rpc<unknown>("rep_create_card", {
-            p_client_id: clientId,
-            p_salon_id: salonId,
-            p_body: body.trim(),
-            p_visit_id: null,
-            p_lines: lines,
-          });
-          if (result === null) {
-            setClientId(crypto.randomUUID());
-            throw new Error("One or more requested products are not available in the requested quantity.");
-          }
+          const res = await submitCardWithOutbox(
+            createCardInput({
+              salonId,
+              body: body.trim(),
+              lines,
+              visitId: null,
+              capturedAt: new Date().toISOString(),
+              clientId,
+            }),
+            `Order note saved for ${chosen?.name ?? "the salon"}.`,
+            `Order note saved on this phone for ${chosen?.name ?? "the salon"}: it is sent when the signal is back.`,
+          );
           clearDraft();
           setBody("");
           setPicks([newPick()]);
           setClientId(crypto.randomUUID());
-          await onDone(`Order note saved for ${chosen?.name ?? "the salon"}.`);
+          await onDone(res.message);
         } catch (err) {
           setError((err as Error).message);
         } finally {

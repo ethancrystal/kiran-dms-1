@@ -12,27 +12,33 @@
   },
   "dependencies": {
     "@kiran/shared": "workspace:*",
-    "@serwist/next": "^9.6.0",
+    "@opentelemetry/api-logs": "^0.223.0",
+    "@opentelemetry/exporter-logs-otlp-http": "^0.301.2",
+    "@opentelemetry/resources": "^3.1.1",
+    "@opentelemetry/sdk-logs": "^3.1.1",
+    "@serwist/next": "^9.5.15",
     "@supabase/ssr": "^0.12.0",
-    "@supabase/supabase-js": "^2.120.0",
+    "@supabase/supabase-js": "^2.119.2",
     "exceljs": "^4.4.0",
-    "next": "^16.5.0",
+    "lucide-react": "^1.91.0",
+    "next": "^16.4.6",
     "pdfkit": "^0.21.0",
     "pg": "^8.16.3",
+    "posthog-js": "^1.456.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "server-only": "0.0.1",
-    "serwist": "^9.6.0"
+    "serwist": "^9.5.15"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2",
-    "@types/node": "^26.6.11",
+    "@playwright/test": "1.65.1",
+    "@types/node": "^26.6.6",
     "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.11.10",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "cross-env": "10.1.0",
     "typescript": "^5.9.3",
-    "vitest": "^5.1.2"
+    "vitest": "^4.0.0"
   }
 }

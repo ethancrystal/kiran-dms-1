@@ -1,9 +1,10 @@
 import withSerwistInit from "@serwist/next";
 import type { NextConfig } from "next";
 
+const posthogHost = process.env.NEXT_PUBLIC_POSTHOG_HOST;
+const posthogAssetsHost = posthogHost?.replace(".i.posthog.com", "-assets.i.posthog.com");
+
 // Security headers (doc 06 §7). CSP is tightened per route once the app has real assets.
-// Loopback http is allowed only for the local Supabase port 54321, for images and
-// fetches; the hosted project is https and no other loopback port is allowed.
 // X-Frame-Options and the CSP framing lock stay on in every build (H-16: no dev exemption).
 const securityHeaders = [
   { key: "X-Frame-Options", value: "DENY" },
@@ -13,8 +14,7 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   {
     key: "Content-Security-Policy",
-    value:
-      "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https: http://127.0.0.1:54321 http://localhost:54321; font-src 'self' data:; connect-src 'self' https: wss: http://127.0.0.1:54321 http://localhost:54321; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+    value: `default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'${posthogAssetsHost ? ` ${posthogAssetsHost}` : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss:; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'`,
   },
 ];
 
@@ -28,8 +28,6 @@ const withSerwist = withSerwistInit({
 
 const config: NextConfig = {
   poweredByHeader: false,
-  // Self-contained server for the Docker image (Dockerfile runs apps/web/server.js). Ported from kiran-railway.
-  output: "standalone",
   // Webpack must not bundle pdfkit. Its AFM loader then passes a URL into Node's path API and the invoice PDF route fails page-data collection.
   serverExternalPackages: ["pdfkit"],
   transpilePackages: ["@kiran/shared"],

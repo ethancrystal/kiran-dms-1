@@ -88,7 +88,7 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
     }
   });
 
-  it("has exactly 1 unit of initial stock on hand in the warehouse for each of the 31 SKUs", async () => {
+  it("has 1 net unit of stock on hand in the warehouse for each of the 31 SKUs", async () => {
     // 1. Locate active warehouse
     const whRes = await run(
       "postgres",
@@ -103,27 +103,27 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
       expect(skuRes.rows.length).toBe(1);
       const skuId = skuRes.rows[0].id;
 
-      // 3. Verify stock movement receipt
-      const movRes = await run(
-        "postgres",
-        `select sum(qty)::int as total_qty, kind, source_type, to_location_id
-         from public.stock_movement
-         where sku_id = $1 and to_location_id = $2 and kind = 'receipt'
-         group by kind, source_type, to_location_id`,
-        [skuId, warehouseId],
-      );
-      expect(movRes.rows.length, `Stock movement receipt for "${sku.code}"`).toBe(1);
-      expect(movRes.rows[0].total_qty).toBe(1);
-      expect(movRes.rows[0].source_type).toBe("stock_receipt");
-      expect(movRes.rows[0].to_location_id).toBe(warehouseId);
-
-      // 4. Verify on_hand via app.on_hand
+      // 3. Net on hand via app.on_hand (Σ in − Σ out at the warehouse)
       const onHandRes = await run("postgres", "select app.on_hand($1, $2)::int as on_hand", [warehouseId, skuId]);
       expect(onHandRes.rows[0].on_hand, `On hand for "${sku.code}"`).toBe(1);
+
+      // 4. The movement history nets to 1 at the warehouse: the placeholder 10-unit
+      //    receipt less the compensating reconciliation write-off. Movements are
+      //    append-only, so the history is never mutated — only netted.
+      const netRes = await run(
+        "postgres",
+        `select coalesce(
+           sum(case when m.to_location_id = $1 then m.qty else 0 end)
+           - coalesce(sum(case when m.from_location_id = $1 then m.qty else 0 end), 0)
+         )::int as net
+         from public.stock_movement m where m.sku_id = $2`,
+        [warehouseId, skuId],
+      );
+      expect(netRes.rows[0].net, `Net warehouse movements for "${sku.code}"`).toBe(1);
     }
   });
 
-  it("has 1 unit in public.stock_lot with lot_code 'LOT-2025-10' and expires_on '2027-10-01' for each SKU", async () => {
+  it("has the LOT-2025-10 lot (expires 2027-10-01) at the warehouse with 1 net unit on hand", async () => {
     const whRes = await run(
       "postgres",
       "select id from public.stock_location where kind = 'warehouse' and active order by created_at asc limit 1",
@@ -131,22 +131,27 @@ describe("KH Enterprises Catalogue & Inventory Stock Verification", () => {
     const warehouseId = whRes.rows[0].id;
 
     for (const sku of KH_SKUS) {
+      // 2. Query SKU ID
+      const skuRes = await run("postgres", "select id from public.sku where code = $1", [sku.code]);
+      expect(skuRes.rows.length).toBe(1);
+      const skuId = skuRes.rows[0].id;
+
+      // 3. The placeholder LOT-2025-10 lot exists at the warehouse. It is
+      //    append-only (never mutated); its raw qty is reconciled to 1 net by the
+      //    compensating write-off posted by the seed.
       const lotRes = await run(
         "postgres",
-        `select sum(l.qty)::int as total_qty, l.lot_code, to_char(l.expires_on, 'YYYY-MM-DD') as expires_on, l.location_id
+        `select count(*)::int as n
          from public.stock_lot l
-         join public.sku s on s.id = l.sku_id
-         where s.code = $1
-         group by l.lot_code, l.expires_on, l.location_id`,
-        [sku.code],
+         where l.sku_id = $1 and l.location_id = $2
+           and l.lot_code = $3 and l.expires_on = $4::date`,
+        [skuId, warehouseId, KH_INITIAL_STOCK_LOT.lotCode, KH_INITIAL_STOCK_LOT.expiresOn],
       );
+      expect(lotRes.rows[0].n, `LOT-2025-10 for "${sku.code}"`).toBeGreaterThanOrEqual(1);
 
-      expect(lotRes.rows.length, `Stock lot for "${sku.code}"`).toBe(1);
-      const lot = lotRes.rows[0];
-      expect(lot.lot_code).toBe(KH_INITIAL_STOCK_LOT.lotCode);
-      expect(lot.total_qty).toBe(KH_INITIAL_STOCK_LOT.qty);
-      expect(lot.expires_on).toBe(KH_INITIAL_STOCK_LOT.expiresOn);
-      expect(lot.location_id).toBe(warehouseId);
+      // 4. Net on hand via app.on_hand (10-unit receipt less reconciliation write-off)
+      const onHandRes = await run("postgres", "select app.on_hand($1, $2)::int as on_hand", [warehouseId, skuId]);
+      expect(onHandRes.rows[0].on_hand, `On hand for "${sku.code}"`).toBe(1);
     }
   });
 

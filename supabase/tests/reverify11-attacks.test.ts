@@ -283,7 +283,7 @@ function check(c: Case): CheckResult {
     });
     g("add", "-A");
     g("commit", "-q", "-m", "rv11 case");
-    const env: Record<string, string> = { ...(process.env as Record<string, string>), KIRAN_SENSITIVE_TERMS: "" };
+    const env: Record<string, string> = { ...(process.env as Record<string, string>) };
     delete env.DATABASE_URL;
     delete env.KIRAN_TEST_DATABASE_URL;
     const r = spawnSync(process.execPath, ["scripts/activity-log-check.mjs", base, "HEAD"], { cwd: dir, encoding: "utf8", env });

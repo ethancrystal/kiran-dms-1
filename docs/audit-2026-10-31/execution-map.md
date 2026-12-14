@@ -2,6 +2,8 @@
 
 One row per step of MJ's master execution prompt (2026-11-01), mapped to what it needs, the slice that covers it, and any human action. It indexes the four requirement tables and the README in this folder; it does not repeat them. **It states no status: task status is only on the ACTIVITY §12 board.**
 
+**Current Supabase deployment model (MJ ruling 2026-11-25):** all application surfaces use the single configured Kiran DMS Supabase project. The 2026-11-24 two-instance proposal is superseded and archived at docs/archive/superseded-two-instance-2026-11-24/; it is not a current work order. The canonical environment template is the root .env.example, and the current Railway observations are recorded in docs/deploy/railway-kiran-dms.md.
+
 The order journey (D-30 and its follow-up decisions): Phase 1 includes office-created orders and rep order-intake cards (ORD-01, ORD-14); Phase 2 includes the salon portal order channel and shared customer-safe reads (SAL-11/12, ORD-11/13, SEC-13/15, INV-12). Reps continue delivery and collections under L-0374; they do not create official orders. A portal order is editable or cancellable only until manager approval (L-0378); one invited login per salon, no sub-accounts for now (L-0382). The delivering rep of an office order is picked by the manager from the salon's territory reps, or none for a manager-direct or salon order (A-16, L-0385). The order rework is three pull requests in order (design spec `docs/superpowers/specs/2026-11-03-orders-delivery-commission-design.md` section 2): PR A, office orders and order cards; PR B, delivery submission and office approval (D-32); PR C, commission on delivered and invoiced value of assigned orders (D-31, Phase 1 by L-0385).
 
 **Amended 2026-11-05 (doc 16, D-33 to D-41):** the salon portal, invitations, commission payments, the investor ledger and per-salon prices moved to Phase 1 (D-41), and a salon's submission is now an order request (D-34). The remaining work is the project completion slices, P1-18 to P1-24 on the board, in the order of `docs/superpowers/specs/2026-11-05-reps-salons-catalogue-investors-design.md` section 6; PR C is replaced by the commission slice. Where this map and that spec differ, the spec wins; the Phase 2 wording above and below is kept as history of the plan at that time.
@@ -122,3 +124,38 @@ Run and logged per slice: install, `db:test`, typecheck, import tests, lint, bui
 | G. deployment readiness | the §14 table |
 | H. human actions | the gates table plus ACTIVITY §14 |
 | I. handoff | the task entries in `docs/log/` |
+
+## Completed on main, mapped (verified 2026-11-24 against `origin/main` b3e59a2)
+
+Status is not stated here: the board in `docs/ACTIVITY.md` section 12 remains the only place that states a task's status. This table exists so a slice below is not rebuilt. It maps work that has already landed to the evidence that proves it.
+
+| Work | Evidence on main | Where it belongs in this map |
+|---|---|---|
+| PWA shell (Serwist service worker) | `apps/web/app/sw.ts`, `apps/web/next.config.ts`, `serwist` in `apps/web/package.json` | §11 Offline PWA, slice 8 |
+| Order closure (B-45) | `app.office_close_order` in `supabase/migrations/20261122020000_operational_completion.sql` | §10 J1 steps 10 to 12, slice 4 |
+| Storefront schema isolation (B-62) | `supabase/migrations/20261122010000_storefront_schema_isolation.sql` | public shop, plan B |
+| Bulk catalogue import | `app.office_bulk_import_catalogue` in the same operational migration | §6 module B, import |
+| Bank deposits | `app.office_record_bank_deposit`, `app.office_bank_deposits` in the same operational migration | §10 J1 step 16, slice 6 |
+| Write-off decisions | `app.owner_writeoff_receivable`, `app.office_writeoffs`; checker floor in `supabase/migrations/20261120020000_writeoff_checker_role.sql` | §6 module J, slice 5 |
+| Reminder API | `apps/web/app/api/cron/reminders/route.ts`, `apps/web/lib/email/reminder-job.ts`, `app.owner_due_reminders` | P1-38 order timeline |
+| Audit viewer | `app.office_audit_events` and `apps/web/app/office/(shell)/audit/page.tsx` | §10 J5, slice 7 |
+
+Two corrections follow from this mapping:
+
+- **Write-offs are not owner-only.** The superseded 2026-11-19 rule said salon-debt write-offs stay owner-only; MJ overrode it on 2026-11-20 ("Owner and Manager both"): an owner or a manager may decide every write-off, receivable and stock, at any amount, with AAL2, never by its maker, audited (`docs/decisions/2026-11-20-mj-writeoff-and-cleanup.md`). Docs 06, 12 and 13 already say so; `docs/04-domain-model.md` said owner-only and was corrected in this pass. Any plan, spec or slice brief that still says owner-only is stale and must be re-read against the decision file before it is built.
+- **The branch `fix/roles-coverage-salon-refusal` is not where completed work lives.** On 2026-11-24 its remote head was `232e384`, five commits ahead of and 103 behind `b3e59a2`; the commit `8cf4782` named in the handover note is not in the repository at all. Work described as completed should be looked for on `main` first, then on the branch, not the other way round.
+
+## Genuine gaps, in priority order (verified 2026-11-24)
+
+Each row is a server capability that exists with no caller, or a rule that is documented but not enforced. The proof is a search over `b3e59a2`, not an assumption.
+
+| Gap | Proof | What closes it |
+|---|---|---|
+| Catalogue import still goes row by row in the browser | `app.office_bulk_import_catalogue` has no reference under `apps/web` | The upload page calls the bulk RPC once per file, keeps the dry-run preview, and shows the server's per-row rejections |
+| Bank deposits have no screen | `app.office_record_bank_deposit` and `app.office_bank_deposits` have no reference under `apps/web` | A payments screen posting through the RPC, with the deposit list read back |
+| Receivable write-offs have no screen | `app.owner_writeoff_receivable` and `app.office_writeoffs` have no reference under `apps/web` | A request and decide flow on the approvals or receivables screen, honouring maker != checker and AAL2 |
+| Order closure has no screen | `app.office_close_order` has no reference under `apps/web` | The office order view offers closure, and refuses it with the database's own words |
+| Offline outbox is not wired to any page | no `startSync` call and no outbox submit under `apps/web/app` | Rep write paths submit through the outbox, and the outbox drains on `online` |
+| The one-hour offline check-in window is not enforced by the server | `app.rep_check_in` stores `check_in_at_client` and never compares it to `now()`; no migration contains a one-hour interval rule | A server-side comparison rejecting a captured time older than one hour (B-31 c), with a test for the boundary |
+
+Priority: the four screens first, because the database work is already paid for and each one is a single caller away from being a working control; then the importer's bulk path, which changes a user-visible loop; then the outbox wiring and the check-in window, which are the two places where the client currently promises more than the server enforces.

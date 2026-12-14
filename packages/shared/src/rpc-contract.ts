@@ -1,5 +1,6 @@
 import type {
   AccountantExportType,
+  AcknowledgeDigestResult,
   AuditChainVerificationResult,
   AuditEpochSealRow,
   AuditEventRow,
@@ -16,10 +17,15 @@ import type {
   DemandReason,
   DemandSignalRow,
   DemandSource,
+  DigestReviewRow,
   DispatchCourierCode,
   DispatchManifestDetail,
   DispatchManifestRow,
+  DispatchNudgesResult,
+  DispatchRemindersResult,
   FollowUpRow,
+  Gate2EvaluationResult,
+  GateSignoffRow,
   InventoryOrderChannel,
   InventorySalesReportRow,
   LiveRepVisitRow,
@@ -28,8 +34,11 @@ import type {
   OffboardReadiness,
   OnboardingProgressData,
   OpenInstallmentRow,
+  OutboundMessageRow,
   OverdueEscalationBoardData,
+  OwnerSignoffGate2Result,
   OwnerStockoutNotification,
+  PaymentReceiptMessageResult,
   PipelineFunnelData,
   ProductDisputeLineReason,
   ProductDisputeResolutionResult,
@@ -45,9 +54,7 @@ import type {
   ReturnLineRow,
   ReturnRecordRow,
   SafetyStockHealthRow,
-  SalonCatalogueItem,
   SalonFollowUpRow,
-  SalonGroupBranch,
   SalonGroupRow,
   SalonGroupSummary,
   SalonOrderStep,
@@ -59,6 +66,7 @@ import type {
   StockExpiryAlert,
   StorefrontProduct,
   TokenApprovalResult,
+  UserCnicResult,
 } from "./types";
 
 export type RpcSpec<Args extends Record<string, unknown>, Result> = {
@@ -482,6 +490,60 @@ export interface AppRpcMap {
   >;
   office_get_salon_group_summary: RpcSpec<{ p_group_id: string }, SalonGroupSummary>;
   office_list_salon_groups: RpcSpec<Record<string, never>, SalonGroupRow[]>;
+  // WhatsApp Receipts, Reminders & Message Log (P2-08, MSG-01, MSG-02, MSG-04, VLT-07)
+  owner_set_user_cnic: RpcSpec<{ p_user_id: string; p_cnic: string }, UserCnicResult>;
+  owner_get_user_cnic: RpcSpec<{ p_user_id: string }, UserCnicResult>;
+  office_queue_outbound_message: RpcSpec<
+    {
+      p_salon_id: string | null;
+      p_recipient_phone: string;
+      p_channel: string;
+      p_message_type: string;
+      p_rendered_text: string;
+      p_template_code?: string | null;
+      p_payload?: Record<string, unknown>;
+    },
+    OutboundMessageRow
+  >;
+  office_generate_payment_receipt_message: RpcSpec<
+    { p_payment_id: string; p_channel?: string; p_auto_queue?: boolean },
+    PaymentReceiptMessageResult
+  >;
+  office_dispatch_installment_reminders: RpcSpec<{ p_days_ahead?: number; p_limit?: number }, DispatchRemindersResult>;
+  office_dispatch_reorder_nudges: RpcSpec<{ p_limit?: number }, DispatchNudgesResult>;
+  office_get_salon_message_history: RpcSpec<{ p_salon_id: string; p_limit?: number }, OutboundMessageRow[]>;
+  office_list_recent_messages: RpcSpec<
+    { p_limit?: number; p_channel?: string | null; p_status?: string | null; p_message_type?: string | null },
+    OutboundMessageRow[]
+  >;
+  salon_my_message_history: RpcSpec<{ p_limit?: number }, OutboundMessageRow[]>;
+  salon_set_whatsapp_opt_in: RpcSpec<{ p_opt_in: boolean }, { salon_id: string; whatsapp_opt_in: boolean }>;
+
+  // Gate 2 Growth Engine Metrics Validation & Telemetry (P2-01..P2-10, FLD-01..FLD-05, CTL-10, CTL-14, Gate 2)
+  owner_acknowledge_digest: RpcSpec<
+    { p_review_date: string; p_findings_count: number; p_summary?: Record<string, unknown> },
+    AcknowledgeDigestResult
+  >;
+  office_evaluate_gate2_metrics: RpcSpec<{ p_as_of_date?: string }, Gate2EvaluationResult>;
+  owner_signoff_gate2: RpcSpec<{ p_notes: string }, OwnerSignoffGate2Result>;
+  office_get_digest_review_history: RpcSpec<{ p_limit?: number }, DigestReviewRow[]>;
+  office_get_gate_signoffs: RpcSpec<{ p_gate_code?: string }, GateSignoffRow[]>;
+
+  // App-schema read/utility RPCs called directly by the surfaces (not through the
+  // legacy wrappers): the contract previously omitted these, so typed callers saw
+  // them as untyped.
+  salon_me: RpcSpec<Record<string, never>, unknown>;
+  register_device: RpcSpec<{ p_fingerprint: string; p_platform?: string | null; p_label?: string | null }, unknown>;
+  office_overview_counts: RpcSpec<Record<string, never>, unknown>;
+  office_overview_rows: RpcSpec<{ p_scope?: string }, unknown>;
+  office_pending_approvals: RpcSpec<{ p_limit?: number }, unknown>;
+  office_pending_stock: RpcSpec<{ p_limit?: number }, unknown>;
+  office_cash_cap_reps: RpcSpec<{ p_limit?: number }, unknown>;
+  office_signature_image: RpcSpec<{ p_order_id: string }, unknown>;
+  owner_due_reminders: RpcSpec<{ p_limit?: number }, unknown>;
+  owner_record_due_reminders: RpcSpec<{ p_limit?: number }, unknown>;
+  invoice_document: RpcSpec<{ p_order_id: string; p_kind?: string }, unknown>;
+  salon_invoice_document: RpcSpec<{ p_invoice_id: string; p_kind?: string }, unknown>;
 }
 
 export type { FollowUpRow, SalonFollowUpRow } from "./types";

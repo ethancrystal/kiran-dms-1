@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Notice } from "@/components/notice";
 import { karachiToday } from "@/lib/commission";
 import { addStopInput, reorderRouteInput } from "@/lib/outbox/actions";
+import { readWithCache } from "@/lib/outbox/read-cache";
 import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
+import { createRouteProjector } from "@/lib/route-map";
 import { mySession, rpc } from "@/lib/rpc";
 import { label, type Salon, salonPage } from "@/lib/salons";
 
@@ -68,19 +70,9 @@ function RouteMap({ stops }: { stops: Stop[] }) {
     );
   }
 
-  const lats = pinned.map((s) => s.lat as number);
-  const lngs = pinned.map((s) => s.lng as number);
-  const minLat = Math.min(...lats);
-  const maxLat = Math.max(...lats);
-  const minLng = Math.min(...lngs);
-  const maxLng = Math.max(...lngs);
-  const latSpan = Math.max(0.005, maxLat - minLat);
-  const lngSpan = Math.max(0.005, maxLng - minLng);
-
-  const project = (lat: number, lng: number) => ({
-    x: 40 + ((lng - minLng) / lngSpan) * 520,
-    y: 260 - ((lat - minLat) / latSpan) * 220,
-  });
+  // A uniform projection preserves bearings and route shape, including single pins,
+  // vertical corridors and antimeridian crossings.
+  const { project } = createRouteProjector(pinned.map((s) => ({ lat: s.lat as number, lng: s.lng as number })));
 
   const orderedPoints = pinned.map((s) => project(s.lat as number, s.lng as number));
   const polylinePoints = orderedPoints.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(" ");
@@ -162,9 +154,9 @@ export default function MyRoute() {
         return;
       }
       const [r, u, s] = await Promise.all([
-        rpc<Stop[]>("my_route", { p_day: onDay }),
-        rpc<Due[]>("due_list", { p_on: onDay, p_territory_id: null }),
-        salonPage(),
+        readWithCache(`rep_route_${onDay}`, () => rpc<Stop[]>("my_route", { p_day: onDay })),
+        readWithCache(`rep_due_${onDay}`, () => rpc<Due[]>("due_list", { p_on: onDay, p_territory_id: null })),
+        readWithCache("rep_salons_first", () => salonPage()),
       ]);
       if (mine !== latest.current) return;
       setDenied(null);

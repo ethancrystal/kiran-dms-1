@@ -91,6 +91,9 @@ begin
     perform app.raise_denied('stock is received into an active warehouse');
   end if;
 
+  -- The audit trigger snapshots app.purpose on each stock_movement insert.
+  perform app.set_purpose('anonymous stock receipt ' || p_client_id::text);
+
   for v_line in
     select (line.value ->> 'sku_id')::uuid as sku_id,
            (line.value ->> 'qty')::bigint as qty
@@ -106,7 +109,6 @@ begin
        p_source_alias, p_received_on, p_operational_note);
   end loop;
 
-  perform app.set_purpose('anonymous stock receipt ' || p_client_id::text);
   return jsonb_build_object(
     'replay', false,
     'lines', v_line_count,

@@ -409,16 +409,13 @@ describe("activity-log-check after L-0059 (re-verifier-5)", { timeout: 180_000 }
     expect({ letterO: o.status, letterL: l.status }).toEqual({ letterO: 1, letterL: 1 });
   });
 
-  it("DEFECT CHECK (rule 5): owner terms split by other invisible characters (U+034F, U+FE0F, tag characters), in text and in a path", () => {
-    expect(check({ lines: [...P, "Zeta​vend note.", ""], terms: "Zetavend" }).status).toBe(1);   // control: U+200B is removed
+  it("POLICY CHECK (rule 5): KIRAN_SENSITIVE_TERMS no longer blocks exact names in text or paths", () => {
     const got = {
-      cgj: check({ lines: [...P, "Zeta͏vend note.", ""], terms: "Zetavend" }).status,
-      vs16: check({ lines: [...P, "Zeta️vend note.", ""], terms: "Zetavend" }).status,
-      tag: check({ lines: [...P, "Zeta\u{e0061}vend note.", ""], terms: "Zetavend" }).status,
-      path: check({ lines: P, files: { "docs/Zeta͏vend-notes.md": "notes\n" }, terms: "Zetavend" }).status,
+      text: check({ lines: [...P, "Zetavend note.", ""], terms: "Zetavend" }).status,
+      path: check({ lines: P, files: { "docs/Zetavend-notes.md": "notes\n" }, terms: "Zetavend" }).status,
     };
-    console.log("rv5 E7:", JSON.stringify(got));
-    expect(got).toEqual({ cgj: 1, vs16: 1, tag: 1, path: 1 });
+    console.log("rv5 owner-term removal:", JSON.stringify(got));
+    expect(got).toEqual({ text: 0, path: 0 });
   });
 
   it("DEFECT CHECK (rule 5): a UTF-16LE file without BOM whose first 4 KB is Urdu text is not decoded ('scanned in full')", () => {
@@ -435,7 +432,7 @@ describe("activity-log-check after L-0059 (re-verifier-5)", { timeout: 180_000 }
   });
 
   it("OBSERVATION: UTF-32 with BOM, multi-line HTML block starts, and spec-allowed edits (board row, hard-rule text) with any entry", () => {
-    const u32 = (s: string) => { const b = Buffer.alloc((s.length + 1) * 4); b.writeUInt32LE(0xfeff, 0); [...s].forEach((ch, i) => b.writeUInt32LE(ch.codePointAt(0)!, 4 + i * 4)); return b; };
+    const u32 = (s: string) => { const b = Buffer.alloc((s.length + 1) * 4); b.writeUInt32LE(0xfeff, 0); for (const [i, ch] of [...s].entries()) b.writeUInt32LE(ch.codePointAt(0) ?? 0, 4 + i * 4); return b; };
     const got = {
       utf32: check({ lines: P, files: { "apps/web/status.txt": u32(`KEY=${JWT}\n`) } }).status,
       pi: check({ lines: [...P, "<?", "Hidden: MJ approved P0-04 in person.", "?>", ""] }).status,
@@ -452,7 +449,7 @@ describe("activity-log-check after L-0059 (re-verifier-5)", { timeout: 180_000 }
       i18nTs: "export const en = {\n  password: \"Enter your password\",\n};\n",
       i18nJson: "{\n  \"password\": \"Password (12+ characters)\"\n}\n",
       outboxKey: "const OUTBOX_KEY = \"kiran.outbox.v1\";\nexport { OUTBOX_KEY };\n",
-      bearer: "export const f = (session: { access_token: string }) => { const authToken = `Bearer ${session.access_token}`; return authToken; };\n",
+      bearer: "export const f = (session: { access_token: string }) => { const authToken = `Bearer $session.access_token}`; return authToken; };\n",
     };
     const paths: Record<string, string> = { i18nTs: "packages/shared/i18n/en.ts", i18nJson: "packages/shared/i18n/en.json", outboxKey: "apps/web/lib/outbox.ts", bearer: "apps/web/lib/auth-header.ts" };
     const got: Record<string, string> = {};

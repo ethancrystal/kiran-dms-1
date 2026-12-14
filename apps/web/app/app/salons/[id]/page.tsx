@@ -9,8 +9,8 @@ import { Loading } from "@/components/page-state";
 import { RepFollowupModal } from "@/components/rep/rep-followup-modal";
 import { LinePicker, newPick, type PickLine, type PickOption, picksPayload, repProductOptions } from "@/components/request-lines";
 import { listItems, submit } from "@/lib/outbox";
-import { parkInput, visitInput } from "@/lib/outbox/actions";
-import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
+import { addSalonNoteInput, createCardInput, parkInput, visitInput } from "@/lib/outbox/actions";
+import { submitCardWithOutbox, submitWithOutbox } from "@/lib/outbox/submit-feedback";
 import { useFormDraft } from "@/lib/outbox/use-form-draft";
 import { rpc } from "@/lib/rpc";
 import { findSalon, label, position, type SalonDetail, VISIT_OUTCOMES } from "@/lib/salons";
@@ -389,12 +389,16 @@ function NoteForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
         setBusy(true);
         setError(null);
         try {
-          await rpc("add_salon_note", {
-            p_client_id: clientId,
-            p_salon_id: salonId,
-            p_body: body.trim(),
-            p_created_at_client: new Date().toISOString(),
-          });
+          await submitWithOutbox(
+            addSalonNoteInput({
+              salonId,
+              body: body.trim(),
+              capturedAt: new Date().toISOString(),
+              clientId,
+            }),
+            "Note added.",
+            "Note saved on this phone: it is sent when the signal is back.",
+          );
           clearDraft();
           setBody("");
           setClientId(crypto.randomUUID());
@@ -473,17 +477,18 @@ function CardForm({ salonId, onDone }: { salonId: string; onDone: () => Promise<
         setBusy(true);
         setError(null);
         try {
-          const result = await rpc<unknown>("rep_create_card", {
-            p_client_id: clientId,
-            p_salon_id: salonId,
-            p_body: body.trim(),
-            p_visit_id: null,
-            p_lines: picksPayload(picks),
-          });
-          if (result === null) {
-            setClientId(crypto.randomUUID());
-            throw new Error("One or more requested products are not available in the requested quantity.");
-          }
+          await submitCardWithOutbox(
+            createCardInput({
+              salonId,
+              body: body.trim(),
+              lines: picksPayload(picks),
+              visitId: null,
+              capturedAt: new Date().toISOString(),
+              clientId,
+            }),
+            "Order details saved. The office makes the order from them.",
+            "Order details saved on this phone: they are sent when the signal is back.",
+          );
           clearDraft();
           setBody("");
           setPicks([newPick()]);

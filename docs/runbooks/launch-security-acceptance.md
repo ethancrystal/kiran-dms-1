@@ -47,7 +47,7 @@ To run the index on its own: `pnpm exec vitest run --config supabase/tests/vites
 | 06.10.8 | Dependency and secret scans clean; service-role key absent from all client bundles (checked in CI). | partial | gitleaks fixture findings, awaiting MJ |
 | 07.5.1 | With a rep token, every `vault_api` function returns `permission denied`; no vault table appears in the REST schema; `select * from vault.supplier` via the API is impossible. | met | none, but see the note on this row |
 | 07.5.2 | With a manager token **without** grant, the same holds; with grant **and** AAL2, calls succeed and produce access-log rows. | partial | calls and access-log rows wait for P1-05 |
-| 07.5.3 | A database dump opened without the key shows ciphertext in every `*_enc` column. | blocked | waits for P1-05 |
+| 07.5.3 | A database dump with the key table excluded shows ciphertext in every `*_enc` column; a full dump that includes the key can decrypt, which is the documented Phase 2 KMS boundary. | blocked | waits for P1-05 |
 | 07.5.4 | Rendering every customer-facing document template with a full fixture produces no string from the vault fixture. | blocked | waits for P1-05 |
 | 07.5.5 | The bank-statement importer masks sensitive counterparties for non-grantees. | blocked | waits for P1-05 |
 | 07.5.6 | Revoking the manager's grant takes effect on the next request. | partial | the effect on vault calls waits for P1-05 |
@@ -104,7 +104,7 @@ Notes:
 - test: `supabase/tests/function-gates.test.ts::every function that passes only on a device-only gate (self_ok, rep_device_ok) also carries a rep-only marker, or is a named exception`
 - test: `supabase/tests/function-gates.test.ts::every device-only exception still exists and still passes on a device-only gate alone (a fixed one must leave the list)`
 - test: `supabase/tests/function-gates.test.ts::anon can execute only the two public catalogue reads (D-52)`
-- test: `supabase/tests/function-gates.test.ts::DEFECT CHECK: an office session without TOTP (AAL1) must not read app.warehouse_availability()`
+- test: `supabase/tests/function-gates.test.ts::an office session without TOTP (AAL1) cannot read exact availability`
 - test: `supabase/tests/function-gates.test.ts::a rep on the approved device sees app.warehouse_availability(); an unapproved device sees no rows`
 
 Notes:

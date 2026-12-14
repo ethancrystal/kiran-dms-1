@@ -1,0 +1,29 @@
+# Archived source-worktree artifacts
+
+These files preserve work and proposals from source branches that were reviewed during the 2026-12-14 consolidation but are not current operational instructions.
+
+- superseded-two-instance-2026-11-24/: The earlier two-Supabase-project proposal, routing implementation, phase-0/phase-1 plans and verification tests. Superseded by the later MJ decision recorded in the current Kiran DMS main line (.env.example): one Supabase project serves /app, /office, /salon, /shop and /invite. The active app keeps role-based navigation, generic cached reads, Google sign-in redirects and route-map improvements, but all auth, profile, rep, office and salon data access uses the single configured Supabase project.
+- source-worktree-artifacts/2026-11-23-impl-pass-baseline-blocked-impl-worktree.md: Historical blocker record from an older worktree. Its B-65 label was reused by authoritative main for a later PR-164 blocker, so this copy is archival and is not an active blocker-register entry.
+- source-worktree-artifacts/v1-completion-2026-11-25-implementation-plan.md: Uncommitted plan retained from a Windows worktree; archived for provenance, not adopted as the current implementation plan.
+
+Original branch refs and dirty-worktree snapshots are retained in /home/kiran/merge-backups/2026-12-14/ on the Linux machine and will be published as archive branches or kept in the full Git bundle.
+
+- source-worktree-artifacts/p1-08-approvals/ is represented by the full scratch archive kept outside Git at /home/kiran/merge-backups/2026-12-14/windows-dirty-snapshots/p1-08-approvals.tar.gz. The P1-08 approval-token implementation and migrations themselves are merged from the branch; the .zwork content is retained separately because it contains large temporary PostgreSQL clusters and diagnostic logs, not product source.
+- v1-impl-b and takeover worktree snapshots are retained as compressed archives in that same external windows-dirty-snapshots/ folder. The V1-B snapshot consists of temporary embedded-Postgres data, run markers and diagnostic scripts; the takeover snapshot contains only the test exit marker. Neither had an uncommitted application-code delta to merge.
+- K-billing-path.tar.gz, coherent-defects.tar.gz and verification-verify.tar.gz preserve the complete dirty worktrees after their application changes were committed and integrated. v1-completion.tar.gz preserves the uncommitted plan also copied into this archive directory.
+- The original Windows, Linux, mdyj23, laviezah and Railway Git histories are retained in the full Git bundles under /home/kiran/merge-backups/2026-12-14/.
+
+- branch-artifacts/gifted-mestorf/ preserves the historical independent P1-07 money verifier test and its original activity-ledger snapshot. It is not enabled as an active test file because it targets the November 2026 migration/fixture baseline and records known defects in that baseline; the current active suite remains the source of truth.
+- branch-artifacts/pr127-typescript/ preserves the Dependabot TypeScript 7.0.2 proposal and its log. GitHub PR 127 was closed without merging after its required migrations/RLS and office-browser checks failed; the security re-verifier harness depends on TypeScript's compiler API, which TS7 removed. Do not adopt that bump without a separate harness migration.
+- branch-artifacts/timeline-coverage/ and the P1-09/P1-12/handoff folders preserve historical plans and records. The timeline SQL migration itself is already present in the current main tree; newer test and app code remains authoritative.
+
+## Additional source histories reviewed but not merged wholesale
+
+- The separate-root Railway clone is preserved in source-repo-bundles/kiran-railway.bundle. Its goods-in hardening, placeholder-image cleanup and salon receipt/overview migrations are already present in the current K main history. Its remaining outbox helpers are an older, uncalled builder-only extension; current screens still use the online RPC path for those actions. Its drain implementation also drops progress reporting and the more recent general offline-expiry behavior. The newer K implementation remains authoritative.
+- The snapshot-import-2026-12-13 branch is a throwaway tree comparison containing agent plan exports and media logs, not a new implementation branch. It remains in the full Windows refs bundle.
+- The PR174 PostHog setup is already present in the current application instrumentation, dependency and configuration files; no duplicate commit was needed.
+- The TypeScript 7.0.2 Dependabot proposal (PR 127) remains archived and unmerged. The PR was closed without merging after its required migrations/RLS and office-browser checks failed, and its compiler API incompatibility requires a separate harness migration.
+- The fix/sensitive-terms-required branch is not integrated: its non-empty owner-term scan gate depended on a real supplier-name list, which conflicts with the later decision to use anonymous supplier aliases and not collect real supplier names for the initial inventory flow. The source branch remains preserved in the imported refs and Windows bundle.
+- The two-instance flags branch is archived because the November 25 one-project ruling superseded that design. Its code and tests are kept under superseded-two-instance-2026-11-24/ for historical review.
+- The p1-09-capture-time and older backup branches contain historical invoice-PDF experiments, plan notes, or pre-review snapshots. The current main implementations are retained; the original commits remain reachable in the Windows Git bundle.
+- The mdyj23 owner-approval token implementation is integrated from its feature branch. Its duplicated PR merge wrappers are preserved in the mdyj23 bundle; the independent local-Postgres evidence log was copied into the active docs/log directory.

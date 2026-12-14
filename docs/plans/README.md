@@ -107,8 +107,9 @@ sheet holds (OQ-01, not delivered).
 **MJ's go-live actions** are section A of `in-progress/2026-11-05-remaining-implementation.md`. A1, the
 migrations, is done (decision file `2026-11-06-mj-apply-inactive-rep-cash`). The rest are still listed
 there: owner account with TOTP, hosted sign-in settings, the web deployment variables and its protection,
-rotating the service-role key, secret key and database password, the `KIRAN_SENSITIVE_TERMS` secret, the real
-company details, products, prices and pictures, and adviser input on investor terms before any live payout.
+rotating the service-role key, secret key and database password, the real company details, products, prices
+and pictures, and adviser input on investor terms before any live payout. The owner-listed supplier-term
+scanner was removed under B-15(a); no GitHub secret is required.
 Which of them are already done was not checked: the project is production, so even the read-only
 `pnpm staging:smoke` needs MJ's OK. The app has never been exercised against the hosted project in this
 review.

@@ -3,6 +3,7 @@ import {
   batchIdOf,
   batchUuidFromHex,
   type CatalogueGroup,
+  type CatalogueLine,
   type CatalogueProduct,
   CSV_TEMPLATE,
   MAX_QUANTITY,
@@ -140,6 +141,12 @@ describe("parseSheet", () => {
 });
 
 const groups: CatalogueGroup[] = [{ id: "group-1", name: "[Dummy] Colour", active: true }];
+// A second category, so a line from one category can be shown to be refused under the other.
+const groupsWithAfterCare: CatalogueGroup[] = [...groups, { id: "group-2", name: "[Dummy] After care", active: true }];
+const lines: CatalogueLine[] = [
+  { id: "line-curling", product_group_id: "group-1", name: "Curling", active: true },
+  { id: "line-home", product_group_id: "group-2", name: "Home care", active: true },
+];
 const catalogue: CatalogueProduct[] = [
   {
     product_id: "product-1",
@@ -220,6 +227,54 @@ describe("resolveSheet", () => {
     const [resolved] = resolveSheet(parsed.rows, groups, catalogue, batch);
     expect(resolved.errors.join(" ")).toMatch(/already SKU DUMMY-HC-5/);
   });
+
+  describe("brand and line (MJ, 2026-12-11)", () => {
+    // A sheet that carries the brand and line columns, with a line that exists under the row's group.
+    const sheetWithTaxonomy = (...rows: string[]) =>
+      ["product,group,brand,line,variant,size,unit,sku_code,price_rs,quantity", ...rows].join("\n");
+
+    it("refuses a brand that disagrees with the SKU prefix", () => {
+      const parsed = parseSheet(sheetWithTaxonomy("[Dummy] P,[Dummy] Colour,Rica,Curling,Shade 1,100,ml,LNX-1,,"));
+      const [resolved] = resolveSheet(parsed.rows, groups, catalogue, batch, lines);
+      expect(resolved.plan).toBeNull();
+      expect(resolved.errors.join(" ")).toMatch(/does not match the SKU prefix.*expected "Lunex"/);
+    });
+
+    it("refuses a line that belongs to another category", () => {
+      const parsed = parseSheet(sheetWithTaxonomy("[Dummy] P,[Dummy] After care,Lunex,Curling,Shade 1,100,ml,,"));
+      const [resolved] = resolveSheet(parsed.rows, groupsWithAfterCare, catalogue, batch, lines);
+      expect(resolved.plan).toBeNull();
+      expect(resolved.errors.join(" ")).toMatch(/no product line named "Curling" under/);
+    });
+
+    it("resolves a line under the right group and passes it through with the brand", () => {
+      const parsed = parseSheet(
+        sheetWithTaxonomy("[Dummy] Hair colour,[Dummy] Colour,Lunex,Curling,[Dummy] Shade 5,100,ml,DUMMY-HC-5,1500,2"),
+      );
+      const [resolved] = resolveSheet(parsed.rows, groups, catalogue, batch, lines);
+      expect(resolved.errors).toEqual([]);
+      expect(resolved.plan).toMatchObject({ brand: "Lunex", lineName: "Curling" });
+    });
+
+    it("defaults the brand to the group name and leaves the line null on a legacy sheet", () => {
+      // The old 8-column format: no brand, no line. It still imports; the brand defaults and the
+      // product is created without a line rather than being refused.
+      const parsed = parseSheet(sheet("[Dummy] Hair colour,[Dummy] Colour,[Dummy] Shade 5,100,ml,DUMMY-HC-5,1500,2"));
+      const [resolved] = resolveSheet(parsed.rows, groups, catalogue, batch);
+      expect(resolved.errors).toEqual([]);
+      expect(resolved.plan).toMatchObject({ brand: "[Dummy] Colour", lineId: null, lineName: null });
+    });
+
+    it("refuses a blank brand when the column is present", () => {
+      const parsed = parseSheet(sheetWithTaxonomy("[Dummy] P,[Dummy] Colour,,Curling,Shade 1,100,ml,,"));
+      expect(parsed.rows[0].errors.join(" ")).toMatch(/the brand is empty/);
+    });
+
+    it("refuses a blank line when the column is present", () => {
+      const parsed = parseSheet(sheetWithTaxonomy("[Dummy] P,[Dummy] Colour,Lunex,,Shade 1,100,ml,,"));
+      expect(parsed.rows[0].errors.join(" ")).toMatch(/the product line is empty/);
+    });
+  });
 });
 
 describe("batchIdOf", () => {
@@ -234,7 +289,7 @@ describe("batchIdOf", () => {
   it("formats a uuid (version 8, variant 10) and pins the template's known answer", async () => {
     const id = await batchIdOf(new TextEncoder().encode(CSV_TEMPLATE));
     expect(id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-    expect(id).toBe("d46b2eea-b93e-82cb-a4ff-0b7b33106b28");
+    expect(id).toBe("81f1d0be-a30d-86d7-90fe-306fe572427d");
   });
 
   it("refuses input that cannot be a digest", () => {

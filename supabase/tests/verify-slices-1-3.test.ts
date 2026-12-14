@@ -188,15 +188,9 @@ describe("slice 1: office functions refuse everyone but the right office user (H
 });
 
 describe("slice 1: devices (SEC-03, H-12 spirit: nobody approves their own)", () => {
-  it("a manager registers a phone and cannot approve it; another office user can", async () => {
-    const dev = await register(vMgr);
-    expect(await stateOf(vMgr, "select app.approve_device($1, 'self')", [dev])).toBe("42501");
-    expect((await pg1("select status from public.device where id = $1", [dev]))[0].status).toBe("pending");
-    await one(OWNER, "select app.approve_device($1, 'verify: other office user')", [dev]);
-    expect((await pg1("select status, approved_by from public.device where id = $1", [dev]))[0]).toEqual({
-      status: "approved",
-      approved_by: fx.owner.id,
-    });
+  it("a manager cannot register a rep phone", async () => {
+    expect(await stateOf(vMgr, "select app.register_device($1)", [vMgr.device])).toBe("42501");
+    expect((await pg1("select count(*)::int n from public.device where user_id = $1", [vMgr.id]))[0].n).toBe(0);
   });
 
   it("a rep cannot approve its own pending phone, nor anyone else's", async () => {

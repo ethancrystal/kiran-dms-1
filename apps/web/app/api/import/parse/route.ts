@@ -1,6 +1,7 @@
 import { BulkCatalogueRowSchema, BulkStockReceiptRowSchema } from "@kiran/shared";
 import ExcelJS from "exceljs";
-import { type NextRequest, NextResponse } from "next/server";
+import { after, type NextRequest, NextResponse } from "next/server";
+import { flushPosthogLogs, posthogLog, SeverityNumber } from "@/instrumentation";
 import { supabaseServer } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
@@ -173,6 +174,17 @@ export async function POST(request: NextRequest) {
       }
     }
   }
+
+  posthogLog?.emit({
+    body: "bulk_import_parsed",
+    severityNumber: SeverityNumber.INFO,
+    attributes: {
+      import_mode: mode,
+      valid_row_count: validRows.length,
+      invalid_row_count: errors.length,
+    },
+  });
+  after(flushPosthogLogs);
 
   return NextResponse.json({ mode, rows: validRows, errors });
 }

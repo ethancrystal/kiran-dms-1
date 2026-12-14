@@ -106,7 +106,20 @@ begin
     ('Mocheqi Musk', 'Mocheqi Musk', 'Mocheqi Musk Professional', 'LNX-SERUM-WATER-150', 'Lunex Anti Frizz Serum (Water Based)', 'ml', 150.000, 150000),
     ('Mocheqi Musk', 'Mocheqi Musk', 'Mocheqi Musk Professional', 'MSK-REBOND-1000', 'Musk Rebonding Kit', 'ml', 1000.000, 800000);
 
-      -- 5. Insert or update the five product groups
+      -- 5. Upsert the five product groups. The earlier placeholder seed created
+  --    some of these rows under the same deterministic ids but older display
+  --    names; rename those first so the insert below cannot hit a
+  --    product_group_pkey collision (on conflict (name) does not cover a pkey
+  --    id collision when the names differ).
+  update public.product_group g
+     set name = s.group_name,
+         default_cycle_days = 30,
+         active = true,
+         updated_at = now()
+    from (select distinct group_name from _kh_seed_31) s
+   where g.id = md5('kh-group:' || s.group_name)::uuid
+     and g.name is distinct from s.group_name;
+
   insert into public.product_group (id, name, default_cycle_days, active, created_by)
   select distinct
     md5('kh-group:' || s.group_name)::uuid,
@@ -117,38 +130,48 @@ begin
   from _kh_seed_31 s
   on conflict (name) do update set
     active = true,
+    default_cycle_days = 30,
     updated_at = now();
 
-  -- 6. Upsert the seven products with deterministic dummy picture paths
+  -- 6. Reconcile the seven products into the five groups. The earlier placeholder
+  --    seed created these under kh-prod ids with KH names but inactive flags (and
+  --    in some cases older groups), so adopt the existing row by name OR kh-prod
+  --    id and reactivate/reassign it in place — never insert a colliding id.
   for r in (select distinct group_name, brand_label, product_name from _kh_seed_31) loop
     select id into v_group_id from public.product_group where name = r.group_name limit 1;
-    v_prod_id := md5('kh-prod:' || v_group_id::text || ':' || r.product_name)::uuid;
+    select id into v_prod_id
+      from public.product
+     where name = r.product_name
+        or id = md5('kh-prod:' || v_group_id::text || ':' || r.product_name)::uuid
+     order by (name = r.product_name) desc, active desc, created_at
+     limit 1;
     v_img_uuid := md5('kh-img-31:' || r.product_name)::uuid;
-    v_image_path := 'products/' || v_prod_id::text || '/' || v_img_uuid::text || '.png';
-
-    insert into public.product (
-      id, product_group_id, brand_label, name, image_path, active, created_by
-    ) values (
-      v_prod_id, v_group_id, r.brand_label, r.product_name, v_image_path, true, v_actor_id
-    )
-    on conflict (id) do update set
-      product_group_id = excluded.product_group_id,
-      brand_label = excluded.brand_label,
-      name = excluded.name,
-      image_path = excluded.image_path,
-      active = true,
-      updated_at = now();
+    if v_prod_id is null then
+      v_prod_id := md5('kh-prod:' || v_group_id::text || ':' || r.product_name)::uuid;
+      insert into public.product (
+        id, product_group_id, brand_label, name, image_path, active, created_by
+      ) values (
+        v_prod_id, v_group_id, r.brand_label, r.product_name,
+        'products/' || v_prod_id::text || '/' || v_img_uuid::text || '.png',
+        true, v_actor_id
+      );
+    else
+      update public.product
+         set product_group_id = v_group_id,
+             brand_label = r.brand_label,
+             name = r.product_name,
+             image_path = 'products/' || v_prod_id::text || '/' || v_img_uuid::text || '.png',
+             active = true,
+             updated_at = now()
+       where id = v_prod_id;
+    end if;
   end loop;
 
   -- 7. Upsert the 31 SKUs with the actual codes and prices
   for r in (select * from _kh_seed_31) loop
     select id into v_prod_id
     from public.product
-    where id = md5(
-      'kh-prod:' ||
-      (select id::text from public.product_group where name = r.group_name limit 1) ||
-      ':' || r.product_name
-    )::uuid
+    where name = r.product_name and active = true
     limit 1;
 
     v_sku_id := md5('kh-sku:' || r.sku_code)::uuid;
@@ -212,13 +235,33 @@ begin
         where p.product_group_id = g.id and s.active = true
       );
 
-  -- 10. Bring the 31 actual SKUs to exactly 1 unit of warehouse stock
+  -- 10. Bring the 31 actual SKUs to exactly 1 unit of NET warehouse stock.
+  --     The earlier placeholder seed already left 10 units per SKU (append-only
+  --     movements/lots stay for B-67 reconciliation); post a compensating
+  --     write-off of the excess so net on hand is exactly 1. SKUs below 1 get
+  --     the initial receipt + lot instead.
   for r in (select * from _kh_seed_31) loop
     select id into v_sku_id from public.sku where code = r.sku_code;
     v_current_stock := app.on_hand(v_warehouse_id, v_sku_id);
-    v_needed_stock := 1 - v_current_stock;
 
-    if v_needed_stock > 0 then
+    if v_current_stock > 1 then
+      insert into public.stock_movement (
+        id, client_id, sku_id, qty, from_location_id, to_location_id,
+        kind, source_type, source_id, reason, actor_id
+      ) values (
+        md5('kh-wo-31:' || r.sku_code)::uuid,
+        md5('kh-wo-cli-31:' || r.sku_code)::uuid,
+        v_sku_id,
+        v_current_stock - 1,
+        v_warehouse_id,
+        null,
+        'write_off',
+        'write_off',
+        null,
+        'Reconciliation: reduce placeholder stock to 1 net unit (B-67)',
+        v_actor_id
+      ) on conflict (client_id) do nothing;
+    elsif v_current_stock < 1 then
       insert into public.stock_movement (
         id, client_id, sku_id, qty, from_location_id, to_location_id,
         kind, source_type, source_id, reason, actor_id
@@ -257,7 +300,7 @@ begin
   if exists (select 1 from information_schema.tables where table_schema = 'storage' and table_name = 'objects') then
     for r in (select distinct group_name, product_name from _kh_seed_31) loop
       select id into v_group_id from public.product_group where name = r.group_name limit 1;
-      v_prod_id := md5('kh-prod:' || v_group_id::text || ':' || r.product_name)::uuid;
+      select id into v_prod_id from public.product where name = r.product_name and active = true limit 1;
       v_img_uuid := md5('kh-img-31:' || r.product_name)::uuid;
       v_image_path := 'products/' || v_prod_id::text || '/' || v_img_uuid::text || '.png';
 

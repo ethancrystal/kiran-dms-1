@@ -1,4 +1,5 @@
 "use client";
+import posthog from "posthog-js";
 import { Fragment, useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
 import { ListCapNote } from "@/components/list-cap-note";
@@ -187,6 +188,13 @@ export default function Orders() {
         throw new Error("One or more requested products are not available in the requested quantity.");
       }
       setConvertKeys(({ [c.card_id]: _done, ...rest }) => rest);
+      posthog.capture("order_request_converted", {
+        request_source: c.submitter_kind,
+        line_count: c.lines.length,
+        plan: "CASH",
+        total_paisa: order.total_paisa,
+        status: order.status,
+      });
       if (form.kind === "card" && form.card.card_id === c.card_id) setForm({ kind: "closed" });
       setNotice(
         `Order created for ${c.salon_name ?? "Unnamed salon"} from the request of ${requestFrom(c)}: ${orderSummary(order)}.`,
@@ -311,6 +319,10 @@ export default function Orders() {
                     danger
                     onConfirm={async (reason) => {
                       await rpc("office_dismiss_card", { p_card_id: c.card_id, p_reason: reason });
+                      posthog.capture("order_request_rejected", {
+                        request_source: c.submitter_kind,
+                        line_count: c.lines.length,
+                      });
                       if (form.kind === "card" && form.card.card_id === c.card_id) setForm({ kind: "closed" });
                       setNotice(
                         c.submitter_kind === "salon"

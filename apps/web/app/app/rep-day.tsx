@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Notice } from "@/components/notice";
 import type { SubmitInput } from "@/lib/outbox";
 import { addStopInput, checkInInput, checkOutInput, reorderRouteInput } from "@/lib/outbox/actions";
+import { readWithCache } from "@/lib/outbox/read-cache";
 import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
 import { karachiToday, day as shortDay } from "@/lib/overview";
 import { db, rows, rpc } from "@/lib/rpc";
@@ -71,10 +72,12 @@ export function RepDay() {
     setError(null);
     try {
       const [d, a, old] = await Promise.all([
-        rpc<Day[]>("my_day"),
-        rpc<AreaRow[]>("my_areas"),
-        rows<{ day: string }>(
-          db().from("rep_day").select("day").eq("status", "open").lt("day", karachiToday()).order("day").limit(1),
+        readWithCache("rep_my_day", () => rpc<Day[]>("my_day")),
+        readWithCache("rep_my_areas", () => rpc<AreaRow[]>("my_areas")),
+        readWithCache("rep_stuck_day", () =>
+          rows<{ day: string }>(
+            db().from("rep_day").select("day").eq("status", "open").lt("day", karachiToday()).order("day").limit(1),
+          ),
         ),
       ]);
       const today = (d ?? [])[0] ?? null;
@@ -83,8 +86,8 @@ export function RepDay() {
       setAreas(a ?? []);
       if (today?.status === "open") {
         const [r, u] = await Promise.all([
-          rpc<Stop[]>("my_route", { p_day: null }),
-          rpc<Due[]>("due_list", { p_on: null, p_territory_id: null }),
+          readWithCache("rep_my_route", () => rpc<Stop[]>("my_route", { p_day: null })),
+          readWithCache("rep_due_list", () => rpc<Due[]>("due_list", { p_on: null, p_territory_id: null })),
         ]);
         setRoute(r ?? []);
         setDue(u ?? []);

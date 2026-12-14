@@ -14,7 +14,7 @@
  */
 import { randomUUID } from "node:crypto";
 import { beforeAll, describe, expect, it } from "vitest";
-import { errorOf, fx, MANAGER, MANAGER_AAL1, OWNER, REP_A, run, sqlstate, type Who } from "./helpers/db";
+import { errorOf, fx, MANAGER, MANAGER_AAL1, OWNER, OWNER_AAL1, REP_A, run, sqlstate, type Who } from "./helpers/db";
 import { asLoginRows, type Login, newLogin, quote, tag, uuid } from "./helpers/invite";
 import { signOrderSql } from "./helpers/submit-approve";
 
@@ -160,6 +160,26 @@ describe("Stage 1: Salon order placement (app.salon_submit_order_request)", () =
     expect(ownerNotif).toBeDefined();
     expect(ownerNotif.recipient_role).toBe("owner");
     expect((ownerNotif.metadata as Record<string, unknown>).raw_token).toBeDefined();
+    expect(await sqlstate(MANAGER, "select app.mark_notification_sent($1, null)", [ownerNotif.id])).toBe(DENIED);
+
+    const ownerPending = (
+      await run(
+        OWNER,
+        "select * from app.get_pending_notifications(100) where event_kind = 'order_in_review_owner_approval_needed' and metadata->>'request_id' = $1",
+        [result.request_id],
+      )
+    ).rows;
+    expect(ownerPending).toHaveLength(1);
+    expect((ownerPending[0].metadata as Record<string, unknown>).raw_token).toBeDefined();
+
+    const managerPending = (
+      await run(
+        MANAGER,
+        "select * from app.get_pending_notifications(100) where event_kind = 'order_in_review_owner_approval_needed' and metadata->>'request_id' = $1",
+        [result.request_id],
+      )
+    ).rows;
+    expect(managerPending).toHaveLength(0);
 
     const mgrNotif = notifs.find((n) => n.event_kind === "order_received_manager_alert");
     expect(mgrNotif).toBeDefined();
@@ -231,12 +251,7 @@ describe("Stage 2: Owner tokenized 1-click approval (app.owner_approve_order_via
     // Owner approves via 1-click token
     const approveClientId = id();
     const approveRes = (
-      await run(
-        "postgres",
-        "select app.owner_approve_order_via_token($1, $2, 'CASH', null) as result",
-        [approveClientId, rawToken],
-        C,
-      )
+      await run(OWNER, "select app.owner_approve_order_via_token($1, $2, 'CASH', null) as result", [approveClientId, rawToken], C)
     ).rows[0].result as {
       order_id: string;
       status: string;
@@ -252,14 +267,19 @@ describe("Stage 2: Owner tokenized 1-click approval (app.owner_approve_order_via
       await run("postgres", "select used_at, used_by from control.order_action_token where subject_id = $1", [reqId])
     ).rows[0];
     expect(tokenRow.used_at).not.toBeNull();
-    expect(tokenRow.used_by).not.toBeNull();
+    expect(tokenRow.used_by).toBe(fx.owner.id);
 
     // Check intake card closed
     const closeRow = (
-      await run("postgres", "select outcome, order_id from public.order_intake_card_close where card_id = $1", [reqId])
+      await run("postgres", "select outcome, order_id, closed_by from public.order_intake_card_close where card_id = $1", [reqId])
     ).rows[0];
     expect(closeRow.outcome).toBe("converted");
     expect(closeRow.order_id).toBe(approveRes.order_id);
+    expect(closeRow.closed_by).toBe(fx.owner.id);
+
+    const orderRow = (await run("postgres", "select created_by from public.sales_order where id = $1", [approveRes.order_id]))
+      .rows[0];
+    expect(orderRow.created_by).toBe(fx.owner.id);
 
     // Check Salon notification dispatched: "We are in the process of sending this product to you"
     const salonNotif = (
@@ -274,12 +294,43 @@ describe("Stage 2: Owner tokenized 1-click approval (app.owner_approve_order_via
     expect(salonNotif.body_text).toContain("We are in the process of sending this product to you.");
   });
 
+  it("denies managers and AAL1 owners without consuming the token or creating an order", async () => {
+    const reqRes = await asLoginRows(
+      salonLoginA,
+      `select app.salon_submit_order_request('${id()}'::uuid, '${JSON.stringify([{ sku_id: SKU1, qty: 1 }])}'::jsonb, null) as result`,
+      C,
+    );
+    const reqId = (reqRes[0].result as { request_id: string }).request_id;
+    const rawToken = (
+      await run(
+        "postgres",
+        "select metadata->>'raw_token' as raw_token from control.notification_queue where metadata->>'request_id' = $1 and event_kind = 'order_in_review_owner_approval_needed'",
+        [reqId],
+      )
+    ).rows[0].raw_token as string;
+    const approveSql = "select app.owner_approve_order_via_token($1, $2, 'CASH', null)";
+
+    expect(await sqlstate(MANAGER, approveSql, [id(), rawToken])).toBe(DENIED);
+    expect(await sqlstate(OWNER_AAL1, approveSql, [id(), rawToken])).toBe(DENIED);
+
+    const tokenRow = (
+      await run("postgres", "select used_at, used_by from control.order_action_token where subject_id = $1", [reqId])
+    ).rows[0];
+    expect(tokenRow.used_at).toBeNull();
+    expect(tokenRow.used_by).toBeNull();
+    expect((await run("postgres", "select 1 from public.order_intake_card_close where card_id = $1", [reqId])).rows).toHaveLength(
+      0,
+    );
+    expect((await run("postgres", "select 1 from public.sales_order where intake_card_id = $1", [reqId])).rows).toHaveLength(0);
+
+    const approved = (await run(OWNER, `${approveSql} as result`, [id(), rawToken], C)).rows[0].result as { status: string };
+    expect(approved.status).toBe("in_progress");
+  });
+
   it("negative security tests: token replay, expired token, and invalid token are refused", async () => {
     // 1. Invalid token
     expect(
-      await sqlstate("postgres", "select app.owner_approve_order_via_token($1, 'invalid-raw-token-string', 'CASH', null)", [
-        id(),
-      ]),
+      await sqlstate(OWNER, "select app.owner_approve_order_via_token($1, 'invalid-raw-token-string', 'CASH', null)", [id()]),
     ).toBe(DENIED);
 
     // 2. Token replay test
@@ -300,10 +351,10 @@ describe("Stage 2: Owner tokenized 1-click approval (app.owner_approve_order_via
     ).rows[0].raw_token as string;
 
     // First use passes
-    await run("postgres", "select app.owner_approve_order_via_token($1, $2, 'CASH', null)", [id(), rawToken], C);
+    await run(OWNER, "select app.owner_approve_order_via_token($1, $2, 'CASH', null)", [id(), rawToken], C);
 
     // Replay attempt fails
-    expect(await sqlstate("postgres", "select app.owner_approve_order_via_token($1, $2, 'CASH', null)", [id(), rawToken])).toBe(
+    expect(await sqlstate(OWNER, "select app.owner_approve_order_via_token($1, $2, 'CASH', null)", [id(), rawToken])).toBe(
       DENIED,
     );
   });
@@ -354,7 +405,7 @@ describe("4-Stage Order Lifecycle Stepper (app.salon_order_lifecycle_steps)", ()
     ).rows[0].raw_token as string;
 
     const approveRes = (
-      await run("postgres", "select app.owner_approve_order_via_token($1, $2, 'CASH', null) as result", [id(), rawToken], C)
+      await run(OWNER, "select app.owner_approve_order_via_token($1, $2, 'CASH', null) as result", [id(), rawToken], C)
     ).rows[0].result as { order_id: string };
 
     const stepsRes = await asLoginRows(
@@ -387,7 +438,7 @@ describe("4-Stage Order Lifecycle Stepper (app.salon_order_lifecycle_steps)", ()
     ).rows[0].raw_token as string;
 
     const approveRes = (
-      await run("postgres", "select app.owner_approve_order_via_token($1, $2, 'CASH', null) as result", [id(), rawToken], C)
+      await run(OWNER, "select app.owner_approve_order_via_token($1, $2, 'CASH', null) as result", [id(), rawToken], C)
     ).rows[0].result as { order_id: string };
     const orderId = approveRes.order_id;
 

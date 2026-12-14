@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import posthog from "posthog-js";
 import { useCallback, useEffect, useState } from "react";
 import { ConfirmAction, ListState } from "@/components/confirm-action";
 import { Notice } from "@/components/notice";
@@ -129,6 +130,12 @@ function Decision({ salon, reps, onDone }: { salon: Pending; reps: Rep[]; onDone
               p_rate_bp: repId ? rateBp : null,
             });
             const who = reps.find((r) => r.id === repId)?.full_name;
+            posthog.capture("salon_approved", {
+              application_source: "rep_proposed",
+              salon_type: salon.type,
+              has_direct_rep: Boolean(repId),
+              has_commission_rate: rateBp !== null,
+            });
             setClientId(crypto.randomUUID());
             await onDone(
               `Approved ${name}${who ? `, assigned to ${who}${rateBp === null ? "" : ` at ${percent(rateBp)}`}` : ""}.`,
@@ -180,6 +187,10 @@ function Decision({ salon, reps, onDone }: { salon: Pending; reps: Rep[]; onDone
             p_salon_id: salon.salon_id,
             p_approve: false,
             p_reason: reason,
+          });
+          posthog.capture("salon_rejected", {
+            application_source: "rep_proposed",
+            salon_type: salon.type,
           });
           setRejectId(crypto.randomUUID());
           await onDone(`Rejected ${name}.`);

@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { BilingualTooltip } from "@/components/salon/bilingual-tooltip";
-import { rpc } from "@/lib/rpc";
+import { scheduleFollowupInput } from "@/lib/outbox/actions";
+import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
 
 export type RepFollowupModalProps = {
   salonId: string;
@@ -47,13 +48,17 @@ export function RepFollowupModal({ salonId, salonName, visitId, isOpen, onClose,
     setSubmitting(true);
 
     try {
-      await rpc("rep_schedule_visit_followup", {
-        p_client_id: crypto.randomUUID(),
-        p_salon_id: salonId,
-        p_visit_id: visitId ?? null,
-        p_due_at: dueDate.toISOString(),
-        p_notes: notes.trim() || null,
-      });
+      await submitWithOutbox(
+        scheduleFollowupInput({
+          salonId,
+          visitId: visitId ?? null,
+          dueAt: dueDate.toISOString(),
+          notes: notes.trim() || null,
+          capturedAt: new Date().toISOString(),
+        }),
+        "Follow-up scheduled successfully.",
+        "Follow-up saved on this phone: it is sent when the signal is back.",
+      );
 
       onSuccess();
       onClose();

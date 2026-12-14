@@ -41,15 +41,33 @@ export default function RepLogin() {
     router.refresh();
   }
 
+  async function signInWithGoogle() {
+    setBusy(true);
+    setError(null);
+    const { error } = await supabaseBrowser().auth.signInWithOAuth({
+      provider: "google",
+      options: { redirectTo: `${window.location.origin}/auth/callback?surface=field` },
+    });
+    if (error) {
+      setBusy(false);
+      setError("Could not start Google sign-in. Check the connection or use the emailed code.");
+    }
+  }
+
   return (
     <main>
       <h1>Sign in</h1>
       {!sent ? (
-        <form className="card" onSubmit={send}>
+        <>
+          <form className="card" onSubmit={send}>
           <label htmlFor="email">Email</label>
           <input id="email" type="email" inputMode="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           <button type="submit" disabled={busy}>{busy ? "Sending…" : "Send code"}</button>
-        </form>
+          </form>
+          <button type="button" className="link" disabled={busy} onClick={() => void signInWithGoogle()}>
+            Continue with Google
+          </button>
+        </>
       ) : (
         <form className="card" onSubmit={verify}>
           <p>We emailed a 6-digit code to {email.trim()}.</p>

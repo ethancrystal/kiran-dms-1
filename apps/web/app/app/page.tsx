@@ -16,6 +16,7 @@ type State =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "unregistered"; code: string }
+  | { kind: "office" }
   | { kind: "salon" }
   | { kind: "ready"; session: Session };
 
@@ -45,6 +46,9 @@ export default function RepHome() {
       if (s0.status !== "active") {
         return setState({ kind: "error", message: "Your account is not active. Contact your manager." });
       }
+      if (s0.role !== "rep") {
+        return setState({ kind: "office" });
+      }
       if (!s0.device_status || s0.device_status === "revoked") {
         // A revoked id is dead for good (migration 0006): a fresh one is generated and
         // registered once, even if this effect runs twice or two tabs are open.
@@ -70,6 +74,18 @@ export default function RepHome() {
           <p>
             <a className="btn" href="/salon">
               Open the salon portal
+            </a>
+          </p>
+        </div>
+      )}
+      {state.kind === "office" && (
+        <div className="card">
+          <p className="error" role="alert">
+            This is an office login, not a rep&apos;s. The rep app does not register a phone for it.
+          </p>
+          <p>
+            <a className="btn" href="/office/login">
+              Open the office portal
             </a>
           </p>
         </div>

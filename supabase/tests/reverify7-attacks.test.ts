@@ -9,8 +9,8 @@
  *   node scripts/activity-log-check.mjs <base> HEAD
  * so this exercises the current script, committed or not, and flips green on a builder fix with
  * no edits here. Nothing leaves the machine; no database, Supabase project, GitHub or MCP tool is
- * touched. KIRAN_SENSITIVE_TERMS defaults to empty; DATABASE_URL / KIRAN_TEST_DATABASE_URL are
- * stripped from the child env. Example secret-shaped strings are fake and assembled at run time.
+ * touched. DATABASE_URL / KIRAN_TEST_DATABASE_URL are stripped from the child env. Example
+ * secret-shaped strings are fake and assembled at run time.
  *
  * "DEFECT CHECK" states the secure expectation: a failure is a defect in the script, not a broken
  * test. "FALSE POSITIVE CHECK" is ordinary honest work that must pass. "OBSERVATION" records
@@ -44,7 +44,7 @@ const entry = (type: string, task: string, sig = OTHER) => [
 ];
 const P = entry("TASK", "P0-04");
 
-type Case = { lines?: string[]; files?: Record<string, string | Buffer>; appendEnd?: string[]; terms?: string };
+type Case = { lines?: string[]; files?: Record<string, string | Buffer>; appendEnd?: string[] };
 function check(c: Case): { status: number | null; out: string } {
   const dir = mkdtempSync(join(tmpdir(), "kiran-rv7-log-"));
   try {
@@ -71,7 +71,7 @@ function check(c: Case): { status: number | null; out: string } {
     }
     g("add", "-A");
     g("commit", "-q", "-m", "rv7 case");
-    const env: Record<string, string> = { ...(process.env as Record<string, string>), KIRAN_SENSITIVE_TERMS: c.terms ?? "" };
+    const env: Record<string, string> = { ...(process.env as Record<string, string>) };
     delete env.DATABASE_URL;
     delete env.KIRAN_TEST_DATABASE_URL;
     const r = spawnSync(process.execPath, ["scripts/activity-log-check.mjs", base, "HEAD"], { cwd: dir, encoding: "utf8", env });

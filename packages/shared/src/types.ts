@@ -197,6 +197,9 @@ export type RepCatalogueAvailabilityItem = {
   brand_label: string;
   product_name: string;
   group_name: string;
+  line_name: string | null;
+  is_kit: boolean;
+  treatment_step: number | null;
   list_price_paisa: number;
   in_stock: boolean;
 };
@@ -918,4 +921,178 @@ export type SalonGroupSummary = {
   is_quarantined: boolean;
   quarantine_reason: string | null;
   branches: SalonGroupBranch[];
+};
+
+export type MessageChannel = "whatsapp" | "sms";
+export type MessageType =
+  | "payment_receipt"
+  | "installment_reminder"
+  | "reorder_nudge"
+  | "statement_notice"
+  | "system_alert"
+  | "custom";
+export type MessageStatus = "queued" | "sent" | "delivered" | "failed" | "cancelled";
+
+export type OutboundMessageRow = {
+  id: string;
+  salon_id: string | null;
+  salon_name?: string | null;
+  recipient_phone: string;
+  channel: MessageChannel;
+  message_type: MessageType;
+  template_code: string | null;
+  payload_json?: Record<string, unknown>;
+  rendered_text: string;
+  status: MessageStatus;
+  error_text: string | null;
+  sent_at: string | null;
+  created_at: string;
+  created_by_name?: string | null;
+};
+
+export type PaymentReceiptMessageResult = {
+  message_id: string | null;
+  payment_id: string;
+  receipt_no: string;
+  salon_id: string;
+  salon_name: string;
+  recipient_phone: string;
+  channel: MessageChannel;
+  opt_in: boolean;
+  amount_paisa: number;
+  amount_pkr: number;
+  remaining_baqaya_paisa: number;
+  remaining_baqaya_pkr: number;
+  rendered_text: string;
+  queued: boolean;
+};
+
+export type InstallmentReminderItem = {
+  message_id: string;
+  salon_id: string;
+  salon_name: string;
+  recipient_phone: string;
+  due_soon_paisa: number;
+  due_soon_pkr: number;
+  total_baqaya_paisa: number;
+  earliest_due_date: string;
+};
+
+export type DispatchRemindersResult = {
+  dispatched_count: number;
+  cutoff_date: string;
+  reminders: InstallmentReminderItem[];
+};
+
+export type ReorderNudgeItem = {
+  message_id: string;
+  salon_id: string;
+  salon_name: string;
+  recipient_phone: string;
+  last_order_at: string | null;
+};
+
+export type DispatchNudgesResult = {
+  dispatched_count: number;
+  nudges: ReorderNudgeItem[];
+};
+
+export type UserCnicResult = {
+  user_id: string;
+  has_cnic: boolean;
+  cnic_decrypted?: string | null;
+  cnic_masked?: string | null;
+};
+
+// Gate 2 Growth Engine Metrics Validation & Telemetry (P2-01..P2-10, FLD-01..FLD-05, CTL-10, CTL-14, Gate 2)
+export type Gate2CriteriaActiveReps = {
+  count: number;
+  target: number;
+  passed: boolean;
+  details: string;
+};
+
+export type Gate2CriteriaRouteCycles = {
+  active: boolean;
+  routes_7d_count: number;
+  passed: boolean;
+  details: string;
+};
+
+export type Gate2CriteriaReorderFollowthrough = {
+  rate: number;
+  target: number;
+  salons_due: number;
+  salons_ordered: number;
+  passed: boolean;
+  details: string;
+};
+
+export type Gate2CriteriaReceivablesAging = {
+  rolling_weeks: number[];
+  current_ratio: number;
+  target_ratio: number;
+  slope: number;
+  passed: boolean;
+  details: string;
+};
+
+export type Gate2CriteriaDailyDigest = {
+  consecutive_reviewed_days: number;
+  target_days: number;
+  passed: boolean;
+  details: string;
+};
+
+export type Gate2CriteriaMap = {
+  active_reps: Gate2CriteriaActiveReps;
+  route_cycles: Gate2CriteriaRouteCycles;
+  reorder_followthrough: Gate2CriteriaReorderFollowthrough;
+  receivables_aging: Gate2CriteriaReceivablesAging;
+  daily_digest: Gate2CriteriaDailyDigest;
+};
+
+export type Gate2EvaluationResult = {
+  passed: boolean;
+  as_of_date: string;
+  summary: string;
+  criteria: Gate2CriteriaMap;
+};
+
+export type AcknowledgeDigestResult = {
+  success: boolean;
+  review_id: string;
+  acknowledged_at: string;
+};
+
+export type OwnerSignoffGate2Result = {
+  success: boolean;
+  signoff_id: string;
+  passed: boolean;
+  evaluated_at: string;
+};
+
+export type DigestReviewRow = {
+  id: string;
+  review_date: string;
+  reviewer_id: string;
+  reviewer_name?: string | null;
+  findings_count: number;
+  anomaly_summary: Record<string, unknown>;
+  acknowledged_at: string;
+  prev_hash_value: string;
+  hash_value: string;
+};
+
+export type GateSignoffRow = {
+  id: string;
+  gate_code: "GATE_1" | "GATE_2" | "GATE_3";
+  evaluated_at: string;
+  signed_by: string;
+  signed_by_name?: string | null;
+  criteria_results: Gate2EvaluationResult | Record<string, unknown>;
+  passed: boolean;
+  notes: string;
+  prev_hash_value: string;
+  hash_value: string;
 };

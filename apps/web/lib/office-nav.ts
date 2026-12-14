@@ -105,3 +105,69 @@ export function currentHref(pathname: string, groups: readonly NavGroup[]): stri
   if (hits.length > 0) return hits.reduce((a, b) => (b.length > a.length ? b : a)).href;
   return pathname === "/office" ? "/office" : null;
 }
+
+export type HubTab = { href: string; label: string; match?: readonly string[] };
+export type Hub = { id: string; title: string; tabs: HubTab[] };
+
+/** The 7 hubs, built from routes that exist in this tree (no dead tabs). */
+const HUBS: readonly Hub[] = [
+  { id: "overview", title: "Overview", tabs: [{ href: "/office", label: "Overview" }] },
+  {
+    id: "salons",
+    title: "Salons & Territories",
+    tabs: [
+      { href: "/office/salons", label: "Salons" },
+      { href: "/office/territories", label: "Territories" },
+      { href: "/office/people", label: "People" },
+    ],
+  },
+  {
+    id: "orders",
+    title: "Orders & Dispatch",
+    tabs: [
+      { href: "/office/orders", label: "Orders" },
+      { href: "/office/deliveries", label: "Deliveries" },
+      { href: "/office/disputes", label: "Disputes" },
+      { href: "/office/approvals", label: "Approvals" },
+    ],
+  },
+  {
+    id: "inventory",
+    title: "Inventory & Stock",
+    tabs: [
+      { href: "/office/products", label: "Products" },
+      { href: "/office/stock", label: "Stock" },
+      { href: "/office/stock/levels", label: "Stock levels" },
+      { href: "/office/returns", label: "Returns" },
+    ],
+  },
+  {
+    id: "money",
+    title: "Money",
+    tabs: [
+      { href: "/office/receivables", label: "Receivables" },
+      { href: "/office/credit-notes", label: "Credit notes" },
+      { href: "/office/statements", label: "Statements" },
+    ],
+  },
+  {
+    id: "settings",
+    title: "Settings",
+    tabs: [
+      { href: "/office/settings", label: "Settings" },
+      { href: "/office/team", label: "Team" },
+    ],
+  },
+];
+
+/** The hub a path belongs to, so HubTabs can render its sub-tabs (or null for single-tab hubs). */
+export function getHubForPath(pathname: string, _role: OfficeRole = "owner", _vaultGrant = false): Hub | null {
+  for (const hub of HUBS) {
+    for (const tab of hub.tabs) {
+      if (pathname === tab.href) return hub;
+      if (tab.match?.some((prefix) => under(pathname, prefix))) return hub;
+      if (!tab.match && under(pathname, tab.href)) return hub;
+    }
+  }
+  return null;
+}

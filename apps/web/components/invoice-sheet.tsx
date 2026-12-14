@@ -1,3 +1,4 @@
+import { settlementLabel } from "@/lib/billing-path";
 import { fullDay, type InvoiceDocument, ONLY_VALID_PROOF } from "@/lib/documents";
 import { rupees } from "@/lib/money";
 import { when } from "@/lib/overview";
@@ -84,7 +85,7 @@ export function InvoiceSheet({ doc, signatureImage }: { doc: InvoiceDocument; si
             </>
           )}
           <dt>Payment terms</dt>
-          <dd>{doc.plan?.name ?? doc.plan?.code ?? ""}</dd>
+          <dd data-testid="doc-settlement">{settlementLabel(doc.plan?.code) || doc.plan?.name || ""}</dd>
         </dl>
         <dl>
           <dt>Customer</dt>

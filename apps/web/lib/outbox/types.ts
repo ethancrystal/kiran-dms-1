@@ -33,6 +33,7 @@ export type OutboxFn =
   | "add_salon_note"
   | "create_salon"
   | "rep_create_card"
+  | "rep_schedule_visit_followup"
   | "rep_cancel_card"
   | "record_demand"
   | "rep_park_salon"

@@ -1,0 +1,33 @@
+# 2026-11-22 20:55 PKT · Copilot · Copilot SDK · feat/staging-env-readiness · TASK
+
+**Task:** Read-only audit of all worktrees, with focused review of AutoClaw and Hermes deliverables; compare merge state, plan status, and verification.
+
+**What / why:** The audit found 19 directories under `.worktrees`: 18 registered worktrees plus the separate `single-repo-consolidation` clone. All inspected checkouts were clean. MJ then clarified the catalogue, stock-reservation and cost-capture requirements. No application implementation was changed; the only repository change for this task remains this log entry.
+
+**Evidence:**
+- `pnpm agent:preflight` on `feat/staging-env-readiness`: PREFLIGHT OK; worktree clean. Current `origin/main` is `a7962f20c839415296a44db156e34af20753c480`; CI and agent-compliance runs for that exact SHA both succeeded.
+- AutoClaw P1-34 seed (`feat/p134-catalogue-seed`, head `154d64b5dcc9c918c0af0aa2e1a332a45446611`) is an ancestor of current `origin/main` through integration merge `eced5f0`. Its log reports 7 targeted tests passing, lint/typecheck passing, and temporary local-stack dry-run/apply/replay evidence. Full `pnpm db:test` and browser/e2e-stack tests were not run; no hosted database was touched. ACTIVITY P1-34 remains self-reported DONE and its “no prices” description conflicts with the B-54-approved dummy prices.
+- AutoClaw P1-43 sheet-import PR #135 merged at `75ddfd1`; all required checks on head `049c6840a4605432c541397bc6eebba3a64c0e2f` passed.
+- AutoClaw P1-05 vault PR #137 remains open and draft at `a78ca6707c008a0b48a3826d15443842b6d4d3d8`, four commits ahead and 95 behind current main. ACTIVITY P1-05 is NOT STARTED; B-63 is OPEN. The snapshot covers only the supplier foundation, access log and grants (VLT-01/04/06); encryption, POs, goods-receipt bridge, documents and margin functions are not complete. The database CI job has three failing tests (callable-function allowlist and launch-acceptance references); the office browser job could not bind port 54322. Other listed checks passed. No merge is authorized or safe.
+- Hermes PR #112 merged at `635bfda`; its historical head `4e8b0e89e6c92b81b0dd63a19bce6d929190b360` is an ancestor of current main. Its recorded CI had a failing policy check, a database assertion (`verify-slices-1-3.test.ts`, expected 42501 but received null), and an office browser timeout. PR #118 later merged the integration line; its CI had database tests pass but office-browser and secret-scan failures. Later current-main CI is green, but that does not make every journey complete: ACTIVITY P1-09 remains IN PROGRESS, PR #111 is CLOSED, rep writes remain online-only, and plan tasks 6–9 are not started.
+- The `single-repo-consolidation` clone is three commits ahead of its `origin/main`, with 18 added files (2,290 lines): internal audit material, planning/verification documents and PR drafts, not an application implementation. `.internal/gitleaks-report.json` was not opened. No PR exists for these local-only artifacts.
+- Other open PRs checked: #127 is an unrelated TypeScript dependency update with activity-log and database checks failing; it is not a worktree implementation candidate.
+- Agent Council was not run: no local LM Studio/Ollama endpoint was available; the configured Claude CLI would transmit repository code to a third party, which was not used. `/goal` is not supported in this Copilot SDK host.
+- No merge, push, database operation, or application-code edit was performed.
+- `git diff --check` passed. `pnpm activity:check` recognized this entry but exited 1 because 23 already-merged log files on current `origin/main` are absent from this branch; `git rev-list --left-right --count origin/main...HEAD` is `80 0`. No historical log was edited or restored, and the branch was not advanced as part of this audit.
+- **MJ's further direction (2026-11-22):** do not enter supplier identity/contact/terms/documents; the owner handles the sole supplier physically. Catalog variants need separate type and value fields, with opaque automatically generated SKUs. Owner/Manager stock screens should show on-hand, reserved and available counts. Public storefront shows only Available/Not available, never a count, and its backend must refuse an order when no unreserved units remain. Create a reservation when the office approves an official order; release it on rejection/cancellation and consume it once on delivery. Shopify cart/checkout stays in the later P1-37 slice. Record per-unit receipt costs in the restricted vault only, visible to Owner and explicitly granted Manager; defer cost analytics to Phase 2.
+- **Implementation blocker:** Gate 0 is still NOT PASSED in `docs/ACTIVITY.md`; Phase 1 implementation cannot start. Open draft PR #137 owns the P1-05 vault area and is not safe to merge as-is; it must be re-scoped for cost-only storage before changes to that area. This checkout is `feat/staging-env-readiness` at `cccf9ec`, with `origin/main...HEAD` at 80/1; `pnpm activity:check` failed because 23 merged log files are absent. No product, stock, vault code or migrations were changed, and no PR was merged.
+
+Security checklist (audit only; no application or database changes):
+[x] RLS enabled+forced; policies + role x table tests added/updated (H-13) (no policy or schema was changed)
+[x] Append-only respected; UPDATE/DELETE denied for all app roles (H-06, H-07) (no data or append-only control was changed)
+[x] Mutations via SECURITY DEFINER fn, pinned search_path, idempotent (H-08) (no mutation path was changed)
+[x] Audit trigger present; hash chain verifies (H-17) (no audit code or event was written)
+[x] No vault/supplier/cost data outside vault; leakage tests pass (H-01, H-05) (no real supplier or cost data was accessed or recorded)
+[x] No secrets / real personal data / real supplier data in the diff (H-02, H-03, H-20) (the audit log contains only repository, branch, PR and test-status evidence)
+[x] Governance powers still owner-only + AAL2 (H-15) (no grant or role was changed)
+[x] No control weakened, skipped or temporarily disabled (H-16) (no control or test was changed)
+[x] Docs match code; deviations logged (H-25) (the open B-63 and P1-34 board wording mismatch are recorded above; no prior log was edited)
+[x] Tests actually run; real results recorded (H-23, H-24) (preflight and CI evidence above; no application tests were run locally)
+
+**Outcome:** PARTIALLY COMPLETE — AutoClaw/Hermes worktree and PR status reviewed; Council execution is blocked by runtime/privacy constraints. Product direction is recorded, but implementation is blocked by the unaccepted Gate 0 and the overlapping, unmergeable P1-05 PR #137.

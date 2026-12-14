@@ -37,7 +37,7 @@ Written 2026-11-05, after PRs 53 to 69 merged and with PR 70 (P1-30, wiring-audi
 | A3 | Hosted auth settings: email sign-up on, SMS sign-up off, decide Confirm email (B-47) | Invitations need email sign-up on |
 | A4 | Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` on the web deployment; turn off Vercel deployment protection when users should reach it | Never a service-role key |
 | A5 | Rotate the service-role key, secret key and database password (B-25) | |
-| A6 | Set the `KIRAN_SENSITIVE_TERMS` secret | The log check runs without the supplier list today |
+| A6 | Resolved: do not set `KIRAN_SENSITIVE_TERMS`; owner-listed exact-name scanning was removed under B-15(a) | Generic supplier/cost wording and secret-pattern checks remain |
 | A7 | Enter the real company name, address, bank accounts and limits in `/office/settings` | Invoices print "[Dummy] Kiran Company" until then |
 | A8 | Enter real products, prices and pictures; import salons from Excel (OQ-01) | Needs the product-group screen (C1) on a fresh database |
 | A9 | Adviser input on investor terms (OQ-23, OQ-26 to OQ-28) | Before any live payout |

@@ -2,7 +2,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { Notice } from "@/components/notice";
 import { Loading } from "@/components/page-state";
-import { db, rows, rpc } from "@/lib/rpc";
+import { recordDemandInput } from "@/lib/outbox/actions";
+import { submitWithOutbox } from "@/lib/outbox/submit-feedback";
+import { db, rows } from "@/lib/rpc";
 import { label } from "@/lib/salons";
 import { when } from "@/lib/time";
 
@@ -103,19 +105,23 @@ export function LostDemand({ salonId }: { salonId: string }) {
             }
             setBusy(true);
             try {
-              await rpc("record_demand", {
-                p_client_id: key,
-                p_sku_id: notCarried ? null : item,
-                p_product_group_id: notCarried ? item : null,
-                p_qty: units,
-                p_reason: reason,
-                p_salon_id: salonId,
-                p_captured_at_client: new Date().toISOString(),
-              });
+              const res = await submitWithOutbox(
+                recordDemandInput({
+                  salonId,
+                  skuId: notCarried ? null : item,
+                  productGroupId: notCarried ? item : null,
+                  qty: units,
+                  reason,
+                  capturedAt: new Date().toISOString(),
+                  clientId: key,
+                }),
+                "Lost demand recorded.",
+                "Lost demand saved on this phone: it is sent when the signal is back.",
+              );
               setKey(crypto.randomUUID());
               setQty("");
               setItem("");
-              setNotice("Lost demand recorded.");
+              setNotice(res.message);
               await loadRecent();
             } catch (err) {
               setError((err as Error).message);

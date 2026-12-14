@@ -7,8 +7,8 @@ import { rupees } from "@/lib/money";
 import { db, messageOf, mySession, rows, rpc, type Session } from "@/lib/rpc";
 import {
   batchIdOf,
-  brandLabelFor,
   type CatalogueGroup,
+  type CatalogueLine,
   type CatalogueProduct,
   CSV_TEMPLATE,
   parseSheet,
@@ -45,6 +45,7 @@ export default function UploadSheet() {
   const [me, setMe] = useState<Session | null>(null);
   const [products, setProducts] = useState<CatalogueProduct[]>([]);
   const [groups, setGroups] = useState<CatalogueGroup[]>([]);
+  const [lines, setLines] = useState<CatalogueLine[]>([]);
   const [warehouses, setWarehouses] = useState<Warehouse[]>([]);
   const [warehouseId, setWarehouseId] = useState("");
   const [receiptAlias, setReceiptAlias] = useState("");
@@ -67,15 +68,17 @@ export default function UploadSheet() {
   const load = useCallback(async () => {
     setLoadError(null);
     try {
-      const [s, p, g, w] = await Promise.all([
+      const [s, p, g, l, w] = await Promise.all([
         mySession(),
         rpc<CatalogueProduct[]>("office_catalogue"),
         rows<CatalogueGroup>(db().from("product_group").select("id, name, active").order("name")),
+        rows<CatalogueLine>(db().from("product_line").select("id, product_group_id, name, active").order("name")),
         rows<Warehouse>(db().from("stock_location").select("id, name").eq("active", true).eq("kind", "warehouse").order("name")),
       ]);
       setMe(s);
       setProducts(p ?? []);
       setGroups(g);
+      setLines(l ?? []);
       setWarehouses(w);
       setWarehouseId((current) => current || w[0]?.id || "");
     } catch (e) {
@@ -112,7 +115,7 @@ export default function UploadSheet() {
     }
     const next = await batchIdOf(bytes);
     setBatch(next);
-    setResolved(resolveSheet(parsed.rows, groups, products, next));
+    setResolved(resolveSheet(parsed.rows, groups, products, next, lines));
   };
 
   const download = () => {
@@ -154,11 +157,14 @@ export default function UploadSheet() {
           await rpc("office_upsert_product", {
             p_id: plan.productId,
             p_product_group_id: plan.groupId,
-            p_brand_label: brandLabelFor(plan.groupName),
+            p_brand_label: plan.brand,
             p_name: r.row.product,
             p_active: true,
             p_description: null,
             p_image_path: null,
+            p_line_id: plan.lineId,
+            p_is_kit: plan.isKit,
+            p_treatment_step: plan.treatmentStep,
           });
           lines.push("product added");
           addedProducts++;

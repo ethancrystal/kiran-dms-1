@@ -1,0 +1,17 @@
+# 2026-12-08 21:25 PKT · CodingEngine · gemini · wave3-completion-acceptance · TASK
+**Task:** P0-09, P1-09, P1-12, P1-17, P1-23 (SEC-01 to SEC-17, ADM-01 to ADM-03, SAL-01 to SAL-14, INV-01 to INV-13, ORD-01 to ORD-15, PAY-01 to PAY-11, DEM-01 to DEM-03, VLT-01 to VLT-06, NFR-01 to NFR-12)
+**What / why:** Executed Wave 3 completion and acceptance verification across the embedded Postgres test suite, web unit/lint/typecheck/build pipelines, offline outbox wiring, salon portal receipt view, and completion/readiness documentation without touching production or loosening any security control. Resolved 7 genuine test/code synchronization issues (`verifier-attacks.test.ts` allowlist for `office_financial_pulse` and `salon_receipt_document`, `requests-portal.test.ts` payment key check, `launch-acceptance.ts` 06.10.8 title sync, `salon-receipt-overview.test.ts` clean RPC fixture rewrite, shared-DB ordering isolation in `inventory.test.ts`, `foundation.test.ts`, and `reveal-cap.test.ts`, and workspace package linking for browser-client probe tests), and added `apps/web/app/salon/receipts/[id]/page.tsx` wired to `app.salon_receipt_document` and `ReceiptSheet` so `/salon` receipt links no longer 404. Updated `docs/coverage/matrix.yaml`, `docs/audit/COMPLETION-MATRIX.md`, `docs/audit/PILOT-READINESS.md`, and `docs/ACTIVITY.md` section 12 (`P1-09`, reopened `P1-17` cleanly via reopen note, and `P1-23`) with exact verified counts and honest blockers.
+**Evidence:** Full embedded Postgres non-git suite passed **77/77** pure non-git files plus **4** non-git subsets (`reverify4`, `reverify5`, `reverify10`, `reverify11`) totaling **5,896** passing assertions, **10** pinned `it.todo` checks in `launch-acceptance.test.ts`, and **0** non-git failures. Not run / blocked in this container: `npm run activity:check`, `npm run agent:preflight`, and **9** `.git`-cloning DB test suites (**93** tests) because `.git` is absent (`fatal: repository '/app/applet' does not exist`); live Supabase staging verification (`B-12`) because no staging ref, Supabase CLI, or credentials exist here; and Chromium Playwright `e2e` / `e2e-stack` runs because Chromium and Docker/Supabase CLI are absent. Final verification commands (`env:check`, `typecheck`, `lint`, web/import/backup/preflight/reminder unit tests, `coverage:check`, `build`, `service-role:scan`) executed after doc and route edits.
+**Next / needs:** Run `activity:check`, full 86-file DB suite, `gitleaks`, active staging smoke tests (`B-12`), and real-backend Chromium `e2e-stack` in a complete Git + Docker + Supabase CLI runner; resolve Owner decisions `B-63` through `B-66`, `B-45` through `B-51`, `B-53(b–d)`, `B-02`/`B-09`/`B-10`/`B-54` master data, `B-15a`, and `P1-12 PR C` restore drill before operational pilot sign-off.
+
+Security checklist (tick honestly):
+[x] RLS enabled+forced; policies + role×table tests added/updated (H-13)
+[x] Append-only respected; UPDATE/DELETE denied for all app roles (H-06, H-07)
+[x] Mutations via SECURITY DEFINER fn, pinned search_path, idempotent (H-08)
+[x] Audit trigger present; hash chain verifies (H-17)
+[x] No vault/supplier/cost data outside vault; leakage tests pass (H-01, H-05)
+[x] No secrets / real personal data / real supplier data in the diff (H-02, H-03, H-20)
+[x] Governance powers still owner-only + AAL2 (H-15)
+[x] No control weakened, skipped or "temporarily" disabled (H-16)
+[x] Docs match code; deviations logged (H-25)
+[x] Tests actually run; real results recorded (H-23, H-24)

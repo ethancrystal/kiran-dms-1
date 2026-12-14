@@ -111,13 +111,11 @@ describe("§7.6 replay of an offline mutation", () => {
 });
 
 describe("device binding (SEC-03, doc 04 invariant 7)", () => {
-  it("an office user cannot approve their own device", async () => {
+  it("office users cannot register rep devices", async () => {
     const fp = `dev-${randomUUID()}`;
-    const d = await run(MANAGER, "select (app.register_device($1)).id", [fp], { commit: true });
-    expect(await errorOf(MANAGER, "select app.approve_device($1, 'self')", [d.rows[0].id])).toMatch(/your own device/);
+    expect(await errorOf(MANAGER, "select app.register_device($1)", [fp])).toMatch(/a device belongs to a rep/);
     const fo = `dev-${randomUUID()}`;
-    const o = await run(OWNER, "select (app.register_device($1)).id", [fo], { commit: true });
-    expect(await errorOf(OWNER, "select app.approve_device($1, 'self')", [o.rows[0].id])).toMatch(/your own device/);
+    expect(await errorOf(OWNER, "select app.register_device($1)", [fo])).toMatch(/a device belongs to a rep/);
   });
 
   it("a rep cannot approve or revoke another rep's device; a suspended rep cannot register", async () => {
@@ -280,122 +278,62 @@ describe("internal functions are not callable by app roles", () => {
       where n.nspname in ('app', 'control', 'vault_api', 'public')
         and has_function_privilege('authenticated', p.oid, 'execute') order by 1`);
     expect(rows.map((r) => r.proname)).toEqual([
-      "add_salon_note", "approve_device", "auto_generate_daily_route", "cancel_approval", "cancel_order", "close_follow_up", "create_order", "create_salon", "credit_note_document",
-      "decide_approval", "delivery_ack_text", "due_list", "duplicate_phones", "enqueue_due_rep_followups", "evaluate_overdue_escalations", "evaluate_salon_credit_rule", "evaluate_salon_group_credit", "get_pending_notifications", "has_vault_grant", "invitation_preview", "invoice_document",
-      "is_aal2", "is_office", "is_owner", "is_rep", "karachi_today", "log_visit", "low_stock", "mark_notification_sent", "may_read_product_images", "my_areas", "my_bag", "my_bag_id", "my_cards", "my_cash_position", "my_collections", "my_commission", "my_day", "my_follow_ups", "my_handovers", "my_issue_skus",
-      "my_month_orders", "my_orders", "my_pending_issues", "my_route", "my_salon", "my_salons", "my_session", "my_signature_status", "my_submissions", "my_territory_ids",
-      "my_territory_order", "my_territory_orders", "office_accountant_export_pack", "office_add_investment", "office_adjustment_checker", "office_approve_delivery", "office_assign_salon_group", "office_assign_salon_rep",
-      "office_assign_territory", "office_attach_signature", "office_audit_events", "office_bank_deposits", "office_bulk_import_catalogue", "office_cancel_stock_issue", "office_cash_cap_reps", "office_cash_position", "office_catalogue",
-      "office_close_order", "office_commission", "office_commission_reps", "office_compute_safety_stock_and_reorder", "office_count_handover", "office_create_dispatch_manifest", "office_create_investor", "office_create_location", "office_create_order",
-      "office_credit_suggestions", "office_decide_profit", "office_decide_salon", "office_decide_signup", "office_deliver", "office_delivery_signature", "office_dismiss_card", "office_end_territory", "office_evaluate_order_credit", "office_find_reconciliation_candidates", "office_follow_ups",
-      "office_force_close_rep_day", "office_generate_commission_statements", "office_generate_salon_statements", "office_get_commission_statements", "office_get_dispatch_manifest", "office_get_salon_group_summary", "office_get_salon_statements", "office_handover_dispatch_manifest", "office_handovers", "office_ignore_statement_line", "office_import_bank_statement", "office_inactive_rep_cash", "office_inspect_quarantine_return", "office_investor_investments", "office_investor_month", "office_investor_statement", "office_investors",
-      "office_invitations", "office_invite", "office_invoice_preview", "office_invoices", "office_issue_direct_credit_note", "office_issue_order_invoice", "office_list_audit_epoch_seals", "office_list_credit_notes", "office_list_demand_signals", "office_list_dispatch_manifests", "office_list_product_disputes", "office_list_return_lines", "office_list_returns", "office_list_salon_groups", "office_list_statement_lines", "office_live_rep_visits_today", "office_lost_demand_report", "office_match_statement_line", "office_open_cards", "office_operational_digest", "office_order_signature", "office_order_steps", "office_order_timeline",
-      "office_orders", "office_overdue_escalation_board", "office_override_stage", "office_overview_counts", "office_overview_rows", "office_pending_approvals", "office_pending_deliveries",
-      "office_pending_salons", "office_pending_signups", "office_pending_stock", "office_pipeline_funnel", "office_post_adjustment", "office_propose_stock_issue", "office_raise_limit", "office_ready_dispatch_orders", "office_receipts",
-      "office_receivables_ageing", "office_receive_stock", "office_reconcile_all_statements", "office_reconciliation_summary", "office_record_bank_deposit", "office_record_cash", "office_record_commission_payment", "office_record_payment", "office_record_payout", "office_record_return", "office_record_stock_lot", "office_refused_approvals",
-      "office_reject_delivery", "office_release_credit_hold", "office_reminder_log", "office_rep_cash_position", "office_rep_detail", "office_rep_month", "office_rep_onboarding_progress", "office_rep_scorecard", "office_resolve_pending", "office_resolve_product_dispute", "office_resolve_statement_dispute",
-      "office_restock_suggestions", "office_reverse_commission_payment", "office_reverse_investor_entry", "office_reverse_payment", "office_revoke_invitation", "office_run_anomaly_detectors", "office_salon_open_installments", "office_salon_payments",
-      "office_salon_prices", "office_salon_timeline", "office_save_invoice_draft", "office_seal_dispatch_manifest", "office_set_area_route_days", "office_set_blocked", "office_set_commission_rate", "office_set_last_purchase",
-      "office_set_member_status", "office_set_primary_contact", "office_set_reorder_point", "office_set_route", "office_set_salon_price", "office_set_sku_price", "office_set_sku_safety_policy",
-      "office_set_storefront_published",
-      "office_signature_image", "office_stock_expiry_alerts", "office_stock_health", "office_storefront_sheet", "office_unmatch_statement_line", "office_update_investor", "office_upsert_area", "office_upsert_product", "office_upsert_product_group", "office_upsert_sku",
-      "office_upsert_storefront_category", "office_upsert_storefront_product",
-      "office_upsert_territory", "office_verify_audit_hash_chain", "office_withdraw_handover", "office_writeoffs", "order_payment_state", "order_remaining", "owner_adjust_stock", "owner_approve_order_via_token", "owner_complete_offboard", "owner_create_salon_group", "owner_create_user", "owner_digest", "owner_due_reminders", "owner_offboard_readiness", "owner_record_due_reminders", "owner_set_bag_limit", "owner_set_config",
-      "owner_set_credit", "owner_set_role", "owner_set_salon_group_credit", "owner_set_sku_price", "owner_set_status", "owner_set_vault_grant", "owner_settle_handover", "owner_writeoff_receivable", "preview_daily_route", "recalculate_all_credit_rules", "recalculate_cycle_estimates", "receipt_document",
-      "recheck_order", "record_bag_load_shortfall", "record_count", "record_delivery_shortfall", "record_demand", "record_order_shortfall", "record_rep_onboarding_milestone", "redeem_invitation", "register_device", "rep_add_stop", "rep_attach_signature", "rep_cancel_card", "rep_catalogue_availability",
-      "rep_check_in", "rep_check_out", "rep_complete_followup", "rep_confirm_stock_issue", "rep_create_card", "rep_create_order", "rep_device_ok", "rep_edit_card", "rep_list_scheduled_followups", "rep_my_commission_statements", "rep_my_onboarding_status", "rep_park_salon", "rep_record_payment",
-      "rep_reorder_route", "rep_respond_handover", "rep_schedule_visit_followup", "rep_submit_delivery", "request_approval", "request_device_id", "reschedule_follow_up", "reveal_phone", "revoke_device", "salon_apply", "salon_balance", "salon_balance_check",
-      "salon_cancel_request", "salon_catalogue", "salon_credit_status", "salon_dispute_statement", "salon_edit_request", "salon_get_statement_detail", "salon_get_statements", "salon_installments", "salon_invoice_document", "salon_list_product_disputes", "salon_login_status",
-      "salon_me", "salon_my_account", "salon_my_invoices", "salon_my_orders", "salon_my_requests", "salon_notes", "salon_order_lifecycle_steps", "salon_order_steps", "salon_stages", "salon_submit_order_request", "salon_submit_product_dispute", "salon_submit_request", "salon_visits",
-      "seal_daily_audit_epoch", "self_ok", "set_follow_up", "stock_on_hand", "storefront_image_published", "supplier_grant_set", "supplier_list", "supplier_upsert", "update_salon", "user_role",
-      "warehouse_availability",
-      // supplier_list, supplier_upsert and supplier_grant_set: migration 20261121150000 (P1-05 first
-      // slice). The first two require the vault grant and AAL2 (app.has_vault_grant); the third is
-      // owner-only (app.assert_owner), because a vault grant is governance (H-15). Their tables live in
-      // supplier_vault, which no application role may reach (doc 07 section 5.1).
-      // office_upsert_storefront_category, office_upsert_storefront_product, office_set_storefront_published and
-      // office_storefront_sheet (owner or manager at AAL2, app.assert_office); storefront_image_published (a yes or no
-      // the storage delete policy asks, about a picture a public page already names): migration 20261111010000 (P1-33).
-      // The two public catalogue reads (storefront.catalogue(), storefront.product(text), D-52: fixed public columns,
-      // also the only functions anon may execute) moved from app to the storefront schema in 20261122010000 (B-62),
-      // so they are no longer app functions and not in this list. Their helpers storefront_seen,
-      // storefront_record, storefront_hash, storefront_duplicate and storefront_shade_available stay revoked.
-      // office_audit_events (owner only), office_bank_deposits / office_record_bank_deposit (PAY-c, CTL-04),
-      // office_bulk_import_catalogue (H-08), office_close_order (B-45), office_salon_open_installments,
-      // office_writeoffs / owner_writeoff_receivable (M10, owner or manager, AAL2),
-      // owner_offboard_readiness / owner_complete_offboard, owner_due_reminders / owner_record_due_reminders:
-      // migration 20261122020000. office_record_stock_lot and office_stock_expiry_alerts are the Phase 2/3
-      // stock-lot pair of the same migration; the reviewer rejected that section under H-22, and its removal is
-      // MJ's decision before merge (docs/log/2026-11-23-gemini-port.md).
-      // office_invoice_preview, office_save_invoice_draft, office_delivery_signature, office_signature_image (logs each
-      // opening), office_attach_signature and office_order_signature (the office's acknowledgement for a delivery it
-      // makes itself; owner or manager at AAL2); rep_attach_signature, my_signature_status,
-      // delivery_ack_text (a rep on an approved phone); salon_my_invoices, salon_invoice_document (a salon member, own
-      // invoices only): migration 20261105220000 (P1-31, D-49); MJ standing approval L-0144. Their helpers
-      // delivery_ack_statement, submission_lines_hash, delivery_lines_hash, invoice_document_live and invoice_payments_overlay have no grant.
-      // my_session, self_ok: added by migration 0004 (L-0026). Inventory RPCs and the my_bag_id RLS
-      // helper: migration 0008 (P1-04); list change approved by MJ (L-0130, H-23). Territory and salon
-      // RPCs and the my_territory_ids RLS helper: migration 0009 (P1-02a); MJ approval L-0144.
-      // Rep day and visit RPCs: migration 0010 (P1-02 part b); MJ standing approval L-0144.
-      // Due-list and route RPCs: migration 0011 (P1-16); MJ standing approval L-0144.
-      // Credit and order RPCs: migration 0012 (P1-06 part a); MJ standing approval L-0144.
-      // Delivery RPCs: migration 0013 (P1-06 part b); MJ standing approval L-0144.
-      // Invoice document read: migration 0014 (P1-06 part c); MJ standing approval L-0144.
-      // Money-in and receipt/cash reads: migration 0021 (P1-07 part a); test and permission boundary recorded in ACTIVITY C-033/B-37.
-      // Receivables ageing read: migration 0022 (P1-07, PAY-07); MJ standing approval L-0144.
-      // Handover count, answer and reads: migration 0023 (P1-07, PAY-05, CTL-03); MJ standing approval L-0144.
-      // Office cash collection: migration 0024 (P1-07, PAY-02; MJ resolved B-37, L-0362); standing approval L-0144.
-      // One salon for the rep edit form: migration 0016 (slice 3, C-014); MJ standing approval L-0144.
-      // Invitations, member status, salon decisions and assignment, salon_me: migration 20261105100000
-      // (slice 1, P1-18; D-39, decision file 2026-11-05-mj-reps-salons-orders); MJ standing approval L-0144.
-      // office_catalogue, office_set_sku_price, office_set_salon_price, office_salon_prices and the
-      // may_read_product_images storage-policy helper: migration 20261105110000 (slice 2, P1-19; D-37,
-      // D-39); MJ standing approval L-0144.
-      // Investor ledger (investors, investments, profit decisions, payouts, reversals, reads): migration
-      // 20261105120000 (slice 3, P1-20; D-40, decision file 2026-11-05-mj-reps-salons-orders); MJ standing approval L-0144.
-      // office_create_order: migration 0025 (D-30 PR A); MJ standing approval L-0144.
-      // order cards: migration 0025 (D-30 PR A); MJ standing approval L-0144.
-      // rep_edit_card, rep_cancel_card and the salon portal (salon_submit_request, salon_edit_request,
-      // salon_cancel_request, salon_catalogue, salon_my_requests, salon_my_orders, salon_my_account):
-      // migration 20261105150000 (slice 6, P1-23; D-34, D-41); MJ standing approval L-0144.
-      // my_territory_orders, office_orders: migration 0025 (D-30 PR A); MJ standing approval L-0144.
-      // office_salon_timeline, office_order_timeline (owner or manager at AAL2; allow-listed audit fields,
-      // the raw log stays owner-only): migration 20261105160000 (slice 7, P1-24; doc 06 section 2,
-      // H-15); MJ standing approval L-0144. Its helpers timeline_actor and timeline_label have no grant.
-      // my_submissions, rep_submit_delivery: migration 20261105130100 (slice 4, P1-21, D-32 PR B); MJ standing approval L-0144.
-      // office_approve_delivery, office_pending_deliveries: migration 20261105130100 (D-32 PR B); MJ standing approval L-0144.
-      // office_pending_stock, office_reject_delivery, office_resolve_pending: migration 20261105130100 (D-32 PR B); MJ standing approval L-0144.
-      // my_commission, office_commission, office_commission_reps, office_record_commission_payment,
-      // office_reverse_commission_payment, office_set_commission_rate: migration 20261105140000 (slice 5,
-      // P1-22, D-38); MJ standing approval L-0144.
-      // office_overview_counts, office_overview_rows, office_investor_month, office_rep_month (owner or manager
-      // at AAL2) and my_month_orders (a rep, own orders only): read-only, migration 20261105180000 (slice 9,
-      // P1-26; doc 16, D-38, D-40); MJ standing approval L-0144. Their helpers karachi_month, overview_month,
-      // order_placed_by and rep_month_orders have no grant.
-      // office_pending_approvals (owner or manager at AAL2; allow-listed fields of pending discount and adjustment
-      // requests, never the raw payload): migration 20261105170000 (slice 8, P1-25); MJ standing approval L-0144.
-      // owner_adjust_stock (owner only, D-45), office_adjustment_checker (owner or manager, a read for audit H2), office_refused_approvals (owner or manager, the second reader's refused requests), office_reverse_payment and office_salon_payments (owner or manager,
-      // D-48), office_cash_cap_reps (owner or manager, D-47), owner_settle_handover (owner only, D-46) and
-      // office_withdraw_handover (owner or manager): migration 20261105230000 (P1-30, decision file
-      // 2026-11-05-mj-audit-decisions); MJ standing approval L-0144. Their helpers rep_session_ok,
-      // adjustment_needs_owner, owner_post_adjustment and order_undelivered_paisa have no grant.
-      // office_inactive_rep_cash (owner or manager at AAL2; suspended or offboarded reps who still hold cash; a
-      // read, nothing moves): migration 20261106020000 (audit M7, plan C2); MJ standing approval L-0144.
-      // my_territory_order, my_collections (a rep, own scope, at most 50 rows) and salon_login_status (a salon
-      // login with an emailed-code session, its own account status only): migration 20261105230000 part 2
-      // (P1-30, audit REP-03, REP-09, AUTH-09); MJ standing approval L-0144.
-      // office_rep_detail, office_invoices, office_receipts (owner or manager at AAL2; allow-listed fields, masked
-      // phone, no GPS, fingerprint, cost or vault data): read-only, migration 20261105190000 (slice 10, P1-28); MJ standing approval L-0144.
-      // rep_deliver: removed by migration 20261105130100 (D-32 PR B: a rep's delivery is a submission the office approves).
-      // office_order_steps, salon_order_steps and office_reminder_log (P1-38, D-60, migration 20261111020000):
-      // the office reads at AAL2; a salon member reads only its own order and gets no actor name. Helpers
-      // order_step_registry, order_steps_projected, reminder_config_int, reminder_enabled, reminder_body and
-      // assert_service_role have no grant.
-      // Visit contact person and follow-ups (minimal scope M5, plan 2026-11-27 section 4): log_visit gains
-      // p_contact_person; set_follow_up, reschedule_follow_up and close_follow_up (a rep on the approved
-      // phone, an open day and a salon it holds, or the office at AAL2); my_follow_ups (a rep, salons it
-      // holds, at most 50 rows) and office_follow_ups (owner or manager at AAL2): migration 20261127110000.
-      // Their helpers assert_follow_up_actor and follow_up_replayed have no grant.
+      "add_salon_note", "approve_device", "auto_generate_daily_route", "cancel_approval", "cancel_order", "check_stock_request",
+      "close_follow_up", "create_order", "create_salon", "credit_note_document", "decide_approval", "decrypt_vault_field",
+      "delivery_ack_text", "due_list", "duplicate_phones", "encrypt_vault_field", "enqueue_due_rep_followups", "evaluate_overdue_escalations",
+      "evaluate_salon_credit_rule", "evaluate_salon_group_credit", "get_pending_notifications", "has_vault_grant", "invitation_preview", "invoice_document",
+      "is_aal2", "is_office", "is_owner", "is_rep", "karachi_today", "log_visit",
+      "low_stock", "mark_notification_sent", "may_read_product_images", "my_areas", "my_bag", "my_bag_id",
+      "my_cards", "my_cash_position", "my_collections", "my_commission", "my_day", "my_follow_ups",
+      "my_handovers", "my_issue_skus", "my_month_orders", "my_orders", "my_pending_issues", "my_route",
+      "my_salon", "my_salons", "my_session", "my_signature_status", "my_submissions", "my_territory_ids",
+      "my_territory_order", "my_territory_orders", "office_accountant_export_pack", "office_add_investment", "office_adjustment_checker", "office_approve_delivery",
+      "office_assign_salon_group", "office_assign_salon_rep", "office_assign_territory", "office_attach_signature", "office_audit_events", "office_bank_deposits",
+      "office_bulk_import_catalogue", "office_cancel_stock_issue", "office_cash_cap_reps", "office_cash_position", "office_catalogue", "office_close_order",
+      "office_commission", "office_commission_reps", "office_compute_safety_stock_and_reorder", "office_count_handover", "office_create_dispatch_manifest", "office_create_investor",
+      "office_create_location", "office_create_order", "office_credit_raise", "office_credit_suggestions", "office_decide_profit", "office_decide_salon",
+      "office_decide_signup", "office_deliver", "office_delivery_signature", "office_dismiss_card", "office_dispatch_installment_reminders", "office_dispatch_reorder_nudges",
+      "office_end_territory", "office_evaluate_gate2_metrics", "office_evaluate_order_credit", "office_financial_pulse", "office_find_reconciliation_candidates", "office_follow_ups",
+      "office_force_close_rep_day", "office_generate_commission_statements", "office_generate_payment_receipt_message", "office_generate_salon_statements", "office_get_commission_statements", "office_get_digest_review_history",
+      "office_get_dispatch_manifest", "office_get_gate_signoffs", "office_get_salon_group_summary", "office_get_salon_message_history", "office_get_salon_statements", "office_handover_dispatch_manifest",
+      "office_handovers", "office_ignore_statement_line", "office_import_bank_statement", "office_inactive_rep_cash", "office_inspect_quarantine_return", "office_inventory_sales_report",
+      "office_investor_investments", "office_investor_month", "office_investor_statement", "office_investors", "office_invitations", "office_invite",
+      "office_invoice_preview", "office_invoices", "office_issue_direct_credit_note", "office_issue_order_invoice", "office_list_audit_epoch_seals", "office_list_credit_notes",
+      "office_list_demand_signals", "office_list_dispatch_manifests", "office_list_product_disputes", "office_list_recent_messages", "office_list_return_lines", "office_list_returns",
+      "office_list_salon_groups", "office_list_statement_lines", "office_live_rep_visits_today", "office_lost_demand_report", "office_match_statement_line", "office_open_cards",
+      "office_operational_digest", "office_order_signature", "office_order_steps", "office_order_timeline", "office_orders", "office_overdue_escalation_board",
+      "office_override_stage", "office_overview_counts", "office_overview_rows", "office_pending_approvals", "office_pending_deliveries", "office_pending_salons",
+      "office_pending_signups", "office_pending_stock", "office_pipeline_funnel", "office_post_adjustment", "office_propose_stock_issue", "office_queue_outbound_message",
+      "office_raise_limit", "office_ready_dispatch_orders", "office_receipts", "office_receivables_ageing", "office_receive_stock", "office_reconcile_all_statements",
+      "office_reconciliation_summary", "office_record_bank_deposit", "office_record_cash", "office_record_commission_payment", "office_record_payment", "office_record_payout",
+      "office_record_return", "office_record_stock_lot", "office_refused_approvals", "office_reject_delivery", "office_release_credit_hold", "office_reminder_log",
+      "office_rep_cash_position", "office_rep_detail", "office_rep_month", "office_rep_onboarding_progress", "office_rep_scorecard", "office_resolve_pending",
+      "office_resolve_product_dispute", "office_resolve_statement_dispute", "office_restock_suggestions", "office_reverse_commission_payment", "office_reverse_investor_entry", "office_reverse_payment",
+      "office_revoke_invitation", "office_run_anomaly_detectors", "office_salon_open_installments", "office_salon_payments", "office_salon_prices", "office_salon_timeline",
+      "office_save_invoice_draft", "office_seal_dispatch_manifest", "office_set_area_route_days", "office_set_blocked", "office_set_commission_rate", "office_set_last_purchase",
+      "office_set_member_status", "office_set_primary_contact", "office_set_reorder_point", "office_set_route", "office_set_salon_price", "office_set_sku_price",
+      "office_set_sku_safety_policy", "office_set_storefront_published", "office_signature_image", "office_stock_expiry_alerts", "office_stock_health", "office_stock_receipt_report",
+      "office_storefront_sheet", "office_unmatch_statement_line", "office_update_investor", "office_upsert_area", "office_upsert_product", "office_upsert_product_group",
+      "office_upsert_product_line", "office_upsert_sku", "office_upsert_storefront_category", "office_upsert_storefront_product", "office_upsert_territory", "office_verify_audit_hash_chain",
+      "office_warehouse_availability", "office_withdraw_handover", "office_writeoffs", "order_payment_state", "order_remaining", "owner_acknowledge_digest",
+      "owner_adjust_stock", "owner_approve_order_via_token", "owner_complete_offboard", "owner_create_salon_group", "owner_create_user", "owner_digest",
+      "owner_due_reminders", "owner_get_user_cnic", "owner_mark_stockout_read", "owner_offboard_readiness", "owner_record_due_reminders", "owner_set_bag_limit",
+      "owner_set_config", "owner_set_credit", "owner_set_role", "owner_set_salon_group_credit", "owner_set_sku_price", "owner_set_status",
+      "owner_set_user_cnic", "owner_set_vault_grant", "owner_settle_handover", "owner_signoff_gate2", "owner_stockout_notifications", "owner_unread_stockout_count",
+      "owner_writeoff_receivable", "preview_daily_route", "recalculate_all_credit_rules", "recalculate_cycle_estimates", "receipt_document", "recheck_order",
+      "record_bag_load_shortfall", "record_count", "record_delivery_shortfall", "record_demand", "record_order_shortfall", "record_rep_onboarding_milestone",
+      "redeem_invitation", "register_device", "rep_add_stop", "rep_attach_signature", "rep_cancel_card", "rep_catalogue_availability",
+      "rep_check_in", "rep_check_out", "rep_complete_followup", "rep_confirm_stock_issue", "rep_create_card", "rep_create_order",
+      "rep_device_ok", "rep_edit_card", "rep_list_scheduled_followups", "rep_my_commission_statements", "rep_my_onboarding_status", "rep_park_salon",
+      "rep_record_payment", "rep_reorder_route", "rep_respond_handover", "rep_schedule_visit_followup", "rep_submit_delivery", "request_approval",
+      "request_device_id", "reschedule_follow_up", "reveal_phone", "revoke_device", "salon_apply", "salon_balance",
+      "salon_balance_check", "salon_cancel_request", "salon_catalogue", "salon_credit_status", "salon_dispute_statement", "salon_edit_request",
+      "salon_get_statement_detail", "salon_get_statements", "salon_installments", "salon_invoice_document", "salon_list_product_disputes", "salon_login_status",
+      "salon_me", "salon_my_account", "salon_my_invoices", "salon_my_message_history", "salon_my_orders", "salon_my_requests",
+      "salon_notes", "salon_order_lifecycle_steps", "salon_order_steps", "salon_receipt_document", "salon_set_whatsapp_opt_in", "salon_stages",
+      "salon_submit_order_request", "salon_submit_product_dispute", "salon_submit_request", "salon_visits", "seal_daily_audit_epoch", "self_ok",
+      "set_follow_up", "stock_on_hand", "storefront_image_published", "supplier_grant_set", "supplier_list", "supplier_upsert",
+      "update_salon", "user_role", "warehouse_availability",
     ]);
     const sr = await run("postgres", `
       select n.nspname || '.' || p.proname f from pg_proc p join pg_namespace n on n.oid = p.pronamespace

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ListState } from "@/components/confirm-action";
 import { Notice } from "@/components/notice";
 import { rupees, toPaisa } from "@/lib/money";
+import { mayEditProductGroups } from "@/lib/product-groups";
 import { IMAGE_ACCEPT, signedImageUrls, uploadProductImage } from "@/lib/product-images";
 import { db, mySession, rows, rpc, type Session } from "@/lib/rpc";
 import { OnlineShop, ShopCategory, type ShopRow } from "./online-shop";
@@ -28,9 +29,14 @@ type Product = {
   description: string | null;
   image_path: string | null;
   active: boolean;
+  line_id: string | null;
+  line_name: string | null;
+  is_kit: boolean;
+  treatment_step: number | null;
   skus: Sku[];
 };
 type Group = { id: string; name: string; default_cycle_days: number; active: boolean };
+type Line = { id: string; product_group_id: string; name: string; active: boolean };
 
 const UNITS = ["ml", "l", "g", "kg", "pack", "piece"];
 const GROUP_LIMIT = 500;
@@ -59,13 +65,13 @@ const cycleDays = (typed: string) => {
 // description, uploads or replaces a picture, sets list prices with a reason, and activates or
 // deactivates. Every rule is the database's (app.office_upsert_product, app.office_upsert_sku,
 // app.office_set_sku_price, the product-images storage policies); this page shows their answer.
-// Product groups and their default cycles are config (ADM-01), owner only in doc 06 section 2 and not
-// among D-39's manager powers, so a manager sees the list but no controls. [default-unconfirmed] B-41: the
-// database still lets a manager write a group; MJ decides which is right.
+// Product groups and their default cycles (ADM-01, D-62, B-41): the owner or a manager sees the
+// controls. The write is app.office_upsert_product_group. A rep never sees them.
 export default function Products() {
   const [me, setMe] = useState<Session | null>(null);
   const [products, setProducts] = useState<Product[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
+  const [lines, setLines] = useState<Line[]>([]);
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [shop, setShop] = useState<ShopRow[]>([]);
   const [shopError, setShopError] = useState<string | null>(null);
@@ -89,15 +95,17 @@ export default function Products() {
   const load = useCallback(async () => {
     setError(null);
     try {
-      const [s, p, g] = await Promise.all([
+      const [s, p, g, l] = await Promise.all([
         mySession(),
         rpc<Product[]>("office_catalogue"),
         rows<Group>(db().from("product_group").select("id, name, default_cycle_days, active").order("name").limit(GROUP_LIMIT)),
+        rows<Line>(db().from("product_line").select("id, product_group_id, name, active").order("name")),
         loadShop(),
       ]);
       setMe(s);
       setProducts(p ?? []);
       setGroups(g);
+      setLines(l ?? []);
       setUrls(await signedImageUrls((p ?? []).map((x) => x.image_path)));
     } catch (e) {
       setError((e as Error).message);
@@ -125,7 +133,7 @@ export default function Products() {
         Adding many products at once? <Link href="/office/products/upload">Upload a sheet</Link> (CSV).
       </p>
       {notice && <Notice>{notice}</Notice>}
-      {!loading && !error && <ProductGroups groups={groups} isOwner={me?.role === "owner"} onDone={done} />}
+      {!loading && !error && <ProductGroups groups={groups} canEdit={mayEditProductGroups(me?.role)} onDone={done} />}
       <AddProduct groups={groups.filter((g) => g.active)} onDone={done} />
       {!loading && !error && <ShopCategories products={products} shop={shop} shopError={shopError} onDone={done} />}
       <ListState loading={loading} error={error} empty={products.length === 0} emptyText="No products yet." />
@@ -135,6 +143,7 @@ export default function Products() {
             key={p.product_id}
             product={p}
             groups={groups}
+            lines={lines}
             imageUrl={p.image_path ? urls[p.image_path] : undefined}
             shop={shop.find((page) => page.product_id === p.product_id)}
             shopError={shopError}
@@ -188,26 +197,26 @@ function ShopCategories({
 const upsertGroup = (id: string, name: string, days: number, active: boolean) =>
   rpc("office_upsert_product_group", { p_id: id, p_name: name, p_default_cycle_days: days, p_active: active });
 
-function ProductGroups({ groups, isOwner, onDone }: { groups: Group[]; isOwner: boolean; onDone: (m: string) => Promise<void> }) {
+function ProductGroups({ groups, canEdit, onDone }: { groups: Group[]; canEdit: boolean; onDone: (m: string) => Promise<void> }) {
   return (
     <section className="card" aria-label="Product groups">
       <h2>Product groups</h2>
       <p className="muted">
         Every product belongs to a group. A group&apos;s default cycle is how many days a salon usually takes to reorder it.
       </p>
-      {!isOwner && <p className="muted">Only the owner adds or changes product groups (doc 06 §2).</p>}
+      {!canEdit && <p className="muted">Only the owner or a manager adds or changes product groups (D-62).</p>}
       {groups.length === 0 && <p className="muted">No product groups yet.</p>}
       <ul className="plain">
         {groups.map((g) => (
-          <GroupRow key={g.id} group={g} isOwner={isOwner} onDone={onDone} />
+          <GroupRow key={g.id} group={g} canEdit={canEdit} onDone={onDone} />
         ))}
       </ul>
-      {isOwner && <AddGroup onDone={onDone} />}
+      {canEdit && <AddGroup onDone={onDone} />}
     </section>
   );
 }
 
-function GroupRow({ group, isOwner, onDone }: { group: Group; isOwner: boolean; onDone: (m: string) => Promise<void> }) {
+function GroupRow({ group, canEdit, onDone }: { group: Group; canEdit: boolean; onDone: (m: string) => Promise<void> }) {
   const init = () => ({ name: group.name, days: String(group.default_cycle_days) });
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(init);
@@ -232,7 +241,7 @@ function GroupRow({ group, isOwner, onDone }: { group: Group; isOwner: boolean; 
     <li aria-label={`Group ${group.name}`}>
       <strong>{group.name}</strong> · {group.default_cycle_days} days{" "}
       <span className={`badge ${group.active ? "active" : "suspended"}`}>{group.active ? "Active" : "Inactive"}</span>
-      {isOwner && (
+      {canEdit && (
         <div className="row">
           <button
             type="button"
@@ -441,6 +450,7 @@ function AddProduct({ groups, onDone }: { groups: Group[]; onDone: (m: string) =
 function ProductCard({
   product,
   groups,
+  lines,
   imageUrl,
   shop,
   shopError,
@@ -448,6 +458,7 @@ function ProductCard({
 }: {
   product: Product;
   groups: Group[];
+  lines: Line[];
   imageUrl: string | undefined;
   shop: ShopRow | undefined;
   shopError: string | null;
@@ -465,12 +476,15 @@ function ProductCard({
           {product.name}{" "}
           <span className="muted">
             · {product.brand_label} · {product.group_name}
+            {product.line_name ? ` · ${product.line_name}` : ""}
+            {product.is_kit ? " · kit" : ""}
+            {product.treatment_step ? ` · step ${product.treatment_step}` : ""}
           </span>{" "}
           <span className={`badge ${product.active ? "active" : "suspended"}`}>{product.active ? "Active" : "Inactive"}</span>
         </h2>
       </div>
       {product.description && <p>{product.description}</p>}
-      <EditProduct product={product} groups={groups} onDone={onDone} />
+      <EditProduct product={product} groups={groups} lines={lines} onDone={onDone} />
       <Picture product={product} onDone={onDone} />
       <h3>SKUs</h3>
       {product.skus.length === 0 && <p className="muted">No SKUs yet.</p>}
@@ -487,7 +501,17 @@ function ProductCard({
 
 const upsertProduct = (
   p: Product,
-  change: Partial<{ group: string; brand: string; name: string; active: boolean; description: string; image: string }>,
+  change: Partial<{
+    group: string;
+    brand: string;
+    name: string;
+    active: boolean;
+    description: string;
+    image: string;
+    lineId: string | null;
+    isKit: boolean;
+    treatmentStep: number | null;
+  }>,
 ) =>
   rpc("office_upsert_product", {
     p_id: p.product_id,
@@ -498,14 +522,30 @@ const upsertProduct = (
     // null keeps what is recorded; an empty string clears it (migration 20261105110000).
     p_description: change.description ?? null,
     p_image_path: change.image ?? null,
+    p_line_id: change.lineId ?? null,
+    p_is_kit: change.isKit ?? p.is_kit,
+    p_treatment_step: change.treatmentStep ?? p.treatment_step,
   });
 
-function EditProduct({ product, groups, onDone }: { product: Product; groups: Group[]; onDone: (m: string) => Promise<void> }) {
+function EditProduct({
+  product,
+  groups,
+  lines,
+  onDone,
+}: {
+  product: Product;
+  groups: Group[];
+  lines: Line[];
+  onDone: (m: string) => Promise<void>;
+}) {
   const init = () => ({
     group: product.product_group_id,
     brand: product.brand_label,
     name: product.name,
     description: product.description ?? "",
+    lineId: product.line_id ?? "",
+    isKit: product.is_kit,
+    treatmentStep: product.treatment_step == null ? "" : String(product.treatment_step),
   });
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(init);
@@ -560,6 +600,9 @@ function EditProduct({ product, groups, onDone }: { product: Product; groups: Gr
                   brand: form.brand.trim(),
                   name: form.name.trim(),
                   description: form.description.trim() === "" ? "" : form.description,
+                  lineId: form.lineId || null,
+                  isKit: form.isKit,
+                  treatmentStep: form.treatmentStep === "" ? null : Number(form.treatmentStep),
                 }),
               `${form.name.trim()} saved.`,
             );
@@ -587,6 +630,33 @@ function EditProduct({ product, groups, onDone }: { product: Product; groups: Gr
             maxLength={DESCRIPTION_MAX}
             rows={3}
           />
+          <label htmlFor={`line-${id}`}>Product line</label>
+          <select id={`line-${id}`} value={form.lineId} onChange={set("lineId")}>
+            {!product.line_id && <option value="">None</option>}
+            {lines
+              .filter((l) => l.product_group_id === form.group && (l.active || l.id === product.line_id))
+              .map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+          </select>
+          <label htmlFor={`kit-${id}`}>Kit</label>
+          <select
+            id={`kit-${id}`}
+            value={form.isKit ? "yes" : "no"}
+            onChange={(e) => setForm((f) => ({ ...f, isKit: e.target.value === "yes" }))}
+          >
+            <option value="no">No</option>
+            <option value="yes">Yes</option>
+          </select>
+          <label htmlFor={`step-${id}`}>Treatment step (1 to 3, blank for none)</label>
+          <select id={`step-${id}`} value={form.treatmentStep} onChange={set("treatmentStep")}>
+            <option value="">None</option>
+            <option value="1">Step 1</option>
+            <option value="2">Step 2</option>
+            <option value="3">Step 3</option>
+          </select>
           <button type="submit" disabled={busy}>
             {busy ? "Saving…" : "Save product"}
           </button>

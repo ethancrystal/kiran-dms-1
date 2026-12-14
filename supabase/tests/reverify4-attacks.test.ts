@@ -284,7 +284,7 @@ describe("rep app client after L-0045 (re-verifier-4)", () => {
 /**
  * Log check (scripts/activity-log-check.mjs, L-0046) against ACTIVITY.md Appendix C. Each case
  * is one commit in a throwaway clone of this repo (os tmpdir, deleted afterwards), checked with
- * `node scripts/activity-log-check.mjs <base> HEAD`, with KIRAN_SENSITIVE_TERMS empty.
+ * `node scripts/activity-log-check.mjs <base> HEAD`.
  * "DEFECT CHECK" = an evasion that should exit 1; "FALSE POSITIVE CHECK" = legitimate work that
  * should exit 0. Both state the expected behaviour; do not loosen them.
  */
@@ -327,7 +327,7 @@ describe("activity-log-check after L-0046 (re-verifier-4)", { timeout: 120_000 }
       }
       g("add", "-A");
       g("commit", "-q", "-m", "rv4 case");
-      const env: Record<string, string> = { ...(process.env as Record<string, string>), KIRAN_SENSITIVE_TERMS: "" };
+      const env: Record<string, string> = { ...(process.env as Record<string, string>) };
       delete env.DATABASE_URL;
       const r = spawnSync(process.execPath, ["scripts/activity-log-check.mjs", base, "HEAD"], { cwd: dir, encoding: "utf8", env });
       return { status: r.status, out: (r.stdout + r.stderr).trim() };

@@ -1,5 +1,6 @@
 "use client";
 
+import posthog from "posthog-js";
 import { useState } from "react";
 import { rupees } from "@/lib/money";
 import { rpc } from "@/lib/rpc";
@@ -57,6 +58,13 @@ export function SalonOrderModal({ items, isOpen, onClose, onSuccess }: SalonOrde
         p_note: note.trim() || null,
       });
 
+      posthog.capture("salon_order_request_submitted", {
+        line_count: items.length,
+        item_quantity: items.reduce((total, item) => total + item.qty, 0),
+        estimate_paisa: res.estimate_paisa,
+        status: res.status,
+        has_note: Boolean(note.trim()),
+      });
       onSuccess(res);
       onClose();
     } catch (err) {

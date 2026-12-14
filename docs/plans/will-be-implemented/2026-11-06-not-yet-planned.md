@@ -56,5 +56,6 @@ Each needs a plan of its own before an implement-only agent can take it.
 
 Unchanged from `in-progress/2026-11-05-remaining-implementation.md` section A: approve applying the
 migrations to the Kiran project, create the owner account with TOTP, hosted sign-in settings, the two
-web deployment variables, rotate the keys (B-25), set the `KIRAN_SENSITIVE_TERMS` secret, enter the
-real company details, products and salons, and take advice on investor terms.
+web deployment variables, rotate the keys (B-25), enter the real company details, products and salons,
+and take advice on investor terms. No `KIRAN_SENSITIVE_TERMS` secret is required after the B-15(a)
+decision to remove owner-listed exact-name scanning.

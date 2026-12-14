@@ -12,6 +12,23 @@ import { rpc } from "@/lib/rpc";
 
 const SKU_LIMIT = 1000;
 
+/** The label a rep sees for a catalogue row: code, brand and name, category, line, kit/step, variant. */
+function repLabel(item: RepCatalogueAvailabilityItem): string {
+  const parts = [
+    item.code,
+    `${item.brand_label} ${item.product_name}`,
+    item.group_name,
+    item.line_name ?? "",
+    item.is_kit ? "kit" : "",
+    item.treatment_step ? `step ${item.treatment_step}` : "",
+    item.variant,
+    `${item.size_value ?? ""} ${item.unit}`.trim(),
+    rupees(Number(item.list_price_paisa)),
+    item.in_stock ? "In stock" : "Not available",
+  ];
+  return parts.filter((p) => p !== "").join(" · ");
+}
+
 /**
  * The products a rep may put on a card, using the allow-listed, quantity-blind catalogue RPC.
  */
@@ -19,10 +36,13 @@ export async function repProductOptions(): Promise<PickOption[]> {
   const list = await rpc("rep_catalogue_availability");
   return list.slice(0, SKU_LIMIT).map((item: RepCatalogueAvailabilityItem) => ({
     id: item.sku_id,
-    label: `${item.code} · ${item.brand_label} ${item.product_name} · ${item.group_name} · ${item.variant} · ${item.size_value ?? ""} ${item.unit} · ${rupees(Number(item.list_price_paisa))} · ${item.in_stock ? "In stock" : "Not available"}`,
+    label: repLabel(item),
     product_name: item.product_name,
     brand_label: item.brand_label,
     group_name: item.group_name,
+    line_name: item.line_name,
+    is_kit: item.is_kit,
+    treatment_step: item.treatment_step,
     code: item.code,
     variant: item.variant,
     size_value: item.size_value,
@@ -41,6 +61,9 @@ export type PickOption = {
   product_name: string;
   brand_label: string;
   group_name: string;
+  line_name?: string | null;
+  is_kit?: boolean;
+  treatment_step?: number | null;
   code: string;
   variant: string;
   size_value: number | null;

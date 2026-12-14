@@ -27,6 +27,8 @@ const ADJUSTMENT_ID = "55555555-5555-5555-5555-555555555555";
 const RECON_IMPORT_ID = "44444444-4444-4444-4444-444444444444";
 const STATEMENT_LINE_ID = "99999999-9999-9999-9999-999999999991";
 const CANDIDATE_PAYMENT_ID = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const SUPABASE_URL = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "http://127.0.0.1:54321");
+const SUPABASE_PORT = Number(SUPABASE_URL.port || (SUPABASE_URL.protocol === "https:" ? 443 : 80));
 
 // Build 31 database SKU items matching scripts/lib/kh-catalogue.mjs
 const SKUS = KH_SKUS.map((s, index) => {
@@ -861,7 +863,7 @@ async function setSessionUser(context: BrowserContext, role: "owner" | "manager"
 }
 
 test.beforeAll(async () => {
-  // Start deterministic Supabase mock server on port 54321 for Next.js SSR
+  // Match the configured Supabase URL so a running local stack on the default port is not disturbed.
   await new Promise<void>((resolve, reject) => {
     mockServer = http.createServer((req, res) => {
       const origin = req.headers.origin || "*";
@@ -899,7 +901,7 @@ test.beforeAll(async () => {
       });
     });
 
-    mockServer.listen(54321, "127.0.0.1", () => {
+    mockServer.listen(SUPABASE_PORT, "127.0.0.1", () => {
       resolve();
     });
     mockServer.on("error", (err) => {
@@ -913,6 +915,30 @@ test.afterAll(async () => {
     mockServer.closeAllConnections?.();
     await new Promise<void>((resolve) => mockServer?.close(() => resolve()));
     mockServer = null;
+  }
+});
+
+test("office sessions do not register devices in the rep app", async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    serviceWorkers: "block",
+  });
+  try {
+    await setSessionUser(context, "manager");
+    const deviceRegistrations: Request[] = [];
+    const page = await context.newPage();
+    page.on("request", (request) => {
+      if (request.url().includes("/rest/v1/rpc/register_device")) deviceRegistrations.push(request);
+    });
+
+    await page.goto("/app");
+    await expect(page.locator('p[role="alert"]')).toHaveText(
+      "This is an office login, not a rep's. The rep app does not register a phone for it.",
+    );
+    await expect(page.getByRole("link", { name: "Open the office portal" })).toHaveAttribute("href", "/office/login");
+    expect(deviceRegistrations).toHaveLength(0);
+  } finally {
+    await context.close();
   }
 });
 
@@ -998,8 +1024,7 @@ test.describe
       };
 
       const isSupabaseUrl = (url: URL) => {
-        const u = url.toString();
-        return u.includes(":54321") || u.includes("/rest/v1/") || u.includes("/auth/v1/");
+        return url.origin === SUPABASE_URL.origin || url.pathname.includes("/rest/v1/") || url.pathname.includes("/auth/v1/");
       };
       await context.route(isSupabaseUrl, handleSupabaseRoute);
 

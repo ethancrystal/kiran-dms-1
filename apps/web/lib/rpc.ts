@@ -1,5 +1,7 @@
 "use client";
 import type { AppRpcMap, StorefrontRpcMap } from "@kiran/shared";
+import type { CachedResult } from "@/lib/read-cache";
+import { readCache } from "@/lib/read-cache";
 import { supabaseBrowser } from "@/lib/supabase/browser";
 
 export type Role = "owner" | "manager" | "rep";
@@ -18,7 +20,7 @@ export function messageOf(error: unknown, fallback = "The request was refused.")
   return typeof m === "string" && m.trim() ? m : fallback;
 }
 
-/** Calls an app.* function with type safety from AppRpcMap, or generic fallback. */
+/** Calls an app.* function on the single Kiran DMS Supabase project. */
 export async function rpc<K extends keyof AppRpcMap>(fn: K, args?: AppRpcMap[K]["args"]): Promise<AppRpcMap[K]["result"]>;
 export async function rpc<T = unknown>(fn: string, args?: Record<string, unknown>): Promise<T>;
 export async function rpc(fn: string, args: Record<string, unknown> = {}): Promise<unknown> {
@@ -39,11 +41,27 @@ export async function storefrontRpc(fn: string, args: Record<string, unknown> = 
   return data;
 }
 
-/** Calls a vault_api.* function (P1-05: the classified compartment, doc 07). Every call is grant-checked and AAL2-checked in the database. */
+/** Calls a vault_api.* function. Every call is grant-checked and AAL2-checked in the database. */
 export async function vaultRpc<T = unknown>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
   const { data, error } = await supabaseBrowser().schema("vault_api").rpc(fn, args);
   if (error) throw new Error(messageOf(error, "The vault refused this request."));
   return data as T;
+}
+
+/**
+ * A read that survives a dropped signal. Keys must identify both the user and the data;
+ * the cache never shares entries between users.
+ */
+export async function cachedRpc<T = unknown>(
+  fn: string,
+  args: Record<string, unknown>,
+  cacheKey: string,
+): Promise<CachedResult<T>> {
+  return readCache.cached<T>(cacheKey, async () => {
+    const { data, error, status } = await supabaseBrowser().schema("app").rpc(fn, args);
+    if (error) throw Object.assign(new Error(messageOf(error)), { status });
+    return data as T;
+  });
 }
 
 /** Reads rows of a public table through RLS. Throws the database's message on refusal. */
@@ -56,5 +74,5 @@ export async function rows<T>(query: PromiseLike<{ data: unknown; error: unknown
 export const db = () => supabaseBrowser();
 
 export async function mySession(): Promise<Session | null> {
-  return (await rpc("my_session")) ?? null;
+  return (await rpc<Session | null>("my_session")) ?? null;
 }

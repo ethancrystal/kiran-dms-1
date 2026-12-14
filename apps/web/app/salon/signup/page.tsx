@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import posthog from "posthog-js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EmailCode } from "@/components/email-code";
 import { type FieldError, FormErrorSummary } from "@/components/form-error-summary";
@@ -94,6 +95,7 @@ function Details({ onDone }: { onDone: () => void }) {
             p_type: type,
             p_address: address,
           });
+          posthog.capture("salon_application_submitted", { salon_type: type });
           notify("Application sent. The office will review it.", { persist: true });
           onDone();
         } catch (err) {

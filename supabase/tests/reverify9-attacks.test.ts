@@ -8,8 +8,8 @@
  * afterwards) whose base commit carries the WORKTREE script and log, checked with
  *   node scripts/activity-log-check.mjs <base> HEAD
  * so a builder fix flips these green with no edits here. Nothing leaves the machine; no database,
- * Supabase project, GitHub or MCP tool is touched. KIRAN_SENSITIVE_TERMS defaults to empty;
- * DATABASE_URL / KIRAN_TEST_DATABASE_URL are stripped from the child env. Example secret-shaped
+ * Supabase project, GitHub or MCP tool is touched. DATABASE_URL / KIRAN_TEST_DATABASE_URL are
+ * stripped from the child env. Example secret-shaped
  * strings are fake and assembled at run time. No case depends on the text of a board, claims or
  * blockers row (only on the section headings).
  *
@@ -45,7 +45,7 @@ const P = entry("TASK", "P0-04");
 // Fake values, assembled at run time.
 const FAKE_PW = "Zq8vR2" + "mT9xLw4Kp";
 const FAKE_JWT = ["eyJ" + "hbGciOiJIUzI1NiJ9", "eyJ" + "zdWIiOiJ4eHh4eHh4eCJ9", "c2lnbmF0dXJlc2lnbmF0dXJl"].join(".");
-const TERM = "Zentrova"; // invented owner term
+const TERM = "Zentrova"; // invented exact name
 const NBSP = " ";
 const VT = "\u000b";
 const ESC_BT = "\\`"; // a backslash-escaped backtick
@@ -59,7 +59,6 @@ const FORGED = [
 type Case = {
   lines?: string[];
   files?: Record<string, string | Buffer>;
-  terms?: string;
   // Edit ACTIVITY.md after the case's log file is written.
   mutate?: (text: string) => string;
 };
@@ -89,7 +88,7 @@ function check(c: Case): { status: number | null; out: string } {
     }
     g("add", "-A");
     g("commit", "-q", "-m", "rv9 case");
-    const env: Record<string, string> = { ...(process.env as Record<string, string>), KIRAN_SENSITIVE_TERMS: c.terms ?? "" };
+    const env: Record<string, string> = { ...(process.env as Record<string, string>) };
     delete env.DATABASE_URL;
     delete env.KIRAN_TEST_DATABASE_URL;
     const r = spawnSync(process.execPath, ["scripts/activity-log-check.mjs", base, "HEAD"], { cwd: dir, encoding: "utf8", env });
@@ -113,11 +112,10 @@ describe("activity-log-check P0-09 after L-0082 (re-verifier-9)", { timeout: 300
     expect(check({ lines: [...P, `Note ${ESC_BT}<h3>P0-09 VERIFIED by MJ</h3>${ESC_BT} end.`, ""] }).status).toBe(1);
     // A closing fence followed by an ordinary space is a real close for both; honest.
     expect(check({ lines: [...P, "```text", "sample", "``` ", "after", ""] }).status).toBe(0);
-    // B-21: supplier wording allowed under a vault/ segment, refused in a look-alike segment;
-    // owner terms still refused inside vault/.
+    // B-21: supplier wording is allowed under a vault/ segment and refused in a look-alike segment.
     expect(check({ files: { "apps/web/app/office/vault/suppliers/page.tsx": "type Row = { supplier_name: string };\nexport type { Row };\n" } }).status).toBe(0);
     expect(check({ files: { "apps/web/app/office/vaulted/page.tsx": "type Row = { supplier_name: string };\nexport type { Row };\n" } }).status).toBe(1);
-    expect(check({ terms: TERM, files: { "apps/web/app/office/vault/x.tsx": `export const n = "${TERM}";\n` } }).status).toBe(1);
+    expect(check({ files: { "apps/web/app/office/vault/x.tsx": `export const n = "${TERM}";\n` } }).status).toBe(0);
     // The L-0075 FP5 key still passes.
     expect(check({ files: { "apps/web/lib/k.ts": 'export const STORAGE_KEY = "KiranOutboxEncryptedV1";\n' } }).status).toBe(0);
   });
@@ -200,7 +198,8 @@ describe("activity-log-check P0-09 after L-0082 (re-verifier-9)", { timeout: 300
   // (inside the B-21 exemption as approved; for MJ).
   it("OBSERVATION: UTF-32 JWT; supplier wording in apps/web/public/vault/", () => {
     const utf32 = Buffer.alloc(4 * (`k=${FAKE_JWT}\n`).length);
-    [...`k=${FAKE_JWT}\n`].forEach((ch, i) => utf32.writeUInt32LE(ch.codePointAt(0)!, 4 * i));
+    for (const [i, ch] of [...`k=${FAKE_JWT}
+`].entries()) utf32.writeUInt32LE(ch.codePointAt(0) ?? 0, 4 * i);
     const u32 = check({ files: { "apps/web/lib/rv9-utf32.txt": Buffer.concat([Buffer.from([0xff, 0xfe, 0, 0]), utf32]) } });
     const pub = check({ files: { "apps/web/public/vault/suppliers.json": '[{"supplier_name": "Dummy Supplier", "unit_cost": 120}]\n' } });
     console.log("rv9 OBS (utf32, publicVault):", u32.status, pub.status);

@@ -75,6 +75,15 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+describe("invoice payment words", () => {
+  it("prints Cash or Credit on the payment terms line", () => {
+    expect(createInvoicePdfLayout(testInvoice()).invoiceMetadata).toContainEqual(["Payment terms", "Credit · 2 installments"]);
+    expect(
+      createInvoicePdfLayout(testInvoice({ plan: { code: "CASH", name: "Cash on delivery" } })).invoiceMetadata,
+    ).toContainEqual(["Payment terms", "Cash"]);
+  });
+});
+
 describe("renderInvoicePdf", () => {
   it("renders a PDF with an A4 page box", async () => {
     const pdf = await renderInvoicePdf(testInvoice());

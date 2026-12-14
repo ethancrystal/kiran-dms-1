@@ -28,6 +28,11 @@ const GROUPS = [
   { id: COLOUR_GROUP, name: "[Dummy] Colour" },
   { id: CARE_GROUP, name: "[Dummy] After care" },
 ];
+// The lines the template names, each under its group (MJ, 2026-12-11: a line belongs to its category).
+const LINES = [
+  { id: "11111111-2222-4333-8444-555555555601", groupId: COLOUR_GROUP, name: "Curling" },
+  { id: "11111111-2222-4333-8444-555555555602", groupId: CARE_GROUP, name: "Home care" },
+];
 const CYCLE_DAYS = 30;
 const manager: P = { id: randomUUID(), email: `sheet-manager.${tag}@example.test`, name: `[Test] Sheet manager ${tag}` };
 const PHONE_DIGITS = 8;
@@ -115,7 +120,7 @@ async function signIn(page: Page, p: P) {
     .waitFor({ timeout: ENROL_WAIT_MS })
     .then(() => true)
     .catch(() => false);
-  if (enrol) secrets.set(p.email, (await key.first().innerText()).trim());
+  if (enrol) secrets.set(p.email, ((await key.first().textContent()) ?? "").trim());
   await page.getByLabel("6-digit code").fill(await freshCode(p));
   await page.getByRole("button", { name: "Verify" }).click();
   await page.waitForURL(HOME_URL);
@@ -159,15 +164,23 @@ test.beforeAll(async () => {
   const phone = `+9200${String(Date.now()).slice(-PHONE_DIGITS)}`;
   await sql(OWNER, "select app.owner_create_user($1, $2, 'manager'::public.app_role, $3)", [manager.id, manager.name, phone]);
   // The groups the template names: written by the owner (product groups are the owner's question, B-41),
-  // so the upload itself only reads them.
+  // so the upload itself only reads them. The lines the template names must exist under their group,
+  // or the importer refuses the row (MJ, 2026-12-11: a line must belong to the row's category).
   for (const g of GROUPS) {
     await sql(OWNER, "select app.office_upsert_product_group($1, $2, $3)", [g.id, g.name, CYCLE_DAYS]);
+  }
+  for (const line of LINES) {
+    await sql(OWNER, "select app.office_upsert_product_line($1, $2, $3, true)", [line.id, line.groupId, line.name]);
   }
 });
 
 test("the office uploads the template: preview, apply, and the products, prices and stock land in the database", async ({
   browser,
 }) => {
+  // Idempotency: deactivate products from a prior run of this test (its generated SH- codes) so re-running does
+  // not see them as duplicates. H-07: no DELETE on sku, deactivate instead. Never touch seeded SKUs.
+  await sql(null, `update public.sku set active = false where code like 'SH-%'`);
+
   const page = await officePage(browser, manager);
   await page.goto("/office/products/upload");
   await expect(page.getByRole("heading", { name: "Upload a sheet", level: 1 })).toBeVisible();
@@ -179,10 +192,16 @@ test("the office uploads the template: preview, apply, and the products, prices 
   expect(file.suggestedFilename()).toBe(SHEET_FILE);
 
   const startedAt = new Date();
+  // A fresh file per run: the apply is idempotent on sha-256 of the bytes (H-08), so re-uploading the exact
+  // same template would replay the prior receipt. A trailing whitespace-only line is dropped by the parser
+  // (no data row) but its length encodes the run, so the hash differs and this is a genuinely new batch.
+  const runPad = " ".repeat((Date.now() % 100000) + 1);
+  const fileBytes = `${CSV_TEMPLATE}\n${runPad}\n`;
+
   await page.getByLabel("Sheet file (CSV)").setInputFiles({
     name: SHEET_FILE,
     mimeType: "text/csv",
-    buffer: Buffer.from(CSV_TEMPLATE, "utf8"),
+    buffer: Buffer.from(fileBytes, "utf8"),
   });
 
   // Preview: two rows, none refused, both ready; the page reads the file in the browser.
@@ -194,8 +213,11 @@ test("the office uploads the template: preview, apply, and the products, prices 
   // The row names no code, so the page shows the one it will create (SH- and eight hex digits).
   await expect(page.getByTestId("sheet-row-3")).toContainText(/SH-[0-9A-F]{8}/);
 
-  // The seeded warehouse takes the unit counts.
+  // The seeded warehouse takes the unit counts, and the receipt needs its alias, date and confirmation.
   await page.getByLabel("Warehouse for the unit counts").selectOption({ label: seed.warehouse.name });
+  await page.getByLabel("Anonymous source alias for the receipt").selectOption("Supplier 1");
+  await page.getByLabel("Date received").fill(new Date().toISOString().slice(0, 10));
+  await page.getByLabel("I confirm these are the actual received quantities").check();
   await page.getByRole("button", { name: "Apply 2 rows" }).click();
 
   // The database's own answer, row by row.

@@ -6,6 +6,7 @@ import { ConfirmAction, ListState } from "@/components/confirm-action";
 import { Notice } from "@/components/notice";
 import { OrderSteps } from "@/components/order-steps";
 import { Timeline } from "@/components/timeline";
+import { settlementLabel } from "@/lib/billing-path";
 import { rupees } from "@/lib/money";
 import { db, rows, rpc } from "@/lib/rpc";
 import { label } from "@/lib/salons";
@@ -166,8 +167,8 @@ export default function OrderPage({ params }: { params: Promise<{ id: string }> 
         <dd>
           <Link href={`/office/salons/${order.salon_id}`}>{salon}</Link>
         </dd>
-        <dt>Plan</dt>
-        <dd>{order.plan}</dd>
+        <dt>Payment</dt>
+        <dd data-testid="order-settlement">{settlementLabel(order.plan)}</dd>
         <dt>Channel</dt>
         <dd>{label(order.source_channel)}</dd>
         <dt>Total</dt>

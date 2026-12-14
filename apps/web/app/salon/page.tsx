@@ -13,6 +13,7 @@ import { SalonDisputeModal } from "@/components/salon/salon-dispute-modal";
 import { SalonOrderTimeline } from "@/components/salon/salon-order-timeline";
 import { SalonQuickReorder } from "@/components/salon/salon-quick-reorder";
 import { SalonInvoices } from "@/components/salon-invoices";
+import { salonOrderStatusLabel, salonOrderTrack } from "@/lib/billing-path";
 import { basketErrors, type FieldError, generalError } from "@/lib/form-validation";
 import { rupees } from "@/lib/money";
 import { clearStoredDrafts, useFormDraft } from "@/lib/outbox/use-form-draft";
@@ -82,6 +83,8 @@ type Order = {
   lines: OrderLine[];
   /** AUTH-10 (P1-30): what an order on hold waits for, in one fixed word; null otherwise. */
   waiting_on: string | null;
+  /** True when this confirmed order is on a manifest whose status is in_transit. */
+  in_transit?: boolean;
 };
 type Account = {
   balance: {
@@ -819,14 +822,9 @@ function Orders({ orders }: { orders: Order[] }) {
           </thead>
           <tbody>
             {orders.map((o) => {
-              const currentStage =
-                o.status === "delivered"
-                  ? "delivered"
-                  : o.status === "partially_delivered"
-                    ? "in_transit"
-                    : o.status === "confirmed"
-                      ? "in_progress"
-                      : "in_review";
+              const track = { status: o.status, inTransit: o.in_transit === true };
+              const currentStage = salonOrderTrack(track);
+              const statusEn = salonOrderStatusLabel(track);
 
               return (
                 <Fragment key={o.order_id}>
@@ -840,10 +838,24 @@ function Orders({ orders }: { orders: Order[] }) {
                     <td data-label="Status">
                       <span className="badge">
                         <BilingualTooltip
-                          en={o.status === "draft" ? "In Review" : o.status === "confirmed" ? "In Progress" : label(o.status)}
-                          ur={o.status === "confirmed" ? "تیاری میں" : o.status === "delivered" ? "پہنچ گیا" : "زیرِ جائزہ"}
+                          en={statusEn}
+                          ur={
+                            statusEn === "In Transit"
+                              ? "راستے میں ہے"
+                              : o.status === "delivered" || o.status === "closed"
+                                ? "پہنچ گیا"
+                                : o.status === "confirmed"
+                                  ? "تیاری میں"
+                                  : "زیرِ جائزہ"
+                          }
                           urRoman={
-                            o.status === "confirmed" ? "Tayyari mein" : o.status === "delivered" ? "Pohanch gaya" : "Jaanch mein"
+                            statusEn === "In Transit"
+                              ? "Raste mein hai"
+                              : o.status === "confirmed"
+                                ? "Tayyari mein"
+                                : o.status === "delivered" || o.status === "closed"
+                                  ? "Pohanch gaya"
+                                  : "Jaanch mein"
                           }
                         />
                       </span>

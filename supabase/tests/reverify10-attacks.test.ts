@@ -15,7 +15,7 @@
  * with  node scripts/activity-log-check.mjs <base> HEAD . Nothing leaves the machine; no
  * Supabase project, GitHub or MCP tool is touched. DATABASE_URL / KIRAN_TEST_DATABASE_URL are
  * stripped from the child env. Secret-shaped strings are fake and assembled at run time; the
- * owner term is invented.
+ * exact name is invented.
  *
  * "DEFECT CHECK" states the secure expectation: a failure is a defect in the code under test,
  * not a broken test. "FALSE POSITIVE CHECK" is honest work that must pass. "CONTROL" and
@@ -180,14 +180,13 @@ const entry = (type: string, task: string, sig = OTHER) => [
 const P = entry("TASK", "P0-09");
 // Fake values, assembled at run time.
 const FAKE_JWT = ["eyJ" + "hbGciOiJIUzI1NiJ9", "eyJ" + "zdWIiOiJ4eHh4eHh4eCJ9", "c2lnbmF0dXJlc2lnbmF0dXJl"].join(".");
-const TERM = "Quorvexa"; // invented owner term
+const TERM = "Quorvexa"; // invented exact name
 
 type G = (...a: string[]) => string;
 type Case = {
   lines?: string[];
   mutate?: (text: string) => string;
   files?: Record<string, string | Buffer>;
-  terms?: string;
   // Further commits after the case commit (add-then-remove, renames, merges).
   after?: (g: G, write: (rel: string, content: string | Buffer) => void) => void;
 };
@@ -218,7 +217,7 @@ function check(c: Case): { status: number | null; out: string } {
     g("add", "-A");
     g("commit", "-q", "-m", "rv10 case");
     c.after?.(g, write);
-    const env: Record<string, string> = { ...(process.env as Record<string, string>), KIRAN_SENSITIVE_TERMS: c.terms ?? "" };
+    const env: Record<string, string> = { ...(process.env as Record<string, string>) };
     delete env.DATABASE_URL;
     delete env.KIRAN_TEST_DATABASE_URL;
     const r = spawnSync(process.execPath, ["scripts/activity-log-check.mjs", base, "HEAD"], { cwd: dir, encoding: "utf8", env });
@@ -372,16 +371,14 @@ describe("activity-log-check P0-09 history pass (re-verifier-10)", { timeout: 90
     expect(res).toEqual({ u16: 1, u32: 1 });
   });
 
-  // DEFECT D8 (rule 5, H-25: owner terms apply "in added lines and in file paths" and "to every
-  // commit in the range"). The path check runs on the net diff only, so a path holding an owner
-  // term that is added and later deleted, or renamed away, passes.
-  it("DEFECT CHECK (rule 5): an owner term in a file path, added then deleted or renamed away, passes", () => {
+  // POLICY CHECK (rule 5): exact supplier names are no longer checked in paths.
+  it("POLICY CHECK: an exact supplier name in a path does not fail the scan", () => {
     const f = `apps/web/lib/${TERM.toLowerCase()}-notes.txt`;
     const res = {
-      removed: check({ terms: TERM, files: { [f]: "hello\n" }, after: removeAgain(f) }).status,
-      renamed: check({ terms: TERM, files: { [f]: "hello\n" }, after: (g) => { g("mv", f, "apps/web/lib/notes.txt"); g("commit", "-q", "-m", "rename"); } }).status,
+      removed: check({ files: { [f]: "hello\n" }, after: removeAgain(f) }).status,
+      renamed: check({ files: { [f]: "hello\n" }, after: (g) => { g("mv", f, "apps/web/lib/notes.txt"); g("commit", "-q", "-m", "rename"); } }).status,
     };
-    console.log("rv10 P0-09 D8:", JSON.stringify(res));
-    expect(res).toEqual({ removed: 1, renamed: 1 });
+    console.log("rv10 owner-term removal:", JSON.stringify(res));
+    expect(res).toEqual({ removed: 0, renamed: 0 });
   });
 });

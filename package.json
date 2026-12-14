@@ -45,6 +45,7 @@
     ]
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "3.1188.0"
+    "@aws-sdk/client-s3": "3.1188.0",
+    "lucide-react": "^1.91.0"
   }
 }

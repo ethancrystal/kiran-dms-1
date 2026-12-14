@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { Loading } from "@/components/page-state";
+import { readWithCache } from "@/lib/outbox/read-cache";
 import { label, type Salon, salonPage } from "@/lib/salons";
 
 // The rep's salons (execution map slice 3; SAL-01, SAL-02, MAP-12): own territories only, 50 at a
@@ -17,7 +18,7 @@ export default function Salons() {
     setError(null);
     setLoading(true);
     try {
-      const page = await salonPage(after);
+      const page = await readWithCache(after ? `rep_salons_after_${after.id}` : "rep_salons_first", () => salonPage(after));
       setSalons((s) => (after ? [...s, ...page] : page));
       setMore(page.length === 50);
     } catch (e) {

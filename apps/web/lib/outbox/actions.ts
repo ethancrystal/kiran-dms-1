@@ -194,3 +194,156 @@ export function checkOutInput(capture: CheckOutCapture): SubmitInput {
     capturedAt: capture.capturedAt,
   };
 }
+
+/** A note added to a salon (MAP-03). */
+export type AddSalonNoteCapture = {
+  salonId: string;
+  body: string;
+  capturedAt: string;
+  clientId?: string;
+};
+
+export function addSalonNoteInput(capture: AddSalonNoteCapture): SubmitInput {
+  const id = capture.clientId ?? queueId();
+  return {
+    id,
+    fn: "add_salon_note",
+    args: {
+      p_client_id: id,
+      p_salon_id: capture.salonId,
+      p_body: capture.body.trim(),
+      p_created_at_client: capture.capturedAt,
+    },
+    label: "Salon note",
+    salonId: capture.salonId,
+    capturedAt: capture.capturedAt,
+  };
+}
+
+/** A proposed new salon captured by a rep (SAL-01). */
+export type CreateSalonCapture = {
+  id: string;
+  name: string | null;
+  type: string;
+  areaId: string;
+  source: string;
+  address?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  contactName?: string | null;
+  contactPhone?: string | null;
+  note?: string | null;
+  capturedAt: string;
+};
+
+export function createSalonInput(capture: CreateSalonCapture): SubmitInput {
+  return {
+    id: capture.id,
+    fn: "create_salon",
+    args: {
+      p_id: capture.id,
+      p_name: capture.name ? capture.name.trim() : null,
+      p_type: capture.type,
+      p_area_id: capture.areaId,
+      p_source: capture.source,
+      p_address: capture.address ? capture.address.trim() : null,
+      p_lat: capture.lat ?? null,
+      p_lng: capture.lng ?? null,
+      p_chairs: null,
+      p_contact_name: capture.contactName ? capture.contactName.trim() : null,
+      p_contact_phone: capture.contactPhone ? capture.contactPhone.trim() : null,
+      p_note: capture.note ? capture.note.trim() : null,
+      p_created_at_client: capture.capturedAt,
+    },
+    label: "Add salon",
+    salonId: capture.id,
+    capturedAt: capture.capturedAt,
+  };
+}
+
+/** An order note / card captured for a salon (ORD-14, D-30). */
+export type CreateCardCapture = {
+  salonId: string;
+  body: string;
+  lines?: Array<{ sku_id: string; qty: number }> | null;
+  visitId?: string | null;
+  capturedAt: string;
+  clientId?: string;
+};
+
+export function createCardInput(capture: CreateCardCapture): SubmitInput {
+  const id = capture.clientId ?? queueId();
+  return {
+    id,
+    fn: "rep_create_card",
+    args: {
+      p_client_id: id,
+      p_salon_id: capture.salonId,
+      p_body: capture.body.trim(),
+      p_visit_id: capture.visitId ?? null,
+      p_lines: capture.lines ?? null,
+    },
+    label: "Order details",
+    salonId: capture.salonId,
+    capturedAt: capture.capturedAt,
+  };
+}
+
+/** Lost demand recorded during a visit (DEM-01). */
+export type RecordDemandCapture = {
+  salonId: string;
+  skuId?: string | null;
+  productGroupId?: string | null;
+  qty: number;
+  reason: string;
+  capturedAt: string;
+  clientId?: string;
+};
+
+export function recordDemandInput(capture: RecordDemandCapture): SubmitInput {
+  const id = capture.clientId ?? queueId();
+  return {
+    id,
+    fn: "record_demand",
+    args: {
+      p_client_id: id,
+      p_salon_id: capture.salonId,
+      p_sku_id: capture.skuId ?? null,
+      p_product_group_id: capture.productGroupId ?? null,
+      p_qty: capture.qty,
+      p_reason: capture.reason,
+      p_captured_at_client: capture.capturedAt,
+    },
+    label: "Lost demand",
+    salonId: capture.salonId,
+    capturedAt: capture.capturedAt,
+  };
+}
+
+/** A visit follow-up reminder scheduled by the rep (FLD-06, VIS-05). */
+export type ScheduleFollowupCapture = {
+  salonId: string;
+  visitId?: string | null;
+  dueAt: string;
+  notes?: string | null;
+  capturedAt: string;
+  clientId?: string;
+};
+
+export function scheduleFollowupInput(capture: ScheduleFollowupCapture): SubmitInput {
+  const id = capture.clientId ?? queueId();
+  return {
+    id,
+    fn: "rep_schedule_visit_followup",
+    args: {
+      p_client_id: id,
+      p_salon_id: capture.salonId,
+      p_visit_id: capture.visitId ?? null,
+      p_due_at: capture.dueAt,
+      p_notes: capture.notes ? capture.notes.trim() : null,
+    },
+    label: "Schedule follow-up",
+    salonId: capture.salonId,
+    capturedAt: capture.capturedAt,
+  };
+}
