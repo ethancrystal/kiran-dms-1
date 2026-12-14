@@ -27,6 +27,7 @@ const withSerwist = withSerwistInit({
 });
 
 const config: NextConfig = {
+  output: "standalone",
   poweredByHeader: false,
   // Webpack must not bundle pdfkit. Its AFM loader then passes a URL into Node's path API and the invoice PDF route fails page-data collection.
   serverExternalPackages: ["pdfkit"],
